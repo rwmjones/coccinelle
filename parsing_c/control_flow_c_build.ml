@@ -1562,7 +1562,7 @@ let deadcode_detection (g : Control_flow_c.cflow) =
       | x ->
           (match Control_flow_c.extract_fullstatement node with
           | Some st ->
-              let ii = Ast_c.get_ii_st_take_care st in
+	      let ii = Ast_c.get_ii_st_take_care st in
 	      let loc =
 		try Some (pinfo_of_ii ii)
 		with _ ->
