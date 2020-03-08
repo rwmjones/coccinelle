@@ -1563,7 +1563,14 @@ let deadcode_detection (g : Control_flow_c.cflow) =
           (match Control_flow_c.extract_fullstatement node with
           | Some st ->
               let ii = Ast_c.get_ii_st_take_care st in
-              raise (Error (DeadCode (Some (pinfo_of_ii ii))))
+	      let loc =
+		try Some (pinfo_of_ii ii)
+		with _ ->
+		  begin
+		    Printf.eprintf "dead code problem in: %s\n" (Dumper.dump st);
+		    None
+		  end in
+	      raise (Error (DeadCode loc))
           | _ -> pr2 "CFG: orphan nodes, maybe something weird happened"
           )
       )
