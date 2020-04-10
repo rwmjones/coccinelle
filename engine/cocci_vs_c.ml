@@ -4039,8 +4039,16 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
 
     | _, (B.Enum _, _) -> fail (* todo cocci ?*)
 
+    | A.AutoType autoa, (B.AutoType, ii) ->
+        let autob = tuple_of_list1 ii in
+        tokenf autoa autob >>= (fun autoa autob ->
+          return (
+            (A.AutoType autoa) +> A.rewrap ta,
+            (B.AutoType, [autob])
+          ))
+
     | _,
-     ((B.TypeName _ | B.StructUnionName (_, _) | B.EnumName _ |
+     ((B.AutoType | B.TypeName _ | B.StructUnionName (_, _) | B.EnumName _ |
       B.StructUnion (_, _, _) |
       B.FunctionType _ | B.Array (_, _) | B.Decimal(_, _) |
       B.Pointer _ | B.BaseType _),
@@ -4402,17 +4410,14 @@ and compatible_typeC a (b,local) =
       (* kind of typedef iso *)
 	loop tya b
 
-    | (_,
-      (_,
-      ((
-       B.TypeOfType _|B.TypeOfExpr _|B.ParenType _|
-       B.EnumName _|B.StructUnion (_, _, _)|B.Enum (_, _)
-      ),
-      _))) -> fail
+    | A.AutoType _, (_, (B.AutoType, _)) -> ok
 
     | (_,
       (_,
       ((
+       B.AutoType|
+       B.TypeOfType _|B.TypeOfExpr _|B.ParenType _|
+       B.EnumName _|B.StructUnion (_, _, _)|B.Enum (_, _)|
        B.StructUnionName (_, _)|
        B.FunctionType _|
        B.Array (_, _)|B.Decimal (_, _)|B.Pointer _|B.TypeName _|

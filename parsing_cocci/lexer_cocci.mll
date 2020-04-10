@@ -292,7 +292,19 @@ let id_tokens lexbuf =
   | "decimal" when !Flag.ibm -> Tdecimal linetype
   | "EXEC" when !Flag.ibm -> Texec linetype
 
-  | "auto"  ->      Tauto     linetype
+  | "auto"  ->
+      let open Flag in
+      begin match !c_plus_plus with
+        On None ->
+          raise (
+            Semantic_cocci.Semantic (
+              "auto has different meaning in different versions of
+              C++. Please specify a version using --c++=<version>"))
+      | On (Some i) ->
+          if i >= 2011
+          then TautoType linetype
+          else Tauto linetype
+      | Off -> Tauto linetype end
   | "register" ->   Tregister linetype
   | "extern" ->     Textern   linetype
   | "static" ->     Tstatic   linetype
@@ -923,7 +935,7 @@ rule token = parse
 
       {
 	start_line true;
-	if not !Flag.c_plus_plus
+	if !Flag.c_plus_plus = Flag.Off
 	then
 	  Common.pr2_once
 	    "< and > not allowed in C identifiers, try -c++ option";
@@ -934,7 +946,7 @@ rule token = parse
 
       {
 	start_line true;
-	if not !Flag.c_plus_plus
+	if !Flag.c_plus_plus = Flag.Off
 	then
 	  Common.pr2_once
 	    "< and > not allowed in C identifiers, try -c++ option";
@@ -950,7 +962,7 @@ rule token = parse
 
       {
 	start_line true;
-	if not !Flag.c_plus_plus
+	if !Flag.c_plus_plus = Flag.Off
 	then
 	  Common.pr2_once
 	    "~ and :: not allowed in C identifiers, try -c++ option";
@@ -963,7 +975,7 @@ rule token = parse
       ('<' (letter | '$' | '~') (letter | digit | '$' | '~') * '>') ?) *
       {
 	start_line true;
-	if not !Flag.c_plus_plus
+	if !Flag.c_plus_plus = Flag.Off
 	then
 	  Common.pr2_once
 	    "~ and :: not allowed in C identifiers, try -c++ option";
@@ -1115,7 +1127,7 @@ and metavariable_decl_token = parse
       ('<' (letter | '$' | '~') (letter | digit | '$' | '~') * '>') ?) +
 
       { start_line true;
-	if not !Flag.c_plus_plus
+	if !Flag.c_plus_plus = Flag.Off
 	then
 	  Common.pr2_once
 	    "< and > not allowed in C identifiers, try -c++ option";
@@ -1125,7 +1137,7 @@ and metavariable_decl_token = parse
       ('<' (letter | '$' | '~') (letter | digit | '$' | '~') * '>')
 
       { start_line true;
-	if not !Flag.c_plus_plus
+	if !Flag.c_plus_plus = Flag.Off
 	then
 	  Common.pr2_once
 	    "< and > not allowed in C identifiers, try -c++ option";
@@ -1140,7 +1152,7 @@ and metavariable_decl_token = parse
       ('<' (letter | '$' | '~') (letter | digit | '$' | '~') * '>') ?) *
 
       { start_line true;
-	if not !Flag.c_plus_plus
+	if !Flag.c_plus_plus = Flag.Off
 	then
 	  Common.pr2_once
 	    "~ and :: not allowed in C identifiers, try -c++ option";
@@ -1152,7 +1164,7 @@ and metavariable_decl_token = parse
     ("::" ((letter | '$') (letter | digit | '$') * )
       ('<' (letter | '$' | '~') (letter | digit | '$' | '~') * '>') ?) *
       { start_line true;
-	if not !Flag.c_plus_plus
+	if !Flag.c_plus_plus = Flag.Off
 	then
 	  Common.pr2_once
 	    "~ and :: not allowed in C identifiers, try -c++ option";

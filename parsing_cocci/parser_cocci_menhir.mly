@@ -232,6 +232,7 @@ let inline_id aft = function
 %token<Data.clt> Tsize_t Tssize_t Tptrdiff_t
 %token<Data.clt> Tvoid Tstruct Tunion Tenum
 %token<Data.clt> Tunsigned Tsigned
+%token<Data.clt> TautoType
 
 %token<Data.clt> Tstatic Tauto Tregister Textern Tinline Ttypedef
 %token<Data.clt> Tconst Tvolatile
@@ -1031,6 +1032,21 @@ non_signable_types_no_ident:
     { Ast0.wrap(Ast0.TypeOfType(P.clt2mcode "typeof" $1,
                                    P.clt2mcode "(" $2,$3,
                                    P.clt2mcode ")" $4)) }
+| TautoType
+    {
+     let can_auto_type =
+       let open Flag in
+       match !c_plus_plus with
+         Off -> false
+       | On None -> true
+       | On (Some i) -> i >= 2011
+     in
+     if can_auto_type
+     then Ast0.wrap(Ast0.AutoType(P.clt2mcode "auto" $1))
+     else
+       raise
+         (Semantic_cocci.Semantic
+           "auto is not a valid C type, try using the --c++ option") }
 
 non_signable_types:
   ty=non_signable_types_no_ident { ty }
@@ -1519,7 +1535,22 @@ fninfo_nt:
 
 storage:
          s=Tstatic      { P.clt2mcode Ast.Static s }
-       | s=Tauto        { P.clt2mcode Ast.Auto s }
+       | s=Tauto
+           {
+            let can_auto_storage =
+              let open Flag in
+              match !c_plus_plus with
+                Off | Flag.On None -> true
+              | On (Some i) -> i < 2011
+            in
+            if can_auto_storage
+            then P.clt2mcode Ast.Auto s
+            else
+              raise
+                (Semantic_cocci.Semantic
+                  "auto is not a valid storage since C++11, \
+                   try removing the version specification on the --c++ option \
+                   or removing the whole option") }
        | s=Tregister    { P.clt2mcode Ast.Register s }
        | s=Textern      { P.clt2mcode Ast.Extern s }
 
@@ -3268,6 +3299,7 @@ anything: /* used for script code */
  | Tenum { "enum" }
  | Tunsigned { "unsigned" }
  | Tsigned { "signed" }
+ | TautoType { "auto" }
 
  | Tstatic { "static" }
  | Tauto { "auto" }

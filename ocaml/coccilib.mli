@@ -68,6 +68,7 @@ module Ast_c :
       | ParenType of fullType
       | TypeOfExpr of expression
       | TypeOfType of fullType
+      | AutoType (* c++ >= 11 *)
     and baseType =
       Ast_c.baseType =
         Void
@@ -701,6 +702,7 @@ module Parser_c :
       | Tsize_t of Ast_c.info
       | Tssize_t of Ast_c.info
       | Tptrdiff_t of Ast_c.info
+      | TautoType of Ast_c.info
       | Tauto of Ast_c.info
       | Tregister of Ast_c.info
       | Textern of Ast_c.info
@@ -1378,7 +1380,8 @@ module Flag :
     val defined_virtual_rules : string list ref
     val defined_virtual_env : (string * string) list ref
     val set_defined_virtual_rules : string -> unit
-    val c_plus_plus : bool ref
+    type c_plus_plus = Flag.c_plus_plus = Off | On of int option
+    val c_plus_plus : c_plus_plus ref
     val ibm : bool ref
     val include_headers : bool ref
     val no_include_cache : bool ref
@@ -2720,6 +2723,7 @@ module Ast_cocci :
       | TypeOfExpr of string mcode * string mcode * expression * string mcode
       | TypeOfType of string mcode * string mcode * fullType * string mcode
       | TypeName of string mcode
+      | AutoType of string mcode (* auto *) (* c++ >= 11 *)
       | MetaType of meta_name mcode * constraints * keep_binding * inherited
     and fullType = base_fullType wrap
     and typeC = base_typeC wrap
@@ -3371,6 +3375,7 @@ module Ast0_cocci :
       | TypeOfExpr of string mcode * string mcode * expression * string mcode
       | TypeOfType of string mcode * string mcode * typeC * string mcode
       | TypeName of string mcode
+      | AutoType of string mcode (* auto *) (* c++ >= 11 *)
       | MetaType of Ast_cocci.meta_name mcode * constraints * pure
       | AsType of typeC * typeC
       | DisjType of string mcode * typeC list * string mcode list *
