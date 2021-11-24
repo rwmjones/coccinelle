@@ -270,6 +270,7 @@ let testall_bis extra_test expected_score_file update_score_file =
       with exn ->
         Common.reset_pr_indent();
 	Iteration.reset();
+	Flag.reset();
         let s = "PROBLEM\n" ^ ("   exn = " ^ Printexc.to_string exn ^ "\n") in
         Hashtbl.add score res (Common.Pb s)
     );
