@@ -57,6 +57,7 @@ aclocal.m4
 .mascotrc
 description-pak
 *.current
+
 /bundles/pyml/pyml-current/pyml_arch.ml
 /bundles/stdcompat/*.ml
 /bundles/stdcompat/*.mli
@@ -66,3 +67,19 @@ description-pak
 /bundles/stdcompat/stdcompat-*/*.mli
 /bundles/stdcompat/doc/
 /bundles/menhirLib/menhir-20171013/
+/bundles/pcre/pcre-ocaml/src/pcre.ml
+/bundles/pcre/pcre-ocaml/src/pcre_stubs.c
+/bundles/stdcompat/config.h
+/bundles/stdcompat/stdcompat-current/config.h
+/bundles/stdcompat/stdcompat-current/config.h.in
+/bundles/stdcompat/stdcompat-current/stamp-h1
+/bundles/stdcompat/stdcompat-current/stdcompat.h
+/bundles/stdcompat/stdcompat-current/stdcompat__stubs.c
+/bundles/stdcompat/stdcompat.h
+
+/setup/libtool.m4
+/setup/ltmain.sh
+/setup/ltoptions.m4
+/setup/ltsugar.m4
+/setup/ltversion.m4
+/setup/lt~obsolete.m4
