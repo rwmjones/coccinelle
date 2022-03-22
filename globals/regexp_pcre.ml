@@ -8,6 +8,10 @@ type regexp =
     Pcre of int (* Pcre.regexp *)
   | Str of Str.regexp
 
+type subst =
+  PcreSubst of int (* Pcre.subst *)
+| StrSubst of string
+
 (* A table is used because PCRE regular expressions are not comparable.
 They sit in constraints of rule_elems that get bound to exists v variables
 in the matching process.  It would be expensive to strip them at runtime,
@@ -17,6 +21,9 @@ integers, which are comparable. *)
 
 let pcre_table = Hashtbl.create 101
 let pcre_ctr = ref 0
+
+let pcresubst_table = Hashtbl.create 101
+let pcresubst_ctr = ref 0
 
 let pcre_support = ref true
 
@@ -46,6 +53,21 @@ let regexp string =
     end
   else Str (Str.regexp string)
 
+let subst string =
+  if !pcre_support
+  then
+    begin
+      let c = !pcresubst_ctr in
+      pcresubst_ctr := !pcresubst_ctr + 1;
+      begin
+        try
+          Hashtbl.add pcresubst_table c (Pcre.subst string);
+        with Pcre.Error e -> failwith (string_of_error e)
+      end;
+      PcreSubst c
+    end
+  else StrSubst string
+
 let string_match regexp string =
   match regexp with
       Pcre regexp ->
@@ -56,3 +78,13 @@ let string_match regexp string =
 	ignore(Str.search_forward regexp string 0);
 	true
       with _ -> false
+
+let replace regexp subst s =
+  match (regexp, subst) with
+    Pcre regexp, PcreSubst subst ->
+	let regexp = Hashtbl.find pcre_table regexp in
+	let subst = Hashtbl.find pcresubst_table subst in
+        Pcre.replace ~rex:regexp ~itempl:subst s
+  | Str regexp, StrSubst subst ->
+     Str.global_replace regexp subst s
+   | _ -> failwith "Incompatible regexp and substitution"

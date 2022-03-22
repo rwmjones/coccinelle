@@ -621,7 +621,7 @@ and constraints table minus = function
   | Ast.CstrConstant cst -> ()
   | Ast.CstrOperator op -> ()
   | Ast.CstrMeta_name name -> ()
-  | Ast.CstrRegexp (s,re) -> ()
+  | Ast.CstrRegexp (s,re,rw) -> ()
   | Ast.CstrScript(local,script) -> ()
   | Ast.CstrExpr s -> ()
   | Ast.CstrSub names -> ()

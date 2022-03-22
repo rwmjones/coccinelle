@@ -6,13 +6,19 @@
 
 
 type regexp = Str.regexp
+type subst = string
 
 let pcre_support = ref false
 
 let regexp string =
   Str.regexp string
 
+let subst string = string
+
 let string_match regexp string =
   try
     Str.search_forward regexp string 0 >= 0
   with _ -> false
+
+let replace regexp subst s =
+  Str.global_replace regexp subst s

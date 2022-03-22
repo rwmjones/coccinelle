@@ -21,7 +21,6 @@ module U = Unparse_ast0
 
 (* ---------------------------------------------------------------------- *)
 (* support for argument lists *)
-
 type 'a argorellipsis =
   | Nothing
   | Arg of 'a
@@ -2532,12 +2531,16 @@ constraints:
 
 (* Awkward to have all the constraints together like this.  Some don't
 make sense for positions and comments *)
+regexp_rewrite:
+TPtrOp rewrite=TString { let (s, _, _) = rewrite in Some(s, Regexp.subst s) }
+| { None}
+
 nonempty_constraints:
-  TTildeEq re=TString
-    { fun _ _ -> let (s,_,_) = re in Ast_cocci.CstrRegexp (s,Regexp.regexp s) }
+  TTildeEq re=TString rew=regexp_rewrite
+    { fun _ _ -> let (s,_,_) = re in Ast_cocci.CstrRegexp (s,Regexp.regexp s, rew) }
 | TTildeExclEq re=TString
     { fun _ _ ->
-      let (s,_,_) = re in Ast_cocci.CstrNot (Ast_cocci.CstrRegexp (s,Regexp.regexp s)) }
+      let (s,_,_) = re in Ast_cocci.CstrNot (Ast_cocci.CstrRegexp (s,Regexp.regexp s, None)) }
 | TEq l=item_or_brace_list(cstr_ident) { fun _ _ -> Ast_cocci.CstrOr l }
 | TNotEq l=item_or_brace_list(cstr_ident)
     { fun _ _ -> Ast_cocci.CstrNot (Ast_cocci.CstrOr l) }

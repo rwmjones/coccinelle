@@ -1372,9 +1372,12 @@ module Visitor_c :
 module Regexp :
   sig
     type regexp = Regexp.regexp
+    type subst = Regexp.subst
     val pcre_support : bool ref
     val regexp : string -> regexp
+    val subst : string -> subst
     val string_match : regexp -> string -> bool
+    val replace : regexp -> subst -> string -> string
   end
 module Config :
   sig
@@ -2640,7 +2643,7 @@ module Ast_cocci :
       | CstrConstant of constant_constraint
       | CstrOperator of operator_constraint
       | CstrMeta_name of meta_name
-      | CstrRegexp of string * Regexp.regexp
+      | CstrRegexp of string * Regexp.regexp * (string * Regexp.subst) option
       | CstrScript of bool * script_constraint
       | CstrExpr of 'a
       | CstrSub of meta_name list
@@ -3235,7 +3238,7 @@ module Ast_cocci :
       cstr_constant : (constant_constraint -> 'b) option;
       cstr_operator : (operator_constraint -> 'b) option;
       cstr_meta_name : (meta_name -> 'b) option;
-      cstr_regexp : (string -> Regexp.regexp -> 'b) option;
+      cstr_regexp : (string -> Regexp.regexp -> (string * Regexp.subst) option -> 'b) option;
       cstr_script : (bool * script_constraint -> 'b) option;
       cstr_expr : ('a -> 'b) option;
       cstr_sub : (meta_name list -> 'b) option;

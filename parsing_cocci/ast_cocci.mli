@@ -227,7 +227,7 @@ and 'expression generic_constraints =
   | CstrConstant of constant_constraint
   | CstrOperator of operator_constraint
   | CstrMeta_name of meta_name
-  | CstrRegexp of string * Regexp.regexp
+  | CstrRegexp of string * Regexp.regexp * (string * Regexp.subst) option
   | CstrScript of bool (*true if immediately evaluable*) * script_constraint
   | CstrExpr of 'expression
   | CstrSub of meta_name list
@@ -952,7 +952,7 @@ type ('expression, 'a) cstr_transformer = {
     cstr_constant: (constant_constraint -> 'a) option;
     cstr_operator: (operator_constraint -> 'a) option;
     cstr_meta_name: (meta_name -> 'a) option;
-    cstr_regexp: (string -> Regexp.regexp -> 'a) option;
+    cstr_regexp: (string -> Regexp.regexp -> (string * Regexp.subst) option -> 'a) option;
     cstr_script: (bool*script_constraint -> 'a) option;
     cstr_expr: ('expression -> 'a) option;
     cstr_sub: (meta_name list -> 'a) option;

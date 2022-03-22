@@ -179,10 +179,13 @@ let general_constraint = function
   | Ast.CstrNot (Ast.CstrOr l) when List.for_all string_or_meta_name l ->
       print_string " !=";
       List.iter print_string_or_meta_name l
-  | Ast.CstrRegexp (re,_) ->
-      print_string "~= \""; print_string re; print_string "\""
-  | Ast.CstrNot (Ast.CstrRegexp (re,_)) ->
-      print_string "~!= \""; print_string re; print_string "\""
+  | Ast.CstrRegexp (re,_, None) ->
+      print_string "=~ \""; print_string re; print_string "\""
+  | Ast.CstrRegexp (re,_, Some (rw,_)) ->
+     print_string "=~ \""; print_string re; print_string "\" -> \"";
+     print_string rw ; print_string "\""
+  | Ast.CstrNot (Ast.CstrRegexp (re,_,_)) ->
+      print_string "!~ \""; print_string re; print_string "\""
   | Ast.CstrScript _ -> print_string ": [script]"
   | _ -> print_string ": ??"
 
