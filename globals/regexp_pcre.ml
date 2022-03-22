@@ -20,13 +20,28 @@ let pcre_ctr = ref 0
 
 let pcre_support = ref true
 
+let string_of_error e =
+  match e with
+    Pcre.Partial            -> "PCRE: Partial"
+  | Pcre.BadPartial         -> "PCRE: BadPartial"
+  | Pcre.BadPattern (re, i) -> "PCRE: BadPattern: " ^ re ^ " " ^ string_of_int i
+  | Pcre.BadUTF8            -> "PCRE: BadUTF8"
+  | Pcre.BadUTF8Offset      -> "PCRE: BadUTF8Offset"
+  | Pcre.MatchLimit         -> "PCRE: MatchLimit"
+  | Pcre.RecursionLimit     -> "PCRE: RecursionLimit"
+  | Pcre.InternalError(e)   -> "PCRE: InternalError " ^ e
+
 let regexp string =
   if !pcre_support
   then
     begin
       let c = !pcre_ctr in
       pcre_ctr := !pcre_ctr + 1;
-      Hashtbl.add pcre_table c (Pcre.regexp string);
+      begin
+        try
+          Hashtbl.add pcre_table c (Pcre.regexp string);
+        with Pcre.Error e -> failwith (string_of_error e)
+      end;
       Pcre c
     end
   else Str (Str.regexp string)
