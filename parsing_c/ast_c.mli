@@ -54,7 +54,8 @@ and signed = sign * base
 and base = CChar2 | CShort | CInt | CLong | CLongLong
 and sign = Signed | UnSigned
 and floatType =
-    CFloat | CDouble | CLongDouble | CFloatComplex | CDoubleComplex | CLongDoubleComplex
+    CFloat | CDouble | CLongDouble | CFloatComplex | CDoubleComplex
+  | CLongDoubleComplex | CUnknownComplex (* only for parsing *)
 and structUnion = Struct | Union | Class
 and structType = field list
 and field =
@@ -250,6 +251,7 @@ and definitionbis = {
   f_name : name;
   f_type : functionType;
   f_storage : storage;
+  f_constr_inherited: expression wrap2 list;
   f_body : compound;
   f_attr : attribute list;
   f_endattr : attribute list;

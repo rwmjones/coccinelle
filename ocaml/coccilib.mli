@@ -84,7 +84,7 @@ module Ast_c :
     and floatType =
 	Ast_c.floatType =
 	CFloat | CDouble | CLongDouble | CFloatComplex | CDoubleComplex
-      | CLongDoubleComplex
+      | CLongDoubleComplex | CUnknownComplex
     and structUnion = Ast_c.structUnion = Struct | Union | Class
     and structType = field list
     and field =
@@ -349,6 +349,7 @@ module Ast_c :
       f_name : name;
       f_type : functionType;
       f_storage : storage;
+      f_constr_inherited: expression wrap2 list;
       f_body : compound;
       f_attr : attribute list;
       f_endattr : attribute list;
