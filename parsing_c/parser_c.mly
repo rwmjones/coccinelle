@@ -109,6 +109,22 @@ let addTypeD     = function
   | ((Middle3 x,ii),      ({typeD = ((a,None,c),ii2)} as v))  ->
       {v with typeD = (a, Some x,c),ii @ ii2}
 
+  | ((Right3 (BaseType (FloatType CUnknownComplex)),ii),
+     ({typeD = ((a,b,Some (BaseType (FloatType CFloat))),ii2)} as v)) ->
+       {v with typeD = (a,b, Some (BaseType (FloatType CFloatComplex))),ii @ ii2}
+
+  | ((Right3 (BaseType (FloatType CUnknownComplex)),ii),
+     ({typeD = ((a,b,Some (BaseType (FloatType CDouble))),ii2)} as v)) ->
+       {v with typeD = (a,b, Some (BaseType (FloatType CDoubleComplex))),ii @ ii2}
+
+  | ((Right3 (BaseType (FloatType CFloat)),ii),
+     ({typeD = ((a,b,Some (BaseType (FloatType CUnknownComplex))),ii2)} as v)) ->
+       {v with typeD = (a,b, Some (BaseType (FloatType CFloatComplex))),ii @ ii2}
+
+  | ((Right3 (BaseType (FloatType CDouble)),ii),
+     ({typeD = ((a,b,Some (BaseType (FloatType CUnknownComplex))),ii2)} as v)) ->
+       {v with typeD = (a,b, Some (BaseType (FloatType CDoubleComplex))),ii @ ii2}
+
   | ((Right3 t,ii),       ({typeD = ((a,b,Some x),ii2)} as v)) ->
       let mktype t ii = (({const=false;volatile=false;},[]),(t,ii)) in
       computed_warning
@@ -282,7 +298,7 @@ let (fixOldCDecl: fullType -> fullType) = fun ty ->
 let fixFunc (typ, compound, old_style_opt) =
   let (cp,iicp) = compound in
 
-  let ((name, ty,   (st,iist),  attrs), endattrs) = typ in
+  let ((name, ty, (st,iist), attrs, iidotdot, constr_inh), endattrs) = typ in
 
   let (qu, tybis) = ty in
 
@@ -337,6 +353,7 @@ let fixFunc (typ, compound, old_style_opt) =
       {f_name = name;
        f_type = (fullt, (params, abool));
        f_storage = st;
+       f_constr_inherited = constr_inh;
        f_body =
 	if !Flag_parsing_c.parsing_header_for_types
 	then []
@@ -345,7 +362,7 @@ let fixFunc (typ, compound, old_style_opt) =
        f_endattr = endattrs;
        f_old_c_style = old_style_opt;
       },
-      (iifunc @ iicp @ [iistart] @ iist)
+      (iifunc @ iicp @ [iistart] @ iidotdot @ iist)
   | _ ->
       raise
         (Semantic
@@ -367,7 +384,7 @@ let et s () =
 
 
 let fix_add_params_ident x =
-  let (s, ty, st, _attrs) = x in
+  let (s, ty, st, _attrs, _dotdot, _constr_inh) = x in
   match Ast_c.unwrap_typeC ty with
   | FunctionType (fullt, (params, bool)) ->
 
@@ -736,12 +753,10 @@ translation_unit:
 ident:
  | TIdent       { $1 }
  | TypedefIdent { $1 }
- | Tcomplex     { ("complex", $1) }
 
 
 identifier:
  | TIdent       { $1 }
- | Tcomplex     { ("complex", $1) }
 
 /*
 (* cppext: string concatenation of idents
@@ -759,7 +774,6 @@ ident_cpp:
  | TypedefIdent
      { RegularName (mk_string_wrap $1) }
  | ident_extra_cpp { $1 }
- | Tcomplex     { RegularName (mk_string_wrap ("complex", $1)) }
 
 ident_extra_cpp:
  | TIdent TCppConcatOp identifier_cpp_list
@@ -1276,10 +1290,7 @@ simple_type:
  | Tint                 { Right3 (BaseType (IntType (Si (Signed,CInt)))), [$1]}
  | Tfloat               { Right3 (BaseType (FloatType CFloat)),  [$1]}
  | Tdouble              { Right3 (BaseType (FloatType CDouble)), [$1] }
- | Tfloat Tcomplex      { Right3 (BaseType (FloatType CFloatComplex)),  [$1;$2]}
- | Tcomplex Tfloat      { Right3 (BaseType (FloatType CFloatComplex)),  [$1;$2]}
- | Tdouble Tcomplex     { Right3 (BaseType (FloatType CDoubleComplex)), [$1;$2] }
- | Tcomplex Tdouble     { Right3 (BaseType (FloatType CDoubleComplex)), [$1;$2] }
+ | Tcomplex             { Right3 (BaseType (FloatType CUnknownComplex)), [$1] }
  | Tsize_t              { Right3 (BaseType SizeType),            [$1] }
  | Tssize_t             { Right3 (BaseType SSizeType),           [$1] }
  | Tptrdiff_t           { Right3 (BaseType PtrDiffType),         [$1] }
@@ -1937,6 +1948,8 @@ s_or_u_spec2:
      { StructUnion (fst $1, None, [], $3), [snd $1;$2;$4] }
  | struct_or_union ident
      { StructUnionName (fst $1, fst $2), [snd $1;snd $2] }
+ | cpp_struct_or_union ident
+     { StructUnionName (fst $1, fst $2), [snd $1;snd $2] }
 
 struct_or_union2:
  | Tstruct   { Struct, $1 }
@@ -1976,7 +1989,7 @@ struct_decl2:
 
 /* hope for no bitfields in C++ - not using decl causes a conflict
 with function definitions because the rule for matching the type
-is different, so a decision has to be made a an awkward place */
+is different, so a decision has to be made in an awkward place */
 cpp_struct_decl2:
  | simple_field_declaration { DeclarationField $1 }
 /* | decl { DeclarationField $1 }*/
@@ -2108,9 +2121,14 @@ struct_declarator:
      { (fun x -> BitField (Some (fst $1), ((snd $1) x), $2, $3)) }
 
 declaratorsfd:
- declaratori
-   { let (dec,attr,endattr) = $1 in
-     (fun x -> Simple (Some (fst dec), (snd dec) x)) }
+ | declaratori
+     { let (dec,attr,endattr) = $1 in
+       (fun x -> Simple (Some (fst dec), (snd dec) x)) }
+ | declaratori dotdot TInt
+     { let (dec,attr,endattr) = $1 in
+       let (str,(sign,base)) = fst $3 in
+       let cst = mk_e(Constant (Int (str,Si(sign,base)))) [snd $3] in
+       (fun x -> BitField (Some (fst dec), ((snd dec) x), $2, cst)) }
 
 /*(*----------------------------*)*/
 /*(* workarounds *)*/
@@ -2201,7 +2219,7 @@ start_fun: start_fun2
 start_fun2: decl_spec declaratorfd
      { let (returnType,storage) = fixDeclSpecForFuncDef (snd $1) in
        let (id, attrs, endattrs) = $2 in
-       (fst id, fixOldCDecl ((snd id) returnType) , storage, (fst (fst $1))@(snd (fst $1))@attrs), endattrs
+       (fst id, fixOldCDecl ((snd id) returnType) , storage, (fst (fst $1))@(snd (fst $1))@attrs, [], []), endattrs
      }
   | ctor_dtor { $1, [] }
 
@@ -2212,14 +2230,43 @@ ctor_dtor:
      let ty = mk_ty (FunctionType (ret, (([], (false, []))))) [$2;$3] in
      let storage = ((NoSto,false),[]) in
      let attrs = [] in
-     (id, ty, storage, attrs) }
+     (id, ty, storage, attrs, [], []) }
+ | Tconstructorname topar tcpar TDotDot constr_extra_list {
+     let id = RegularName (mk_string_wrap $1) in
+     let ret = mk_ty NoType [] in
+     let ty = mk_ty (FunctionType (ret, (([], (false, []))))) [$2;$3] in
+     let storage = ((NoSto,false),[]) in
+     let attrs = [] in
+     (id, ty, storage, attrs, [$4], $5) }
  | Tconstructorname topar parameter_type_list tcpar {
      let id = RegularName (mk_string_wrap $1) in
      let ret = mk_ty NoType [] in
      let ty = mk_ty (FunctionType (ret, $3)) [$2;$4] in
      let storage = ((NoSto,false),[]) in
      let attrs = [] in
-     (id, ty, storage, attrs) }
+     (id, ty, storage, attrs, [], []) }
+ | Tconstructorname topar parameter_type_list tcpar TDotDot constr_extra_list {
+     let id = RegularName (mk_string_wrap $1) in
+     let ret = mk_ty NoType [] in
+     let ty = mk_ty (FunctionType (ret, $3)) [$2;$4] in
+     let storage = ((NoSto,false),[]) in
+     let attrs = [] in
+     (id, ty, storage, attrs, [$5], $6) }
+
+constr_extra:
+ | TIdent TOPar argument_list_ne TCPar
+     { let fn = mk_e(Ident (RegularName (mk_string_wrap $1))) [] in
+       (mk_e(FunCall (fn, $3)) [$2;$4]) }
+ | TIdent TOPar TCPar
+     { let fn = mk_e(Ident (RegularName (mk_string_wrap $1))) [] in
+       (mk_e(FunCall (fn, [])) [$2;$3]) }
+ | TypedefIdent TOPar argument_list_ne TCPar
+     { let fn = mk_e(Ident (RegularName (mk_string_wrap $1))) [] in
+       (mk_e(FunCall (fn, $3)) [$2;$4]) }
+ | TypedefIdent TOPar TCPar
+     { let fn = mk_e(Ident (RegularName (mk_string_wrap $1))) [] in
+       (mk_e(FunCall (fn, [])) [$2;$3]) }
+
 
 /*(*----------------------------*)*/
 /*(* workarounds *)*/
@@ -2475,7 +2522,7 @@ cpp_other:
      let ty = mk_ty (FunctionType (ret, paramlist)) [$2;$4] in
      let attrs = Ast_c.noattr in
      let sto = (NoSto, false), [] in
-     (id, fixOldCDecl ty, sto, attrs) in
+     (id, fixOldCDecl ty, sto, attrs, [], []) in
    let fundef = fixFunc ((fninfo, []), $5, None) in
    Definition fundef
  }
@@ -2619,6 +2666,10 @@ colon_asm_list:
 colon_option_list:
  | colon_option { [$1, []] }
  | colon_option_list TComma colon_option { $1 @ [$3, [$2]] }
+
+constr_extra_list:
+ | constr_extra                          { [$1, []] }
+ | constr_extra_list TComma constr_extra { $1 @ [$3,    [$2]] }
 
 
 argument_list_ne:
