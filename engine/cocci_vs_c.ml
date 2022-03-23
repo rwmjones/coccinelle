@@ -4839,8 +4839,17 @@ and define_parameter = fun parama paramb ->
 	    Some mv when equal_inh_metavarval mv idb -> return ((), ())
 	  | _ -> fail
 	end
-    | A.CstrRegexp (s, re, rw) ->
-	check_string (fun s' -> bool (Regexp.string_match re s'))
+    | A.CstrRegexp (sre, re, rw) ->
+       check_string (fun s' ->
+           if Regexp.string_match re s' then
+             match rw with
+               Some (srw, rw) ->
+                let ns = Regexp.replace re rw s' in
+                return ((), ()) (* FIXME *)
+             | None -> return ((), ())
+           else
+             fail
+         )
     | A.CstrScript(local,script_constraint) ->
 	if local
 	then bool (satisfies_script_constraint script_constraint ida idb env)
