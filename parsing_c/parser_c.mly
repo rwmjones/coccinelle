@@ -2225,12 +2225,29 @@ cpp_struct_decl_list_gcc:
 /*(* enum *)*/
 /*(*************************************************************************)*/
 enum_spec:
- | Tenum        tobrace_enum enumerator_list gcc_comma_opt_struct tcbrace_enum
-     { Enum (None,    $3),           [$1;$2;$5] @ $4 }
- | Tenum ident  tobrace_enum enumerator_list gcc_comma_opt_struct tcbrace_enum
-     { Enum (Some (fst $2), $4),     [$1; snd $2; $3;$6] @ $5 }
- | Tenum ident
-     { EnumName (fst $2),       [$1; snd $2] }
+ | Tenum enumcls enumty
+     tobrace_enum enumerator_list gcc_comma_opt_struct tcbrace_enum
+     { Enum (None,    $5),           [$1;$4;$7] @ $6 }
+ | Tenum enumcls ident enumty
+     tobrace_enum enumerator_list gcc_comma_opt_struct tcbrace_enum
+     { Enum (Some (fst $3), $6),     [$1; snd $3; $5;$8] @ $7 }
+ | Tenum enumcls ident enumty
+     { EnumName (fst $3),       [$1; snd $3] }
+
+enumcls:
+ | Tstruct { if !Flag.c_plus_plus = Flag.Off
+             then failwith "enum struct require C++"
+             else EnumStruct }
+ | Tclass  { if !Flag.c_plus_plus = Flag.Off
+             then failwith "enum class require C++"
+             else EnumClass }
+ |         { EnumNone }
+
+enumty:
+/* | TDotDot type_name { if !Flag.c_plus_plus = Flag.Off
+                       then failwith "enum type require C++"
+                       else (Some (snd $2), [$1]) } */
+ |                   { (None, []) }
 
 enumerator:
  | idente                 { $1, None     }

@@ -107,6 +107,7 @@ module Ast_c :
       | BitField of name option * fullType * info * constExpression
     and enumType = oneEnumType wrap2 list
     and oneEnumType = name * (info * constExpression) option
+    and enumcls = EnumStruct | EnumClass | EnumNone (* for C++ *)
     and functionType = fullType * (parameterType wrap2 list * bool wrap)
     and parameterType =
       Ast_c.parameterType = {

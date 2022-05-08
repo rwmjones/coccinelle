@@ -189,7 +189,7 @@ and fullType = typeQualifier * typeC
   | Decimal         of constExpression * constExpression option
   | FunctionType    of functionType
 
-  | Enum            of string option * enumType
+  | Enum            of (*enumcls * *) string option * (*fullType option * *) enumType
   | StructUnion     of structUnion * string option * base_class wrap2 list (* C++ *) * structType (* new scope *)
 
   | EnumName        of string
@@ -286,6 +286,8 @@ and fullType = typeQualifier * typeC
                    (* => string * int list *)
 
      and oneEnumType = name * (info (* = *) * constExpression) option
+
+     and enumcls = EnumStruct | EnumClass | EnumNone (* for C++ *)
 
      (* -------------------------------------- *)
      (* return * (params * has "...") *)
