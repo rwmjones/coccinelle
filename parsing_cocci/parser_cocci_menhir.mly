@@ -240,7 +240,7 @@ let inline_id aft = function
 
 %token <Data.clt> TVAEllipsis
 %token <Data.clt> TIf TElse TWhile TFor TDo TSwitch TCase TDefault TReturn
-%token <Data.clt> TBreak TContinue TGoto TSizeof TTypeof TFunDecl TFunProto
+%token <Data.clt> TBreak TContinue TGoto TSizeof TTypeof TFunDecl TFunProto TNew
 %token <Data.clt> Tdecimal Texec
 %token <string * Data.clt> TIdent TTypeId TDeclarerId TIteratorId TSymId
 %token <Ast_cocci.added_string * Data.clt> TDirective
@@ -967,7 +967,25 @@ signable_types:
     Ast0_cocci.wrap(Ast0_cocci.MetaType(Parse_aux.clt2mcode nm (Parse_aux.id2clt p),Ast_cocci.CstrTrue,
 			    Ast0_cocci.Impure (*will be ignored*))) }
 
-non_signable_types_no_ident:
+non_signable_types_no_ident_with_braces:
+    s=Tenum i=ioption(ident) l=TOBrace ids=enum_decl_list r=TCBrace
+    { (if i = None && !Data.in_iso
+    then failwith "enums must be named in the iso file");
+      Ast0_cocci.wrap(Ast0_cocci.EnumDef(Ast0_cocci.wrap(Ast0_cocci.EnumName(Parse_aux.clt2mcode "enum" s, i)),
+			     Parse_aux.clt2mcode "{" l, ids, Parse_aux.clt2mcode "}" r)) }
+    | s=struct_or_union i=ioption(type_ident)
+    l=TOBrace d=struct_decl_list r=TCBrace
+    { (if i = None && !Data.in_iso
+    then failwith "structures must be named in the iso file");
+      Ast0_cocci.wrap(Ast0_cocci.StructUnionDef(Ast0_cocci.wrap(Ast0_cocci.StructUnionName(s, i)),
+				    Parse_aux.clt2mcode "{" l,
+				    d, Parse_aux.clt2mcode "}" r)) }
+    | s=TMetaType l=TOBrace d=struct_decl_list r=TCBrace
+    { let (nm,cstr,pure,clt) = s in
+    let ty = Ast0_cocci.wrap(Ast0_cocci.MetaType(Parse_aux.clt2mcode nm clt,cstr,pure)) in
+    Ast0_cocci.wrap(Ast0_cocci.StructUnionDef(ty,Parse_aux.clt2mcode "{" l,d,Parse_aux.clt2mcode "}" r)) }
+
+non_signable_types_no_ident_without_braces:
   ty=Tvoid
     { Ast0_cocci.wrap(Ast0_cocci.BaseType(Ast_cocci.VoidType,[Parse_aux.clt2mcode "void" ty])) }
 | ty1=Tlong ty2=Tdouble
@@ -1003,24 +1021,8 @@ non_signable_types_no_ident:
     { Ast0_cocci.wrap(Ast0_cocci.BaseType(Ast_cocci.PtrDiffType,[Parse_aux.clt2mcode "ptrdiff_t" ty])) }
 | s=Tenum i=ident
     { Ast0_cocci.wrap(Ast0_cocci.EnumName(Parse_aux.clt2mcode "enum" s, Some i)) }
-| s=Tenum i=ioption(ident) l=TOBrace ids=enum_decl_list r=TCBrace
-    { (if i = None && !Data.in_iso
-    then failwith "enums must be named in the iso file");
-      Ast0_cocci.wrap(Ast0_cocci.EnumDef(Ast0_cocci.wrap(Ast0_cocci.EnumName(Parse_aux.clt2mcode "enum" s, i)),
-			     Parse_aux.clt2mcode "{" l, ids, Parse_aux.clt2mcode "}" r)) }
 | s=struct_or_union i=type_ident // allow typedef name
     { Ast0_cocci.wrap(Ast0_cocci.StructUnionName(s, Some i)) }
-| s=struct_or_union i=ioption(type_ident)
-    l=TOBrace d=struct_decl_list r=TCBrace
-    { (if i = None && !Data.in_iso
-    then failwith "structures must be named in the iso file");
-      Ast0_cocci.wrap(Ast0_cocci.StructUnionDef(Ast0_cocci.wrap(Ast0_cocci.StructUnionName(s, i)),
-				    Parse_aux.clt2mcode "{" l,
-				    d, Parse_aux.clt2mcode "}" r)) }
-| s=TMetaType l=TOBrace d=struct_decl_list r=TCBrace
-    { let (nm,cstr,pure,clt) = s in
-    let ty = Ast0_cocci.wrap(Ast0_cocci.MetaType(Parse_aux.clt2mcode nm clt,cstr,pure)) in
-    Ast0_cocci.wrap(Ast0_cocci.StructUnionDef(ty,Parse_aux.clt2mcode "{" l,d,Parse_aux.clt2mcode "}" r)) }
 | Tdecimal TOPar enum_val TComma enum_val TCPar
     { Ast0_cocci.wrap(Ast0_cocci.Decimal(Parse_aux.clt2mcode "decimal" $1,
 			     Parse_aux.clt2mcode "(" $2,$3,
@@ -1054,8 +1056,14 @@ non_signable_types_no_ident:
          (Semantic_cocci.Semantic
            "auto is not a valid C type, try using the --c++ option") }
 
+non_signable_types_without_braces:
+  ty=non_signable_types_no_ident_without_braces { ty }
+| p=TTypeId
+    { Ast0_cocci.wrap(Ast0_cocci.TypeName(Parse_aux.id2mcode p)) }
+
 non_signable_types:
-  ty=non_signable_types_no_ident { ty }
+  ty=non_signable_types_no_ident_without_braces { ty }
+| ty=non_signable_types_no_ident_with_braces { ty }
 | p=TTypeId
     { Ast0_cocci.wrap(Ast0_cocci.TypeName(Parse_aux.id2mcode p)) }
 
@@ -1064,6 +1072,11 @@ signed_basic_types:
     { Ast0_cocci.wrap(Ast0_cocci.Signed(Parse_aux.clt2mcode Ast_cocci.Signed r,Some ty)) }
 | r=Tunsigned ty=signable_types
     { Ast0_cocci.wrap(Ast0_cocci.Signed(Parse_aux.clt2mcode Ast_cocci.Unsigned r,Some ty)) }
+
+all_basic_types_without_braces:
+  ty=signed_basic_types { ty }
+| ty=signable_types { ty }
+| ty=non_signable_types_without_braces { ty }
 
 all_basic_types:
   ty=signed_basic_types { ty }
@@ -1081,6 +1094,28 @@ signed_or_unsigned:
 
 top_ctype:
   ctype { Ast0_cocci.wrap(Ast0_cocci.OTHER(Ast0_cocci.wrap(Ast0_cocci.Ty($1)))) }
+
+ctype_without_braces:
+  cv1=ioption(const_vol) ty=all_basic_types_without_braces cv2=ioption(const_vol) m=list(mul)
+| cv1=ioption(const_vol) ty=signed_or_unsigned cv2=ioption(const_vol) m=list(mul)
+    { let cv = match cv1,cv2 with
+        None, None -> None
+      | Some _, Some _ -> raise (Semantic_cocci.Semantic "duplicate const/volatile")
+      | Some x, None -> Some x
+      | None, Some x -> Some x in
+      List.fold_left
+	(function prev ->
+	  function (star,cv) ->
+	    Parse_aux.make_cv cv (Parse_aux.pointerify prev [star]))
+	(Parse_aux.make_cv cv ty) m }
+| lp=TOPar0 t=midzero_list(ctype,ctype) rp=TCPar0
+    { let (mids,code) = t in
+      Ast0_cocci.wrap
+	(Ast0_cocci.DisjType(Parse_aux.id2mcode lp,code,mids, Parse_aux.id2mcode rp)) }
+| lp=TOPar0 t=andzero_list(ctype,ctype) rp=TCPar0
+    { let (mids,code) = t in
+      Ast0_cocci.wrap
+	(Ast0_cocci.ConjType(Parse_aux.id2mcode lp,code,mids, Parse_aux.id2mcode rp)) }
 
 ctype:
   cv1=ioption(const_vol) ty=all_basic_types cv2=ioption(const_vol) m=list(mul)
@@ -2245,8 +2280,20 @@ unary_expr(r,pe):
       { Ast0_cocci.wrap(Ast0_cocci.SizeOfExpr (Parse_aux.clt2mcode "sizeof" $1, $2)) }
   | s=TSizeof lp=TOPar t=ctype rp=TCPar
       { Ast0_cocci.wrap(Ast0_cocci.SizeOfType (Parse_aux.clt2mcode "sizeof" s,
-                                   Parse_aux.clt2mcode "(" lp,t,
-                                   Parse_aux.clt2mcode ")" rp)) }
+					       Parse_aux.clt2mcode "(" lp,t,
+					       Parse_aux.clt2mcode ")" rp)) }
+  | n=TNew lp1=TOPar t=ctype rp1=TCPar args=cpp_initialiser
+      { let (lpb2, args, rpb2) = args in
+	Ast0_cocci.wrap(Ast0_cocci.NewPar ( Parse_aux.clt2mcode "new" n,
+					 Parse_aux.clt2mcode "(" lp1, t, Parse_aux.clt2mcode ")" rp1,
+					 lpb2, args, rpb2)) }
+  | n=TNew t=ctype_without_braces args=cpp_initialiser
+      { let (lpb2, args, rpb2) = args in
+	Ast0_cocci.wrap(Ast0_cocci.NewNoPar ( Parse_aux.clt2mcode "new" n, t, lpb2, args, rpb2)) }
+
+cpp_initialiser:
+      lp=TOPar args=eexpr_list_option rp=TCPar { (Parse_aux.clt2mcode "(" lp, args, Parse_aux.clt2mcode ")" rp) }
+  |   lb=TOBrace args=eexpr_list_option rb=TCBrace { (Parse_aux.clt2mcode "{" lb, args, Parse_aux.clt2mcode "}" rb) }
 
 // version that allows dots
 unary_expr_bis:
@@ -2261,8 +2308,13 @@ unary_expr_bis:
       { Ast0_cocci.wrap(Ast0_cocci.SizeOfExpr (Parse_aux.clt2mcode "sizeof" $1, $2)) }
   | s=TSizeof lp=TOPar t=ctype rp=TCPar
       { Ast0_cocci.wrap(Ast0_cocci.SizeOfType (Parse_aux.clt2mcode "sizeof" s,
-                                   Parse_aux.clt2mcode "(" lp,t,
-                                   Parse_aux.clt2mcode ")" rp)) }
+                                       Parse_aux.clt2mcode "(" lp,t,
+               			       Parse_aux.clt2mcode ")" rp)) }
+  | n=TNew lp1=TOPar t=ctype rp1=TCPar args=cpp_initialiser
+      { let (lpb2, args, rpb2) = args in
+        Ast0_cocci.wrap(Ast0_cocci.NewPar ( Parse_aux.clt2mcode "new" n,
+					 Parse_aux.clt2mcode "(" lp1, t, Parse_aux.clt2mcode ")" rp1,
+					 lpb2, args, rpb2)) }
 
 unary_op: TAnd    { Parse_aux.clt2mcode Ast_cocci.GetRef $1 }
 	| TMul    { Parse_aux.clt2mcode Ast_cocci.DeRef $1 }
@@ -3408,6 +3460,7 @@ anything: /* used for script code */
  | TContinue { "continue" }
  | TGoto { "goto" }
  | TSizeof { "sizeof" }
+ | TNew { "new" }
  | Tdecimal { "decimal" }
  | Texec { "EXEC" }
  | TIdent { fst $1 }

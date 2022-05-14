@@ -202,6 +202,15 @@ let visitor mode bind option_default
 	    let (ty_n,ty) = typeC ty in
             let (rp_n,rp) = string_mcode rp in
 	    (multibind [szf_n;lp_n;ty_n;rp_n], Ast0.SizeOfType(szf,lp,ty,rp))
+	| Ast0.NewPar(nw,lp,ty,rp,lpb,expr,rpb) ->
+	    let (nw_n,nw) = string_mcode nw in
+	    let (lp_n,lp) = string_mcode lp in
+	    let (ty_n,ty) = typeC ty in
+	    let (rp_n,rp) = string_mcode rp in
+	    let (lpb_n,lpb) = string_mcode lpb in
+	    let (expr_n,expr) = expression_dots expr in
+	    let (rpb_n,rpb) = string_mcode rpb in
+    	    (multibind [nw_n;lp_n;ty_n;rp_n;lpb_n;expr_n;rpb_n], Ast0.NewPar(nw,lp,ty,rp,lpb,expr,rpb))
 	| Ast0.TypeExp(ty) ->
 	    let (ty_n,ty) = typeC ty in
 	    (ty_n,Ast0.TypeExp(ty))

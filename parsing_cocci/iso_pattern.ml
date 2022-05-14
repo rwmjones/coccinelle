@@ -782,6 +782,12 @@ let match_maker checks_needed context_required whencode_allowed =
 	       conjunct_many_bindings
 		 [check_mcode lp1 lp; check_mcode rp1 rp;
 		   check_mcode szf1 szf; match_typeC tya tyb]
+          | (Ast0.NewPar(nw1,lp1,ty1,rp1,lpb1,expr1,rpb1),
+	     Ast0.NewPar(nw2,lp2,ty2,rp2,lpb2,expr2,rpb2)) ->
+	       conjunct_many_bindings
+                 [check_mcode lp1 lp2; check_mcode rp1 rp2; check_mcode nw1 nw2;
+		 match_typeC ty1 ty2; check_mcode lpb1 lpb2; check_mcode rpb1 rpb2;
+		 match_dots match_expr is_elist_matcher do_elist_match expr1 expr2]
 	  | (Ast0.Constructor(lp1,tya,rp1,inita),
 	     Ast0.Constructor(lp,tyb,rp,initb)) ->
 	       conjunct_many_bindings

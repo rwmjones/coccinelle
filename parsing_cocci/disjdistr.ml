@@ -230,6 +230,10 @@ and disjexp e =
       let ty = disjty ty in
       List.map
 	(function ty -> Ast.rewrap e (Ast.SizeOfType(szf,lp,ty,rp))) ty
+  | Ast.NewPar(nw,lp,ty,rp,lpb,expr,rpb) ->
+      disjmult2 (disjty ty) (disjdots disjexp expr)
+	(function ty -> function exp ->
+	  Ast.rewrap e (Ast.NewPar(nw,lp,ty,rp,lpb,exp,rpb)))
   | Ast.TypeExp(ty) ->
       let ty = disjty ty in
       List.map (function ty -> Ast.rewrap e (Ast.TypeExp(ty))) ty

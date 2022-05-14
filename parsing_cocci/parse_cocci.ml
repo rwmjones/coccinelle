@@ -178,7 +178,8 @@ let token2c (tok,_) add_clt =
 
   | PC.TSizeof(clt) -> add_clt "sizeof" clt
   | PC.TTypeof(clt) -> add_clt "typeof" clt
-
+  | PC.TNew(clt) -> add_clt "new" clt
+	
   | PC.TString(x,_,clt) -> add_clt (Printf.sprintf "\"%s\"" x) clt
   | PC.TChar(x,_,clt) -> add_clt x clt
   | PC.TFloat(x,clt) -> add_clt x clt
@@ -352,7 +353,7 @@ let plus_attachable only_plus (tok,_) =
   | PC.TSymId(_,clt)
   | PC.TTypeId(_,clt) | PC.TDeclarerId(_,clt) | PC.TIteratorId(_,clt)
 
-  | PC.TSizeof(clt) | PC.TTypeof(clt)
+  | PC.TSizeof(clt) | PC.TTypeof(clt) | PC.TNew(clt)
 
   | PC.TString(_,_,clt) | PC.TChar(_,_,clt) | PC.TFloat(_,clt) | PC.TInt(_,clt)
   | PC.TDecimalCst(_,_,_,clt)
@@ -442,7 +443,7 @@ let get_clt (tok,_) =
   | PC.TTypeId(_,clt) | PC.TSymId(_,clt)
   | PC.TDeclarerId(_,clt) | PC.TIteratorId(_,clt)
 
-  | PC.TSizeof(clt) | PC.TTypeof(clt)
+  | PC.TSizeof(clt) | PC.TTypeof(clt) | PC.TNew(clt)
 
   | PC.TString(_,_,clt) | PC.TChar(_,_,clt) | PC.TFloat(_,clt) | PC.TInt(_,clt)
   | PC.TDecimalCst(_,_,_,clt)
@@ -637,6 +638,7 @@ let update_clt (tok,x) clt =
 
   | PC.TSizeof(_) -> (PC.TSizeof(clt),x)
   | PC.TTypeof(_) -> (PC.TTypeof(clt),x)
+  | PC.TNew(_) -> (PC.TNew(clt),x)
 
   | PC.TString(s,sz,_) -> (PC.TString(s,sz,clt),x)
   | PC.TChar(s,sz,_) -> (PC.TChar(s,sz,clt),x)
@@ -919,7 +921,7 @@ let split_token ((tok,_) as t) =
 
   | PC.TIf(clt) | PC.TElse(clt)  | PC.TWhile(clt) | PC.TFor(clt) | PC.TDo(clt)
   | PC.TSwitch(clt) | PC.TCase(clt) | PC.TDefault(clt)
-  | PC.TSizeof(clt) | PC.TTypeof(clt)
+  | PC.TSizeof(clt) | PC.TTypeof(clt) | PC.TNew(clt)
   | PC.TReturn(clt) | PC.TBreak(clt) | PC.TContinue(clt) | PC.TGoto(clt)
   | PC.TIdent(_,clt)
   | PC.TTypeId(_,clt) | PC.TDeclarerId(_,clt) | PC.TIteratorId(_,clt)
@@ -1345,7 +1347,7 @@ let token2line (tok,_) =
 
   | PC.TIf(clt) | PC.TElse(clt) | PC.TWhile(clt) | PC.TFor(clt) | PC.TDo(clt)
   | PC.TSwitch (clt) | PC.TCase (clt) | PC.TDefault (clt)
-  | PC.TSizeof (clt) | PC.TTypeof (clt)
+  | PC.TSizeof (clt) | PC.TTypeof (clt) | PC.TNew(clt)
   | PC.TReturn(clt) | PC.TBreak(clt) | PC.TContinue(clt) | PC.TGoto(clt)
   | PC.TIdent(_,clt)
   | PC.TTypeId(_,clt) | PC.TDeclarerId(_,clt) | PC.TIteratorId(_,clt)

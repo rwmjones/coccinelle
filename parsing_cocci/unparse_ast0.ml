@@ -231,6 +231,16 @@ let rec expression e =
           mcode print_string szf;
 	  mcode print_string_box lp; typeC ty; close_box();
 	  mcode print_string rp
+      | Ast0.NewPar(nw,lp,ty,rp,lpb,expr,rpb) ->
+	  mcode print_string nw;
+	  print_string " ";
+	  mcode print_string lp;
+	  typeC ty;
+	  mcode print_string rp;
+	  print_string " ";
+	  mcode print_string lpb;
+	  expression_dots expr;
+	  mcode print_string rpb
       | Ast0.TypeExp(ty) -> typeC ty
       | Ast0.Constructor(lp,ty,rp,init) ->
 	  mcode print_string_box lp; typeC ty; close_box();

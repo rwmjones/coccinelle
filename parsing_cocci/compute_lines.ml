@@ -441,6 +441,15 @@ let rec expression e =
       let rp = normal_mcode rp in
       mkres e (Ast0.SizeOfType(szf,lp,typeC ty,rp))
         (promote_mcode szf)  (promote_mcode rp)
+  | Ast0.NewPar(nw,lp,ty,rp,lpb,expr,rpb) ->
+      let nw = normal_mcode nw in
+      let lp = normal_mcode lp in
+      let rp = normal_mcode rp in
+      let lpb = normal_mcode lpb in
+      let expr = dots is_exp_dots (Some(promote_mcode lpb)) expression expr in
+      let rpb = normal_mcode rpb in
+      mkres e (Ast0.NewPar(nw,lp,typeC ty,rp,lpb,expr,rpb)) (promote_mcode nw)
+	(promote_mcode rpb)
   | Ast0.TypeExp(ty) ->
       let ty = typeC ty in mkres e (Ast0.TypeExp(ty)) ty ty
   | Ast0.Constructor(lp,ty,rp,init) ->

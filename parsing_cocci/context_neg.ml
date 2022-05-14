@@ -682,6 +682,9 @@ let rec equal_expression e1 e2 =
       equal_mcode szf1 szf2
   | (Ast0.SizeOfType(szf1,lp1,_,rp1),Ast0.SizeOfType(szf2,lp2,_,rp2)) ->
       equal_mcode szf1 szf2 && equal_mcode lp1 lp2 && equal_mcode rp1 rp2
+  | (Ast0.NewPar(new1,lp1,_,rp1,lpb1,_,rpb1), Ast0.NewPar(new2,lp2,_,rp2,lpb2,_,rpb2)) ->
+      equal_mcode new1 new2 && equal_mcode lp1 lp2 && equal_mcode rp1 rp2 &&
+      equal_mcode lpb1 lpb2 && equal_mcode rpb1 rpb2
   | (Ast0.TypeExp(_),Ast0.TypeExp(_)) -> true
   | (Ast0.Constructor(lp1,_,rp1,_),Ast0.Constructor(lp2,_,rp2,_)) ->
       equal_mcode lp1 lp2 && equal_mcode rp1 rp2

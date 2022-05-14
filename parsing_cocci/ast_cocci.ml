@@ -200,6 +200,8 @@ and base_expression =
   | SizeOfExpr     of string mcode (* sizeof *) * expression
   | SizeOfType     of string mcode (* sizeof *) * string mcode (* ( *) *
                       fullType * string mcode (* ) *)
+  | NewPar         of string mcode (* new *) * string mcode (* ( *) * fullType * string mcode (* ) *) *
+	              string mcode (* (|{ *) * expression dots * string mcode (* )|} *)
   | TypeExp        of fullType (*type name used as an expression, only in
 				  arg or #define*)
 

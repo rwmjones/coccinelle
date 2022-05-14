@@ -259,6 +259,16 @@ let rec expression e =
       mcode print_string sizeof;
       mcode print_string_box lp; fullType ty; close_box();
       mcode print_string rp
+  | Ast.NewPar(nw,lp,ty,rp,lpb,expr,rpb) ->
+      mcode print_string nw;
+      print_string " ";
+      mcode print_string lp;
+      fullType ty;
+      mcode print_string rp;
+      print_string " ";
+      mcode print_string lpb;
+      dots (function _ -> ()) expression expr;
+      mcode print_string rpb
   | Ast.TypeExp(ty) -> fullType ty
   | Ast.Constructor(lp,ty,rp,init) ->
       mcode print_string_box lp; fullType ty; close_box();

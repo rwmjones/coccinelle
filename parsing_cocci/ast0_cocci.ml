@@ -128,6 +128,9 @@ and base_expression =
   | SizeOfExpr     of string mcode (* sizeof *) * expression
   | SizeOfType     of string mcode (* sizeof *) * string mcode (* ( *) *
                       typeC * string mcode (* ) *)
+  | NewPar         of string mcode (* new *) * string mcode (* ( *) *  typeC *
+	           string mcode (* ) *) * string mcode (* (|{ *) * expression dots *
+	           string mcode (* )|} *)
   | TypeExp        of typeC (* type name used as an expression, only in args *)
   | Constructor    of string mcode (* ( *) * typeC * string mcode (* ) *) *
 	              initialiser
