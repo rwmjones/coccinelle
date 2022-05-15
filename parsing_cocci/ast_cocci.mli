@@ -188,6 +188,8 @@ and base_expression =
   | NewPar         of string mcode (* new *) * string mcode (* ( *) * fullType *
                    string mcode (* ) *) * string mcode (* (|{ *) * expression dots *
                    string mcode (* )|} *)
+  | NewNoPar         of string mcode (* new *) * fullType * string mcode (* (|{ *) * expression dots *
+                   string mcode (* )|} *)
   | TypeExp        of fullType
 
   | Paren          of string mcode (* ( *) * expression *

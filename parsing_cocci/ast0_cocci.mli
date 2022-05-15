@@ -122,6 +122,8 @@ and base_expression =
   | NewPar         of string mcode (* new *) * string mcode (* ( *) * typeC *
 	           string mcode (* ) *) * string mcode (* (|{ *) * expression dots *
 	           string mcode (* )|} *)
+  | NewNoPar       of string mcode (* new *) * typeC * string mcode (* (|{ *) *
+	           expression dots * string mcode (* )|} *)
   | TypeExp        of typeC
   | Constructor    of string mcode (* ( *) * typeC * string mcode (* ) *) *
  	              initialiser

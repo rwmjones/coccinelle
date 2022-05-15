@@ -53,7 +53,9 @@ let get_minus_constants bind orbind =
 	  (r.V.combiner_expression exp)
     | Ast.SizeOfExpr(sizeof,_) | Ast.SizeOfType(sizeof,_,_,_) ->
 	bind (k e) [Ast.unwrap_mcode sizeof]
-    | Ast.NewPar(new,_,_,_,_,_,_) ->
+    | Ast.NewPar(nw,_,_,_,_,_,_) ->
+	bind (k e) [Ast.unwrap_mcode new]
+    | Ast.NewNoPar(nw,_,_,_,_,_,_) ->
 	bind (k e) [Ast.unwrap_mcode new]
     | Ast.DisjExpr(exps) ->
 	disj_union_all (List.map r.V.combiner_expression exps)

@@ -458,6 +458,14 @@ and expression e =
 	let expr = dots expression expr in
 	let rpb = mcode rpb in
 	Ast.NewPar(nw,lp,ty,rp,lpb,expr,rpb)
+    | Ast0.NewNoPar(nw,ty,lpb,expr,rpb) ->
+	let allminus = check_allminus.VT0.combiner_rec_expression e in
+	let nw = mcode nw in
+	let ty = typeC allminus ty in
+	let lpb = mcode lpb in
+	let expr = dots expression expr in
+	let rpb = mcode rpb in
+	Ast.NewNoPar(nw,ty,lpb,expr,rpb)
     | Ast0.TypeExp(ty) ->
 	let allminus = check_allminus.VT0.combiner_rec_expression e in
 	Ast.TypeExp(typeC allminus ty)

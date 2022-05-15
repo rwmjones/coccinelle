@@ -287,6 +287,15 @@ let rec top_expression opt_allowed tgt expr =
       let exp = dots (expression arity) exp in
       let rpb = mcode rpb in
       make_exp expr tgt arity (Ast0.NewPar(nw,lp,ty,rp,lpb,exp,rpb))
+  | Ast0.NewNoPar(nw,ty,lpb,exp,rpb) ->
+      let arity =
+	exp_same (mcode2line nw) (List.map mcode2arity [nw;lpb;rpb]) in
+      let nw = mcode nw in
+      let ty = typeC arity ty in
+      let lpb = mcode lpb in
+      let exp = dots (expression arity) exp in
+      let rpb = mcode rpb in
+      make_exp expr tgt arity (Ast0.NewNoPar(nw,ty,lpb,exp,rpb))
   | Ast0.TypeExp(ty) -> Ast0.rewrap expr (Ast0.TypeExp(typeC tgt ty))
   | Ast0.MetaErr(name,constraints,pure)  ->
       let arity = exp_same (mcode2line name) [mcode2arity name] in

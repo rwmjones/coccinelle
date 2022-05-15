@@ -205,6 +205,9 @@ and expression context old_metas table minus e =
   | Ast0.NewPar(nw,lp,ty,rp,lpb,expr,rpb) ->
       typeC old_metas table minus ty;
       dots (expression ID old_metas table minus) expr
+  | Ast0.NewNoPar(nw,ty,lpb,expr,rpb) ->
+      typeC old_metas table minus ty;
+      dots (expression ID old_metas table minus) expr
   | Ast0.TypeExp(ty) -> typeC old_metas table minus ty
   | Ast0.Constructor(lp,ty,rp,init) ->
       typeC old_metas table minus ty; initialiser old_metas table minus init

@@ -232,6 +232,9 @@ and unify_expression e1 e2 =
   | (Ast.NewPar(new1,lp1,ty1,rp1,lpb1,expr1,rpb1), Ast.NewPar(new2,lp2,ty2,rp2,lpb2,expr2,rpb2)) ->
       unify_fullType ty1 ty2 &&
       unify_dots unify_expression edots expr1 expr2
+  | (Ast.NewNoPar(new1,ty1,lpb1,expr1,rpb1), Ast.NewNoPar(new2,ty2,lpb2,expr2,rpb2)) ->
+      unify_fullType ty1 ty2 &&
+      unify_dots unify_expression edots expr1 expr2
   | (Ast.TypeExp(ty1),Ast.TypeExp(ty2)) -> unify_fullType ty1 ty2
   | (Ast.Constructor(lp1,ty1,rp1,i1),Ast.Constructor(lp2,ty2,rp2,i2)) ->
       unify_fullType ty1 ty2 && unify_initialiser i1 i2
