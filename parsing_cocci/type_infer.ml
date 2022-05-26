@@ -294,8 +294,7 @@ let rec propagate_types env =
 	| Ast0.Cast(lp,ty,attr,rp,exp) -> Some ty
 	| Ast0.SizeOfExpr(szf,exp) -> Some (Ast0.wrap int_type)
 	| Ast0.SizeOfType(szf,lp,ty,rp) -> Some (Ast0.wrap int_type)
-	| Ast0.NewPar(nw,lp,ty,rp,lpb,expr,rpb) -> Some ty
-	| Ast0.NewNoPar(nw,ty,lpb,expr,rpb) -> Some ty
+	| Ast0.New(nw,pp,lp_opt,ty,rp_opt,args) -> Some ty
 	| Ast0.TypeExp(ty) -> None
 	| Ast0.Constructor(lp,ty,rp,init) -> Some ty
 	| Ast0.MetaErr(name,_,_) -> None

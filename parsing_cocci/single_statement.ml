@@ -141,8 +141,7 @@ let rec left_expression e =
   | Ast0.Cast(lp,ty,attr,rp,exp) -> modif_before_mcode lp
   | Ast0.SizeOfExpr(szf,exp) -> modif_before_mcode szf
   | Ast0.SizeOfType(szf,lp,ty,rp) -> modif_before_mcode szf
-  | Ast0.NewPar(nw,lp,ty,rp,lpb,expr,rpb) -> modif_before_mcode nw
-  | Ast0.NewNoPar(nw,ty,lpb,expr,rpb) -> modif_before_mcode nw
+  | Ast0.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt) -> modif_before_mcode nw
   | Ast0.TypeExp(ty) -> left_typeC ty
   | Ast0.Constructor(lp,ty,rp,init) -> modif_before_mcode lp
   | Ast0.MetaErr(name,_,_) -> modif_before_mcode name

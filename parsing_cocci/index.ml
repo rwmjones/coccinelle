@@ -5,7 +5,7 @@
  *)
 
 (* create an index for each constructor *)
-(* current max is 193, also unused: 8-9, 15, 42, 46, 57,
+(* current max is 193, also unused: 8-9, 15, 42, 46, 65
 *)
 
 (* doesn't really work - requires that identical terms with no token
@@ -64,7 +64,7 @@ let expression e =
   | Ast0.Cast(lp,ty,attr,rp,exp) -> [30]
   | Ast0.SizeOfExpr(szf,exp) -> [98] (* added after *)
   | Ast0.SizeOfType(szf,lp,ty,rp) -> [99] (* added after *)
-  | Ast0.NewPar(nw,lp,ty,rp,lpb,expr,rpb) -> [65]
+  | Ast0.New(nw,pp_opt,lp_opt,ty,rp_opt,args) -> [57]
   | Ast0.TypeExp(ty) -> [123] (* added after *)
   | Ast0.Constructor(lp,ty,rp,init) -> [155]
   | Ast0.MetaErr(name,_,_) -> [32]

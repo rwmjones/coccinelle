@@ -128,11 +128,9 @@ and base_expression =
   | SizeOfExpr     of string mcode (* sizeof *) * expression
   | SizeOfType     of string mcode (* sizeof *) * string mcode (* ( *) *
                       typeC * string mcode (* ) *)
-  | NewPar         of string mcode (* new *) * string mcode (* ( *) *  typeC *
-	           string mcode (* ) *) * string mcode (* (|{ *) * expression dots *
-	           string mcode (* )|} *)
-  | NewNoPar         of string mcode (* new *) * typeC * string mcode (* (|{ *) * expression dots *
-	           string mcode (* )|} *)
+  | New            of string mcode (* new *) * arguments option *
+	           string mcode (* ( *) option *  typeC *
+	           string mcode (* ) *) option * arguments option (* argument list *)
   | TypeExp        of typeC (* type name used as an expression, only in args *)
   | Constructor    of string mcode (* ( *) * typeC * string mcode (* ) *) *
 	              initialiser
@@ -159,6 +157,8 @@ and base_expression =
   | OptExp         of expression
 
 and expression = base_expression wrap
+
+and arguments = string mcode (* ( *) * expression dots * string mcode (* ) *)
 
 and constraints = expression Ast.generic_constraints
 

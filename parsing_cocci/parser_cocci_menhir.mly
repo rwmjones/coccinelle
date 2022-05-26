@@ -2188,6 +2188,7 @@ cond_expr(r,pe):
       dd=TDotDot r=cond_expr(r, pe)
       { Ast0_cocci.wrap(Ast0_cocci.CondExpr (l, Parse_aux.clt2mcode "?" w, t,
 				 Parse_aux.clt2mcode ":" dd, r)) }
+  | cppnew                                   { $1 }
 
 arith_expr(r,pe):
     cast_expr(r,pe)                         { $1 }
@@ -2282,18 +2283,41 @@ unary_expr(r,pe):
       { Ast0_cocci.wrap(Ast0_cocci.SizeOfType (Parse_aux.clt2mcode "sizeof" s,
 					       Parse_aux.clt2mcode "(" lp,t,
 					       Parse_aux.clt2mcode ")" rp)) }
-  | n=TNew lp1=TOPar t=ctype rp1=TCPar args=cpp_initialiser
-      { let (lpb2, args, rpb2) = args in
-	Ast0_cocci.wrap(Ast0_cocci.NewPar ( Parse_aux.clt2mcode "new" n,
-					 Parse_aux.clt2mcode "(" lp1, t, Parse_aux.clt2mcode ")" rp1,
-					 lpb2, args, rpb2)) }
+cppnew:
+  (* There are a total of 8 variations of New, because of three independant binary possibilities,
+   that is, new (placement params)|None (type)|type initilizer|None *)
+    n=TNew lp1=TOPar t=ctype rp1=TCPar args=cpp_initialiser
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, None,
+					 Some (Parse_aux.clt2mcode "(" lp1), t, Some (Parse_aux.clt2mcode ")" rp1), args )) }
   | n=TNew t=ctype_without_braces args=cpp_initialiser
-      { let (lpb2, args, rpb2) = args in
-	Ast0_cocci.wrap(Ast0_cocci.NewNoPar ( Parse_aux.clt2mcode "new" n, t, lpb2, args, rpb2)) }
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, None, None, t, None, args )) }
+  | n=TNew pp=placement_params lp2=TOPar t=ctype rp2=TCPar args=cpp_initialiser
+      {  Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, pp,
+					  Some (Parse_aux.clt2mcode "(" lp2), t, Some (Parse_aux.clt2mcode ")" rp2),
+					  args )) }
+  | n=TNew pp=placement_params t=ctype_without_braces
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, pp,
+					   None, t, None, None )) }
+
+  | n=TNew lp1=TOPar t=ctype rp1=TCPar
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, None,
+					 Some (Parse_aux.clt2mcode "(" lp1), t, Some (Parse_aux.clt2mcode ")" rp1),
+					 None )) }
+  | n=TNew t=ctype_without_braces
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, None, None, t, None, None )) }
+  | n=TNew pp=placement_params lp2=TOPar t=ctype rp2=TCPar
+      {  Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, pp,
+					  Some (Parse_aux.clt2mcode "(" lp2), t, Some (Parse_aux.clt2mcode ")" rp2), None )) }
+  | n=TNew pp=placement_params t=ctype_without_braces args=cpp_initialiser
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, pp, None, t, None, args )) }
+
 
 cpp_initialiser:
-      lp=TOPar args=eexpr_list_option rp=TCPar { (Parse_aux.clt2mcode "(" lp, args, Parse_aux.clt2mcode ")" rp) }
-  |   lb=TOBrace args=eexpr_list_option rb=TCBrace { (Parse_aux.clt2mcode "{" lb, args, Parse_aux.clt2mcode "}" rb) }
+      lp=TOPar args=eexpr_list_option rp=TCPar { Some (Parse_aux.clt2mcode "(" lp, args, Parse_aux.clt2mcode ")" rp) }
+  |   lb=TOBrace args=eexpr_list_option rb=TCBrace { Some (Parse_aux.clt2mcode "{" lb, args, Parse_aux.clt2mcode "}" rb) }
+
+placement_params:
+      lp=TOPar args=eexpr_list_option_without_ctype rp=TCPar { Some (Parse_aux.clt2mcode "(" lp, args, Parse_aux.clt2mcode ")" rp) }
 
 // version that allows dots
 unary_expr_bis:
@@ -2310,12 +2334,35 @@ unary_expr_bis:
       { Ast0_cocci.wrap(Ast0_cocci.SizeOfType (Parse_aux.clt2mcode "sizeof" s,
                                        Parse_aux.clt2mcode "(" lp,t,
                			       Parse_aux.clt2mcode ")" rp)) }
-  | n=TNew lp1=TOPar t=ctype rp1=TCPar args=cpp_initialiser
-      { let (lpb2, args, rpb2) = args in
-        Ast0_cocci.wrap(Ast0_cocci.NewPar ( Parse_aux.clt2mcode "new" n,
-					 Parse_aux.clt2mcode "(" lp1, t, Parse_aux.clt2mcode ")" rp1,
-					 lpb2, args, rpb2)) }
+/*  | n=TNew lp1=TOPar t=ctype rp1=TCPar args=cpp_initialiser
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, None,
+					 Some (Parse_aux.clt2mcode "(" lp1), t, Some (Parse_aux.clt2mcode ")" rp1), args )) }
+  | n=TNew t=ctype_without_braces args=cpp_initialiser
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, None,
+					 None, t, None, args )) }
+  | n=TNew pp=placement_params lp2=TOPar t=ctype rp2=TCPar args=cpp_initialiser
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, pp,
+					 Some (Parse_aux.clt2mcode "(" lp2), t, Some (Parse_aux.clt2mcode ")" rp2),
+					 args )) }
+  | n=TNew pp=placement_params t=ctype_without_braces args=cpp_initialiser
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, pp,
+					 None, t, None, args )) }
 
+
+  | n=TNew lp1=TOPar t=ctype rp1=TCPar
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, None,
+					 Some (Parse_aux.clt2mcode "(" lp1), t, Some (Parse_aux.clt2mcode ")" rp1),
+					 None )) }
+  | n=TNew t=ctype_without_braces
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, None, None, t, None, None )) }
+  | n=TNew pp=placement_params lp2=TOPar t=ctype rp2=TCPar
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, pp,
+					 Some (Parse_aux.clt2mcode "(" lp2), t, Some (Parse_aux.clt2mcode ")" rp2),
+					 None )) }
+  | n=TNew pp=placement_params t=ctype_without_braces
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, pp,
+					   None, t, None, None )) }
+*/
 unary_op: TAnd    { Parse_aux.clt2mcode Ast_cocci.GetRef $1 }
 	| TMul    { Parse_aux.clt2mcode Ast_cocci.DeRef $1 }
 	| TPlus   { Parse_aux.clt2mcode Ast_cocci.UnPlus $1 }
@@ -3083,14 +3130,17 @@ when_start:
 
 /* arg expr.  may contain a type or a explist metavariable */
 aexpr:
+    aexpr_without_ctype                                 { $1 }
+  | ctype
+      { Ast0_cocci.set_arg_exp(Ast0_cocci.wrap(Ast0_cocci.TypeExp($1))) }
+
+aexpr_without_ctype:
     dargexpr { Ast0_cocci.set_arg_exp $1 }
   | TMetaExpList
       { let (nm,lenname,constraints,pure,clt) = $1 in
       let nm = Parse_aux.clt2mcode nm clt in
       let lenname = Parse_aux.dolen clt lenname in
       Ast0_cocci.wrap(Ast0_cocci.MetaExprList(nm,lenname,constraints,pure)) }
-  | ctype
-      { Ast0_cocci.set_arg_exp(Ast0_cocci.wrap(Ast0_cocci.TypeExp($1))) }
 
 eexpr_list_option:
     empty_list_start(aexpr,TEllipsis)
@@ -3098,6 +3148,14 @@ eexpr_list_option:
 	  ($1
 	     (fun _ d -> Ast0_cocci.wrap(Ast0_cocci.Edots(Parse_aux.clt2mcode "..." d,None)))
 	     (fun c -> Ast0_cocci.EComma c)) }
+
+eexpr_list_option_without_ctype:
+    empty_list_start(aexpr_without_ctype,TEllipsis)
+      { Ast0_cocci.wrap
+	  ($1
+	     (fun _ d -> Ast0_cocci.wrap(Ast0_cocci.Edots(Parse_aux.clt2mcode "..." d,None)))
+	     (fun c -> Ast0_cocci.EComma c)) }
+
 
 /****************************************************************************/
 

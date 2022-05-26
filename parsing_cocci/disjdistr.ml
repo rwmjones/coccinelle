@@ -230,14 +230,10 @@ and disjexp e =
       let ty = disjty ty in
       List.map
 	(function ty -> Ast.rewrap e (Ast.SizeOfType(szf,lp,ty,rp))) ty
-  | Ast.NewPar(nw,lp,ty,rp,lpb,expr,rpb) ->
-      disjmult2 (disjty ty) (disjdots disjexp expr)
-	(function ty -> function exp ->
-	  Ast.rewrap e (Ast.NewPar(nw,lp,ty,rp,lpb,exp,rpb)))
-  | Ast.NewNoPar(nw,ty,lpb,expr,rpb) ->
-      disjmult2 (disjty ty) (disjdots disjexp expr)
-	(function ty -> function exp ->
-	  Ast.rewrap e (Ast.NewNoPar(nw,ty,lpb,exp,rpb)))
+  | Ast.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt) ->
+      disjmult3 (disjoption disjargs pp_opt) (disjty ty) (disjoption disjargs args_opt)
+	(fun pp_opt ty args_opt ->
+	  Ast.rewrap e (Ast.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt)))
   | Ast.TypeExp(ty) ->
       let ty = disjty ty in
       List.map (function ty -> Ast.rewrap e (Ast.TypeExp(ty))) ty
@@ -265,6 +261,10 @@ and disjexp e =
   | Ast.OptExp(exp) ->
       let exp = disjexp exp in
       List.map (function exp -> Ast.rewrap e (Ast.OptExp(exp))) exp
+
+and disjargs (lp,args,rp) =
+  let args = disjdots disjexp args in
+  List.map (function args -> (lp,args,rp)) args
 
 and disjparam p =
   match Ast.unwrap p with

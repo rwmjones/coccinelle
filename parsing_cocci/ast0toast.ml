@@ -448,24 +448,15 @@ and expression e =
     | Ast0.SizeOfType(szf,lp,ty,rp) ->
 	let allminus = check_allminus.VT0.combiner_rec_expression e in
 	Ast.SizeOfType(mcode szf, mcode lp,typeC allminus ty,mcode rp)
-    | Ast0.NewPar(nw,lp,ty,rp,lpb,expr,rpb) ->
+    | Ast0.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt) ->
 	let allminus = check_allminus.VT0.combiner_rec_expression e in
 	let nw = mcode nw in
-	let lp = mcode lp in
+	let pp_opt = get_option argslist pp_opt in
+	let lp2 = get_option mcode lp_opt in
 	let ty = typeC allminus ty in
-	let rp = mcode rp in
-	let lpb = mcode lpb in
-	let expr = dots expression expr in
-	let rpb = mcode rpb in
-	Ast.NewPar(nw,lp,ty,rp,lpb,expr,rpb)
-    | Ast0.NewNoPar(nw,ty,lpb,expr,rpb) ->
-	let allminus = check_allminus.VT0.combiner_rec_expression e in
-	let nw = mcode nw in
-	let ty = typeC allminus ty in
-	let lpb = mcode lpb in
-	let expr = dots expression expr in
-	let rpb = mcode rpb in
-	Ast.NewNoPar(nw,ty,lpb,expr,rpb)
+	let rp2 = get_option mcode rp_opt in
+	let args_opt = get_option argslist args_opt in
+	Ast.New(nw,pp_opt,lp2,ty,rp2,args_opt)
     | Ast0.TypeExp(ty) ->
 	let allminus = check_allminus.VT0.combiner_rec_expression e in
 	Ast.TypeExp(typeC allminus ty)
@@ -506,6 +497,12 @@ and expression e =
 	Ast.Edots(dots,whencode)
     | Ast0.OptExp(exp) -> Ast.OptExp(expression exp)) in
   if Ast0.get_test_exp e then Ast.set_test_exp e1 else e1
+
+and argslist (lp,args,rp) =
+  let lp = mcode lp in
+  let args = dots expression args in
+  let rp = mcode rp in
+  (lp,args,rp)
 
 and assignOp op =
   rewrap op no_isos

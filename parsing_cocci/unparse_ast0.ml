@@ -231,24 +231,15 @@ let rec expression e =
           mcode print_string szf;
 	  mcode print_string_box lp; typeC ty; close_box();
 	  mcode print_string rp
-      | Ast0.NewPar(nw,lp,ty,rp,lpb,expr,rpb) ->
+      | Ast0.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt) ->
 	  mcode print_string nw;
 	  print_string " ";
-	  mcode print_string lp;
+	  print_option (print_args true) pp_opt;
+	  print_option (function e -> mcode print_string e) lp_opt;
 	  typeC ty;
-	  mcode print_string rp;
+	  print_option (function e -> mcode print_string e) rp_opt;
 	  print_string " ";
-	  mcode print_string lpb;
-	  expression_dots expr;
-	  mcode print_string rpb
-      | Ast0.NewNoPar(nw,ty,lpb,expr,rpb) ->
-	  mcode print_string nw;
-	  print_string " ";
-	  typeC ty;
-	  print_string " ";
-	  mcode print_string lpb;
-	  expression_dots expr;
-	  mcode print_string rpb
+	  print_option (print_args false) args_opt;
       | Ast0.TypeExp(ty) -> typeC ty
       | Ast0.Constructor(lp,ty,rp,init) ->
 	  mcode print_string_box lp; typeC ty; close_box();
@@ -286,6 +277,13 @@ let rec expression e =
 	  statement "" asstm)
 
 and expression_dots x = dots (function _ -> ()) expression x
+
+and print_args putspace (lp,args,rp) =
+  mcode print_string lp;
+  expression_dots args;
+  mcode print_string rp;
+  if putspace then
+    print_string " "
 
 and string_fragment e =
   match Ast0.unwrap e with

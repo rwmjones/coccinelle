@@ -259,24 +259,15 @@ let rec expression e =
       mcode print_string sizeof;
       mcode print_string_box lp; fullType ty; close_box();
       mcode print_string rp
-  | Ast.NewPar(nw,lp,ty,rp,lpb,expr,rpb) ->
+  | Ast.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt) ->
       mcode print_string nw;
       print_string " ";
-      mcode print_string lp;
+      print_option print_args pp_opt;
+      print_option (function e -> mcode print_string e) lp_opt;
       fullType ty;
-      mcode print_string rp;
+      print_option (function e -> mcode print_string e) rp_opt;
       print_string " ";
-      mcode print_string lpb;
-      dots (function _ -> ()) expression expr;
-      mcode print_string rpb
-  | Ast.NewNoPar(nw,ty,lpb,expr,rpb) ->
-      mcode print_string nw;
-      print_string " ";
-      fullType ty;
-      print_string " ";
-      mcode print_string lpb;
-      dots (function _ -> ()) expression expr;
-      mcode print_string rpb
+      print_option print_args args_opt;
   | Ast.TypeExp(ty) -> fullType ty
   | Ast.Constructor(lp,ty,rp,init) ->
       mcode print_string_box lp; fullType ty; close_box();
@@ -302,6 +293,12 @@ let rec expression e =
       mcode print_string dots; print_string "   when != "; expression whencode
   | Ast.Edots(dots,None) -> mcode print_string dots
   | Ast.OptExp(exp) -> print_string "?"; expression exp
+
+and print_args (lp,args,rp) =
+  mcode print_string lp;
+  dots (function _ -> ()) expression args;
+  mcode print_string rp;
+  print_string " ";
 
 and string_fragment e =
   match Ast.unwrap e with
