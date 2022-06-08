@@ -2291,10 +2291,6 @@ cppnew:
 					 Some (Parse_aux.clt2mcode "(" lp1), t, Some (Parse_aux.clt2mcode ")" rp1), args )) }
   | n=TNew t=ctype_without_braces args=cpp_initialiser
       { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, None, None, t, None, args )) }
-  | n=TNew pp=placement_params lp2=TOPar t=ctype rp2=TCPar args=cpp_initialiser
-      {  Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, pp,
-					  Some (Parse_aux.clt2mcode "(" lp2), t, Some (Parse_aux.clt2mcode ")" rp2),
-					  args )) }
   | n=TNew pp=placement_params t=ctype_without_braces
       { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, pp,
 					   None, t, None, None )) }
@@ -2308,9 +2304,6 @@ cppnew:
   | n=TNew pp=placement_params lp2=TOPar t=ctype rp2=TCPar
       {  Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, pp,
 					  Some (Parse_aux.clt2mcode "(" lp2), t, Some (Parse_aux.clt2mcode ")" rp2), None )) }
-  | n=TNew pp=placement_params t=ctype_without_braces args=cpp_initialiser
-      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, pp, None, t, None, args )) }
-
 
 cpp_initialiser:
       lp=TOPar args=eexpr_list_option rp=TCPar { Some (Parse_aux.clt2mcode "(" lp, args, Parse_aux.clt2mcode ")" rp) }

@@ -1587,6 +1587,20 @@ let rec (expression: (A.expression, Ast_c.expression) matcher) =
           ((B.SizeOfType (typb),typ),[ib1;ib2;ib3])
       )))))
 
+  | A.New (ia1, pp_opt,ia2_opt,typa,ia3_opt,argsa), ((B.New (pp_opt,typb,init_opt), typ), ib1::ii) ->
+      tokenf ia1 ib1 >>= (fun ia1 ib1 ->
+      fullType tpya typb >>= (fun typa typb ->
+	let rest =
+	  default ii
+	    (function x ->
+	      match rest with
+		ib2::ib3::rest ->
+		  let (ia2, pp, ia3) = pp_opt in
+		  option tokenf ia2_opt (Some ib2) >>= ( fun ia2_opt (Some ib2) ->
+		  option tokenf ia3_opt (Some
+		    
+	    )
+	    pp in
 
   (* todo? iso ? allow all the combinations ? *)
   | A.Paren (ia1, ea, ia2), ((B.ParenExpr (eb), typ),ii) ->

@@ -2613,9 +2613,8 @@ module Ast_cocci :
       | Cast of string mcode * fullType * attr list * string mcode * expression
       | SizeOfExpr of string mcode * expression
       | SizeOfType of string mcode * string mcode * fullType * string mcode
-      | NewPar of string mcode * string mcode * fullType * string mcode * string mcode * expression dots *
-	    string mcode
-      | NewNoPar of string mcode * fullType * string mcode * expression dots * string mcode
+      | New of string mcode * arguments option * string mcode option * fullType * string mcode option *
+	    arguments option
       | TypeExp of fullType
       | Paren of string mcode * expression * string mcode
       | Constructor of string mcode * fullType * string mcode * initialiser
@@ -2633,6 +2632,7 @@ module Ast_cocci :
           expression option * multi
       | Edots of string mcode * expression option
       | OptExp of expression
+    and arguments = string mcode (* ( *) * expression dots * string mcode (* ) *)
     and 'a generic_constraints =
       'a Ast_cocci.generic_constraints =
         CstrFalse
@@ -3366,9 +3366,8 @@ module Ast0_cocci :
       | Cast of string mcode * typeC * attr list * string mcode * expression
       | SizeOfExpr of string mcode * expression
       | SizeOfType of string mcode * string mcode * typeC * string mcode
-      | NewPar of string mcode * string mcode * typeC * string mcode * string mcode * expression dots *
-	    string mcode
-      | NewNoPar of string mcode * typeC * string mcode * expression dots * string mcode
+      | New of string mcode * arguments option * string mcode option * typeC * string mcode option *
+	    arguments option
       | TypeExp of typeC
       | Constructor of string mcode * typeC * string mcode * initialiser
       | MetaErr of Ast_cocci.meta_name mcode * constraints * pure
@@ -3389,6 +3388,7 @@ module Ast0_cocci :
           (string mcode * string mcode * expression) option
       | OptExp of expression
     and expression = base_expression wrap
+    and arguments = string mcode (* ( *) * expression dots * string mcode (* ) *)
     and constraints = expression Ast_cocci.generic_constraints
     and listlen =
       Ast0_cocci.listlen =

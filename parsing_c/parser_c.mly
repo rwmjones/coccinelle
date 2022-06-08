@@ -814,9 +814,77 @@ cond_expr:
      { $1 }
  | arith_expr TWhy gcc_opt_expr TDotDot cond_expr
      { mk_e (CondExpr ($1,$3,$5)) [$2;$4] }
- | Tnew new_argument               { mk_e(New (None, $2))     [$1] }
- | Tnew TOPar argument_list_ne TCPar new_argument { mk_e(New (Some $3, $5))             [$1; $2; $4] }
+ | Tnew cpp_type /*ask about using a Tnull*/
+   /* does cpp_type support class names and nested-specifiers */
+     cpp_initialiser_opt
+     {
+      let (ty,par2) = $2 in
+      let (init,par3) = $3 in
+      mk_e (New (None, ty, init)) ($1 :: par2 @ par3) }
+ | Tnew placement_params_opt
+     cpp_type
+     cpp_initialiser_opt
+     {
+      let (pp,par1) = $2 in
+      let (ty,par2) = $3 in
+      let (init,par3) = $4 in
+      mk_e (New (pp, ty, init)) ($1 :: par1 @ par2 @ par3)
+    }
 
+placement_params_opt:
+   TOPar argument_list_ne_without_paramdecl TCPar { (Some $2, [$1;$3] ) }
+   
+cpp_initialiser_opt:
+ | TOPar argument_list_ne TCPar { (Some $2, [$1;$3] ) }
+ | TOBrace argument_list_ne TCBrace { (Some $2, [$1;$3] ) }
+ | /*(* empty *)*/              { (None, []) }
+
+cpp_type:
+   TOPar simple_type TCPar                  
+     { let tmp = 
+       (dt "spec_qualif" (); 
+	([],(addTypeD(
+	     (dt "type" (); $2),nullDecl)))) in
+     let (attrs, ds) = tmp in
+     let (returnType, _) = fixDeclSpecForDecl ds in 
+     let ret = (attrs, returnType) in
+     ((snd ret), [$1;$3])
+     }
+ | simple_type
+    { 
+      let tmp = 
+	(dt "spec_qualif" (); 
+	 ([],(addTypeD(
+	      (dt "type" (); $1),nullDecl)))) in
+      let (attrs, ds) = tmp in
+      let (returnType, _) = fixDeclSpecForDecl ds in 
+      let ret = (attrs, returnType) in
+      ((snd ret), [])
+    }
+ | TOPar TIdent TCPar {
+   let name = RegularName (mk_string_wrap $2) in
+   let st = (Right3 (TypeName (name, Ast_c.noTypedefDef())),[]) in
+   let tmp =
+       (dt "spec_qualif" (); 
+	([],(addTypeD(
+	     (dt "type" (); st),nullDecl)))) in
+     let (attrs, ds) = tmp in
+     let (returnType, _) = fixDeclSpecForDecl ds in 
+     let ret = (attrs, returnType) in
+     ((snd ret), [$1;$3])
+}
+ | TIdent {
+   let name = RegularName (mk_string_wrap $1) in
+   let st = (Right3 (TypeName (name, Ast_c.noTypedefDef())),[]) in
+   let tmp =
+       (dt "spec_qualif" (); 
+	([],(addTypeD(
+	     (dt "type" (); st),nullDecl)))) in
+     let (attrs, ds) = tmp in
+     let (returnType, _) = fixDeclSpecForDecl ds in 
+     let ret = (attrs, returnType) in
+     ((snd ret), [])
+}
 
 arith_expr:
  | cast_expr                     { $1 }
@@ -988,6 +1056,9 @@ argument_ne:
  | parameter_decl_arg { Right (ArgType $1) }
  | action_higherordermacro_ne { Right (ArgAction $1) }
 
+argument_ne_without_paramdecl:
+ | assign_expr { Left $1 }
+ | action_higherordermacro_ne { Right (ArgAction $1) }
 
 argument:
  | assign_expr { Left $1 }
@@ -1341,8 +1412,9 @@ simple_type:
          [] -> ret
        | _ -> warning "attributes found in typeof(...), dropping" ret }
 
-type_spec2:
+type_spec2_without_braces:
    simple_type { $1 }
+type_spec2_with_braces:
  | struct_or_union_spec { Right3 (fst $1), snd $1 }
  | enum_spec            { Right3 (fst $1), snd $1 }
 
@@ -1350,7 +1422,9 @@ type_spec2:
 /*(* workarounds *)*/
 /*(*----------------------------*)*/
 
-type_spec: type_spec2    { dt "type" (); $1   }
+type_spec: 
+     type_spec2_without_braces    { dt "type" (); $1   }
+ |   type_spec2_with_braces       { dt "type" (); $1   }
 
 /*(*-----------------------------------------------------------------------*)*/
 /*(* Qualifiers *)*/
@@ -1693,7 +1767,6 @@ spec_qualif_list2:
 
 spec_qualif_list: spec_qualif_list2            {  dt "spec_qualif" (); $1 }
 
-
 /*(* for pointers in direct_declarator and abstract_declarator *)*/
 type_qualif_list:
  | type_qualif { (Ast_c.noattr,{nullDecl with qualifD = (fst $1,[snd $1])}) }
@@ -1714,8 +1787,6 @@ type_name:
        let (attrs2, fn) = $2 in
        let (returnType, _) = fixDeclSpecForDecl ds in
        (attrs1@attrs2, fn returnType) }
-
-
 
 abstract_declaratort:
  | abstract_declarator { $1 }
@@ -2736,6 +2807,10 @@ argument_list_ne:
  | argument_ne                           { [$1, []] }
  | argument_list_ne TComma argument { $1 @ [$3,    [$2]] }
 
+argument_list_ne_without_paramdecl:
+ | argument_ne_without_paramdecl                         { [$1, []] }
+ | argument_list_ne TComma argument_ne_without_paramdecl { $1 @ [$3,    [$2]] }     
+
 argument_list:
  | argument                           { [$1, []] }
  | argument_list TComma argument { $1 @ [$3,    [$2]] }
@@ -2835,6 +2910,14 @@ end_attributes_opt:
 
 comma_opt:
  | TComma {  [$1] }
+ | /*(* empty *)*/  {  []  }
+
+TOPar_opt:
+ | TOPar {  [$1] }
+ | /*(* empty *)*/  {  []  }
+
+TCPar_opt:
+ | TCPar {  [$1] }
  | /*(* empty *)*/  {  []  }
 
 /*(*
