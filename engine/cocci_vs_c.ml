@@ -1587,20 +1587,70 @@ let rec (expression: (A.expression, Ast_c.expression) matcher) =
           ((B.SizeOfType (typb),typ),[ib1;ib2;ib3])
       )))))
 
-  | A.New (ia1, pp_opt,ia2_opt,typa,ia3_opt,argsa), ((B.New (pp_opt,typb,init_opt), typ), ib1::ii) ->
+  | A.New (ia1, pp_opta,ia4_opt,typa,ia5_opt,init_opta), ((B.New (pp_optb,typb,init_optb), typ), ib1::ii) ->
       tokenf ia1 ib1 >>= (fun ia1 ib1 ->
-      fullType tpya typb >>= (fun typa typb ->
-	let rest =
-	  default ii
-	    (function x ->
-	      match rest with
-		ib2::ib3::rest ->
-		  let (ia2, pp, ia3) = pp_opt in
-		  option tokenf ia2_opt (Some ib2) >>= ( fun ia2_opt (Some ib2) ->
-		  option tokenf ia3_opt (Some
-		    
-	    )
-	    pp in
+	option (fun (ia2, x, ia3) (_,y,_,_) ->
+	  arguments (seqstyle x) (A.unwrap x) y >>= (fun xunwrap y ->
+          let x = A.rewrap x xunwrap in
+	  match ii with  
+	    ib2::ib3::ii ->
+	      tokenf ia2 ib2 >>= (fun ia2 ib2 ->
+	      tokenf ia3 ib3 >>= (fun ia3 ib3 ->
+		return ((ia2, x, ia3), (ib2, y, ib3, ii))
+	      ))
+	    |_ -> failwith "impossible"))
+	    pp_opta (match pp_optb with
+	      None -> None
+	    | Some pp_optb -> Some (ib1, pp_optb, ib1, [])  ) >>= (fun pp_opta pp_optb ->
+	       let (ib23,pp_optb,ii) =
+		 match pp_optb with
+		   None -> ([],None, ii)
+		 | Some (ib2, pp_optb, ib3, ii) -> ([ib2;ib3],Some pp_optb,ii) in
+	       option (fun ia4 _ ->
+		 match ii with
+		   ib4::ii ->
+	             tokenf ia4 ib4 >>= (fun ia4 ib4->
+	               return (ia4, (ib4, ii)))
+		 | _ -> fail)
+		 ia4_opt (if ia4_opt=None then None else Some (ib1, [])) >>=
+	           (fun ia4_opt ib4_opt ->
+		     let (ib4, ii) =
+			match ib4_opt with
+			  None -> ([], ii)
+			| Some (ib4, ii) -> ([ib4], ii) in
+		     fullType typa typb >>= (fun typa typb ->
+		     option ( fun ia5 _ ->
+		       match ii with
+			 ib5::ii -> tokenf ia5 ib5 >>= (fun ia5 ib5 ->
+			   return (ia5, (ib5, ii)))
+		       | _ -> fail)
+		     ia5_opt (if ia5_opt=None then None else Some (ib1, [])) >>= (*EXPLAIN WHY I MADE THE CODE SO WEIRD*)
+		       (fun ia5_opt ib5_opt ->
+			 let (ib5, ii) =
+			   match ib5_opt with
+			     None -> ([], ii)
+			   | Some (ib5, ii) -> ([ib5], ii) in
+			 option (fun (ia6, x, ia7) (_, y, _) ->
+			   arguments (seqstyle x) (A.unwrap x) y >>= (fun xunwrap y ->
+			     let x = A.rewrap x xunwrap in
+			     match ii with  
+			       [ib6;ib7] ->
+				 tokenf ia6 ib6 >>= (fun ia6 ib6 ->
+				 tokenf ia7 ib7 >>= (fun ia7 ib7 ->
+				   return ((ia6, x, ia7), (ib6, y, ib7))))
+			     | ib5::ib6::l -> fail (* EXPLAIN TO MADAM WHY THIS IS NOT failwith*)
+			     | _ -> failwith "impossible")) 
+			   init_opta (match init_optb with
+			     None -> None
+			   | Some init_optb -> Some (ib1, init_optb, ib1)) >>= (fun init_opta init_optb ->
+			     let (ib67, init_optb) = match init_optb with
+			       None -> ([], None)
+			     | Some (ib6, init_optb, ib7) -> ([ib6;ib7], Some init_optb) in
+			     return (
+				   ((A.New(ia1, pp_opta, ia4_opt, typa, ia5_opt ,init_opta))) +> wa,
+				   ((B.New(pp_optb, typb, init_optb), typ), [ib1]@ib23@ib4@ib5@ib67)
+                             )))))))
+		
 
   (* todo? iso ? allow all the combinations ? *)
   | A.Paren (ia1, ea, ia2), ((B.ParenExpr (eb), typ),ii) ->
