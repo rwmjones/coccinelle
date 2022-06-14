@@ -1021,14 +1021,11 @@ non_signable_types_no_ident_without_braces:
     { Ast0_cocci.wrap(Ast0_cocci.BaseType(Ast_cocci.PtrDiffType,[Parse_aux.clt2mcode "ptrdiff_t" ty])) }
 | s=Tenum i=ident
     { Ast0_cocci.wrap(Ast0_cocci.EnumName(Parse_aux.clt2mcode "enum" s, Some i)) }
-<<<<<<< HEAD
-=======
 | s=Tenum key=option(enum_key) name=option(ident) base=option(enum_base) l=TOBrace ids=enum_decl_list r=TCBrace
     { (if name = None && !Data.in_iso
     then failwith "enums must be named in the iso file");
       Ast0_cocci.wrap(Ast0_cocci.EnumDef(Ast0_cocci.wrap(Ast0_cocci.EnumName(Parse_aux.clt2mcode "enum" s, key, name, base)),
 			     Parse_aux.clt2mcode "{" l, ids, Parse_aux.clt2mcode "}" r)) }
->>>>>>> ef7e7e2c (added enum definitions and conflict-laden menhir file)
 | s=struct_or_union i=type_ident // allow typedef name
     { Ast0_cocci.wrap(Ast0_cocci.StructUnionName(s, Some i)) }
 | Tdecimal TOPar enum_val TComma enum_val TCPar
