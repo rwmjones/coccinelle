@@ -968,22 +968,22 @@ signable_types:
 			    Ast0_cocci.Impure (*will be ignored*))) }
 
 non_signable_types_no_ident_with_braces:
-    s=Tenum i=ioption(ident) l=TOBrace ids=enum_decl_list r=TCBrace
-    { (if i = None && !Data.in_iso
+    | s=Tenum key=option(enum_key) name=option(ident) base=option(enum_base) l=TOBrace ids=enum_decl_list r=TCBrace
+	{ (if name = None && !Data.in_iso
     then failwith "enums must be named in the iso file");
-      Ast0_cocci.wrap(Ast0_cocci.EnumDef(Ast0_cocci.wrap(Ast0_cocci.EnumName(Parse_aux.clt2mcode "enum" s, i)),
+      Ast0_cocci.wrap(Ast0_cocci.EnumDef(Ast0_cocci.wrap(Ast0_cocci.EnumName(Parse_aux.clt2mcode "enum" s, key, name, base)),
 			     Parse_aux.clt2mcode "{" l, ids, Parse_aux.clt2mcode "}" r)) }
     | s=struct_or_union i=ioption(type_ident)
-    l=TOBrace d=struct_decl_list r=TCBrace
-    { (if i = None && !Data.in_iso
-    then failwith "structures must be named in the iso file");
-      Ast0_cocci.wrap(Ast0_cocci.StructUnionDef(Ast0_cocci.wrap(Ast0_cocci.StructUnionName(s, i)),
-				    Parse_aux.clt2mcode "{" l,
+	l=TOBrace d=struct_decl_list r=TCBrace
+	{ (if i = None && !Data.in_iso
+	then failwith "structures must be named in the iso file");
+	  Ast0_cocci.wrap(Ast0_cocci.StructUnionDef(Ast0_cocci.wrap(Ast0_cocci.StructUnionName(s, i)),
+						Parse_aux.clt2mcode "{" l,
 				    d, Parse_aux.clt2mcode "}" r)) }
     | s=TMetaType l=TOBrace d=struct_decl_list r=TCBrace
-    { let (nm,cstr,pure,clt) = s in
-    let ty = Ast0_cocci.wrap(Ast0_cocci.MetaType(Parse_aux.clt2mcode nm clt,cstr,pure)) in
-    Ast0_cocci.wrap(Ast0_cocci.StructUnionDef(ty,Parse_aux.clt2mcode "{" l,d,Parse_aux.clt2mcode "}" r)) }
+	{ let (nm,cstr,pure,clt) = s in
+	let ty = Ast0_cocci.wrap(Ast0_cocci.MetaType(Parse_aux.clt2mcode nm clt,cstr,pure)) in
+	Ast0_cocci.wrap(Ast0_cocci.StructUnionDef(ty,Parse_aux.clt2mcode "{" l,d,Parse_aux.clt2mcode "}" r)) }
 
 non_signable_types_no_ident_without_braces:
   ty=Tvoid
@@ -1019,13 +1019,6 @@ non_signable_types_no_ident_without_braces:
     { Ast0_cocci.wrap(Ast0_cocci.BaseType(Ast_cocci.SSizeType,[Parse_aux.clt2mcode "ssize_t" ty])) }
 | ty=Tptrdiff_t
     { Ast0_cocci.wrap(Ast0_cocci.BaseType(Ast_cocci.PtrDiffType,[Parse_aux.clt2mcode "ptrdiff_t" ty])) }
-| s=Tenum i=ident
-    { Ast0_cocci.wrap(Ast0_cocci.EnumName(Parse_aux.clt2mcode "enum" s, Some i)) }
-| s=Tenum key=option(enum_key) name=option(ident) base=option(enum_base) l=TOBrace ids=enum_decl_list r=TCBrace
-    { (if name = None && !Data.in_iso
-    then failwith "enums must be named in the iso file");
-      Ast0_cocci.wrap(Ast0_cocci.EnumDef(Ast0_cocci.wrap(Ast0_cocci.EnumName(Parse_aux.clt2mcode "enum" s, key, name, base)),
-			     Parse_aux.clt2mcode "{" l, ids, Parse_aux.clt2mcode "}" r)) }
 | s=struct_or_union i=type_ident // allow typedef name
     { Ast0_cocci.wrap(Ast0_cocci.StructUnionName(s, Some i)) }
 | Tdecimal TOPar enum_val TComma enum_val TCPar
@@ -1248,7 +1241,7 @@ enum_key:
      Tstruct { Parse_aux.cl2mcode "struct" $1 }//still have to add class
 
 enum_base:
-     c=TDotDot t=ctype
+     c=TDotDot t=ctype_without_braces
 	{ Ast0_cocci.wrap(Ast0_cocci.Base(Parse_aux.cl2mcode ":" c, t))}
 
 /*****************************************************************************/

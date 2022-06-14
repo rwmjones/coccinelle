@@ -232,7 +232,8 @@ and enum_key =
     Class of string mcode
   | Struct of string mcode
 
-and enum_base = string mcode (* : *) * typeC
+and enum_base =
+    Base of string mcode (* : *) * typeC
 
 (* --------------------------------------------------------------------- *)
 (* Variable declaration *)
