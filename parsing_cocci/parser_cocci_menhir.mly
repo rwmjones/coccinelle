@@ -958,13 +958,6 @@ meta_exp_type:
 meta_exp_type_only_signed:
   t=typedef_ctype_only_signed
     { [t] }
-| t=typedef_ctype_only_signed TOCro TCCro
-    { [Ast0_cocci.wrap
-         (Ast0_cocci.Array
-            (t,
-             Ast0_cocci.make_mcode "", None, Ast0_cocci.make_mcode ""))] }
-| TOBrace t=comma_list(ctype) TCBrace m=list(TMul)
-    { List.map (fun x -> Parse_aux.ty_pointerify x m) t }
 
 arity: TWhy0  { Ast_cocci.OPT }
      | TPlus0 { Ast_cocci.MULTI }
@@ -1203,13 +1196,8 @@ typedef_ctype:
 | TMeta { tmeta_to_type $1 }
 
 typedef_ctype_only_signed:
-  cv=ioption(const_vol) ty=signable_types m=list(TMul)
-    { Parse_aux.pointerify (Parse_aux.make_cv cv ty) m }
-| lp=TOPar0 t=midzero_list(mctype,mctype) rp=TCPar0
-    { let (mids,code) = t in
-      Ast0_cocci.wrap
-	(Ast0_cocci.DisjType(Parse_aux.id2mcode lp,code,mids, Parse_aux.id2mcode rp)) }
-| TMeta { tmeta_to_type $1 }
+    ty=signable_types
+    { Parse_aux.pointerify (Parse_aux.make_cv None ty) None }
 
 /* ---------------------------------------------------------------------- */
 
@@ -1233,7 +1221,7 @@ struct_decl_one:
 	{ let (mids,code) = t in
 	Ast0_cocci.wrap
 	  (Ast0_cocci.ConjField(Parse_aux.id2mcode lp,code,mids, Parse_aux.id2mcode rp)) }
-    | t=ctype d=direct_decl_option(type_ident) bf=struct_bitfield? pv=TPtVirg
+    | t=signable_types d=direct_decl_option(type_ident) bf=struct_bitfield? pv=TPtVirg
 	 { let (id,fn) = d in
 	 Ast0_cocci.wrap(Ast0_cocci.Field(fn t,id,bf,Parse_aux.clt2mcode ";" pv)) }
     | cv=ioption(const_vol) i=pure_ident_or_symbol
