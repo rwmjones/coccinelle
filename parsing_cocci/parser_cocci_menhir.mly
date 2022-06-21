@@ -934,7 +934,7 @@ delimited_list_len:
 expression_type:
   m=nonempty_list(TMul) { Parse_aux.ty_pointerify unknown_type m }
 | Tenum m=list(TMul)
-    { Parse_aux.ty_pointerify (Ast0_cocci.wrap (Ast0_cocci.EnumName (Ast0_cocci.make_mcode "", None))) m }
+    { Parse_aux.ty_pointerify (Ast0_cocci.wrap (Ast0_cocci.EnumName (Ast0_cocci.make_mcode "", None, None))) m }
 | Tstruct m=list(TMul)
     { Parse_aux.ty_pointerify
         (Ast0_cocci.wrap
@@ -1008,8 +1008,8 @@ signable_types:
 			    Ast0_cocci.Impure (*will be ignored*))) }
 
 non_signable_types_no_ident_with_braces:
-    | s=Tenum k=option(enum_key) i=option(type_ident) base=ioption(enum_base) l=TOBrace ids=enum_decl_list r=TCBrace
-	{ (if name = None && !Data.in_iso
+    | s=Tenum k=option(enum_key) i=option(type_ident) base=ioption(enum_base) l=TOBrace ids=option(enum_decl_list) r=TCBrace
+	{ (if i = None && !Data.in_iso
 	then failwith "enums must be named in the iso file");
 	  Ast0_cocci.wrap(Ast0_cocci.EnumDef(Ast0_cocci.wrap(Ast0_cocci.EnumName(Parse_aux.clt2mcode "enum" s, k, i)),
 					     base, Parse_aux.clt2mcode "{" l, ids, Parse_aux.clt2mcode "}" r)) }
@@ -1197,7 +1197,7 @@ typedef_ctype:
 
 typedef_ctype_only_signed:
     ty=signable_types
-    { Parse_aux.pointerify (Parse_aux.make_cv None ty) None }
+    { Parse_aux.pointerify (Parse_aux.make_cv None ty) [] }
 
 /* ---------------------------------------------------------------------- */
 
@@ -1284,12 +1284,12 @@ enum_decl_list:
      { Ast0_cocci.wrap($1 Parse_aux.mkenumdots (fun c -> Ast0_cocci.EnumComma c)) }
 
 enum_key:
-     Tstruct { Parse_aux.cl2mcode "struct" $1 }
- |   Tclass { Parse_aux.cl2mcode "class" $1 }
+     Tstruct { Parse_aux.clt2mcode "struct" $1 }
+ |   Tclass { Parse_aux.clt2mcode "class" $1 }
 
 enum_base:
      c=TDotDot t=ctype_without_braces
-	{ Ast0_cocci.wrap(Ast0_cocci.Base(Parse_aux.cl2mcode ":" c, t))}
+	{ (Parse_aux.clt2mcode ":" c, t) }
 
 /*****************************************************************************/
 

@@ -205,8 +205,8 @@ and base_typeC =
 	               expression *
 	               string mcode option (* , *) * expression option *
 	               string mcode (* ) *) (* IBM C only *)
-  | EnumName        of string mcode (*enum*) * ident option (* name *)
-  | EnumDef         of enum_key option (*class/struct*) * typeC option(* either StructUnionName or metavar *) *
+  | EnumName        of string mcode (*enum*) * string mcode option (* struct/class/None *) * ident option (* name *)
+  | EnumDef         of typeC (* EnumName *) *
 	            enum_base option * string mcode (* { *) * enum_decl dots option * string mcode (* } *)
   | StructUnionName of Ast_cocci.structUnion mcode * ident option (* name *)
   | StructUnionDef  of typeC (* either StructUnionName or metavar *) *
@@ -228,12 +228,7 @@ and base_typeC =
 
 and typeC = base_typeC wrap
 
-and enum_key =
-    Class of string mcode
-  | Struct of string mcode
-
-and enum_base =
-    Base of string mcode (* : *) * typeC
+and enum_base = string mcode (* : *) * typeC
 
 (* --------------------------------------------------------------------- *)
 (* Variable declaration *)

@@ -337,9 +337,9 @@ and base_typeC =
 	               expression *
 	               string mcode option (* , *) * expression option *
 	               string mcode (* ) *) (* IBM C only *)
-  | EnumName        of string mcode (*enum*) * ident option (* name *)
-  | EnumDef  of fullType (* either EnumName or metavar *) *
-	string mcode (* { *) * enum_decl dots * string mcode (* } *)
+  | EnumName        of string mcode (*enum*) * string mcode option * ident option (* name *)
+  | EnumDef  of fullType (* either EnumName or metavar *) * enum_base option *
+	string mcode (* { *) * enum_decl dots option * string mcode (* } *)
   | StructUnionName of structUnion mcode * ident option (* name *)
   | StructUnionDef  of fullType (* either StructUnionName or metavar *) *
 	string mcode (* { *) * annotated_field dots * string mcode (* } *)
@@ -438,7 +438,7 @@ and base_enum_decl =
   | EnumDots of string mcode (* ... *) * enum_decl option (* whencode *)
 
 and enum_decl = base_enum_decl wrap
-
+and enum_base = string mcode (* : *) * fullType
 
 (* --------------------------------------------------------------------- *)
 (* Initializers *)

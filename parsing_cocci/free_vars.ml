@@ -728,7 +728,7 @@ let classify_variables metavar_decls minirules used_after =
         Ast.Decimal (s0, s1, e2mv e1, s2, Common.map_option e2mv e2, s3));
       enumName = Some (fun s0 ident ->
         let ident' = Common.map_option classify_ident ident in
-        Ast.EnumName (s0, ident'));
+        Ast.EnumName (s0, None, ident'));  (* have to change this *)
       structUnionName = Some (fun su ident ->
         let ident' = Common.map_option classify_ident ident in
         Ast.StructUnionName (su, ident'));
