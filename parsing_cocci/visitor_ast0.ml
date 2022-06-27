@@ -372,7 +372,7 @@ let visitor mode bind option_default
 	     Ast0.Decimal(dec,lp,length,comma,precision_opt,rp))
 	| Ast0.EnumName(kind,key,name) ->
 	    let (kind_n,kind) = string_mcode kind in
-	    let (key_n, key) = get_option string_mcode key in
+	    let (key_n, key) = get_option struct_mcode key in
 	    let (name_n,name) = get_option ident name in
 	    (multibind [kind_n;key_n;name_n], Ast0.EnumName(kind,key,name))
 	| Ast0.EnumDef(ty,base,lb,ids,rb) ->

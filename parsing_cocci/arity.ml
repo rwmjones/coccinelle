@@ -471,7 +471,8 @@ and top_typeC tgt opt_allowed typ =
 	(Ast0.Decimal(dec,lp,length,comma,precision_opt,rp))
   | Ast0.EnumName(kind,key,name) ->
       let arity =
-	all_same opt_allowed tgt (mcode2line kind) [mcode2arity kind] in
+	all_same opt_allowed tgt (mcode2line kind)
+	  ((mcode2arity kind)::(Common.default [] (function x -> [mcode2arity x]) key)) in
       let kind = mcode kind in
       let key = get_option mcode key in
       let name = get_option (ident false arity) name in
@@ -479,7 +480,7 @@ and top_typeC tgt opt_allowed typ =
   | Ast0.EnumDef(ty,base,lb,decls,rb) ->
       let arity =
 	all_same opt_allowed tgt (mcode2line lb)
-	  (List.map mcode2arity [lb;rb]) in
+	  (List.map mcode2arity ((Common.default [] (function (td,ty) -> [td]) base)@[lb;rb])) in
       let ty = typeC arity ty in
       let base = get_option
 	  (function (td, ty) -> (mcode td, typeC arity ty))

@@ -515,7 +515,7 @@ and typeC ty =
       mcode print_string rp
   | Ast.EnumName(kind,key,name) ->
       mcode print_string kind;
-      print_option (mcode print_string) key;
+      print_option (mcode structUnion) key;
       print_option (function x -> ident x; print_string " ") name
   | Ast.EnumDef(ty,base,lb,ids,rb) ->
       fullType ty;

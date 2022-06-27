@@ -214,7 +214,7 @@ and base_typeC =
 	               expression *
 	               string mcode option (* , *) * expression option *
 	               string mcode (* ) *) (* IBM C only *)
-  | EnumName        of string mcode (*enum*) * string mcode option (* struct/class/None *) * ident option (* name *)
+  | EnumName        of string mcode (*enum*) * Ast.structUnion mcode option (* struct/class/None *) * ident option (* name *)
   | EnumDef         of typeC (* EnumName *) * enum_base option (* base type *) *
 	               string mcode (* { *) * enum_decl dots option * string mcode (* } *)
   | StructUnionName of Ast.structUnion mcode * ident option (* name *)

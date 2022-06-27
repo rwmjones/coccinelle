@@ -404,7 +404,7 @@ let combiner bind option_default
 	  multibind [ldec; llp; llength; lcomma; lprecision_opt; lrp]
       | Ast.EnumName(kind,key,name) ->
 	  let lkind = string_mcode kind in
-	  let lkey = get_option string_mcode key in
+	  let lkey = get_option struct_mcode key in
 	  let lname = get_option ident name in
 	  multibind [lkind; lkey; lname]
       | Ast.EnumDef(ty,base,lb,ids,rb) ->
@@ -1432,7 +1432,7 @@ let rebuilder
 	  Ast.Decimal(ldec, llp, llength, lcomma, lprecision_opt, lrp)
 	| Ast.EnumName(kind,key,name) ->
 	    let lkind = string_mcode kind in
-	    let lkey = get_option string_mcode key in
+	    let lkey = get_option struct_mcode key in
 	    let lname = get_option ident name in
 	    Ast.EnumName(lkind, lkey, lname)
 	| Ast.EnumDef(ty,base,lb,ids,rb) ->

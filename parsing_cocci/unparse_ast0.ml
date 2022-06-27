@@ -363,7 +363,7 @@ and typeC t =
 	  mcode print_string rp
       | Ast0.EnumName(kind,key,name) ->
 	  mcode print_string kind;
-	  print_option (mcode print_string) key;
+	  print_option (mcode U.structUnion) key;
 	  print_option (function x -> ident x; print_string " ") name
       | Ast0.EnumDef(ty,base,lb,ids,rb) ->
 	  typeC ty;

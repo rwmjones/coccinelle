@@ -337,7 +337,7 @@ and base_typeC =
 	               expression *
 	               string mcode option (* , *) * expression option *
 	               string mcode (* ) *) (* IBM C only *)
-  | EnumName        of string mcode (*enum*) * string mcode option * ident option (* name *)
+  | EnumName        of string mcode (*enum*) * structUnion mcode option * ident option (* name *)
   | EnumDef  of fullType (* either EnumName or metavar *) * enum_base option *
 	string mcode (* { *) * enum_decl dots option * string mcode (* } *)
   | StructUnionName of structUnion mcode * ident option (* name *)
@@ -363,7 +363,7 @@ and baseType = VoidType | CharType | ShortType | ShortIntType | IntType
 | SizeType | SSizeType | PtrDiffType
 | BoolType | Unknown
 
-and structUnion = Struct | Union
+and structUnion = Struct | Union | Class
 
 and sign = Signed | Unsigned
 
@@ -905,7 +905,7 @@ type 'a transformer = {
     baseType: (baseType -> string mcode list -> 'a) option;
     decimal: (string mcode -> string mcode -> expression ->
       string mcode option -> expression option -> string mcode -> 'a) option;
-    enumName: (string mcode -> ident option -> 'a) option;
+    enumName: (string mcode -> structUnion mcode option -> ident option -> 'a) option;
     structUnionName: (structUnion mcode -> ident option -> 'a) option;
     typeName: (string mcode -> 'a) option;
     metaType: (meta_name mcode -> constraints -> keep_binding ->

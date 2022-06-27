@@ -624,11 +624,7 @@ and typeC t =
       let lb = normal_mcode lb in
       let ids = get_option
         (dots is_enum_decl_dots
-	  (Some
-	     (match base with
-	       None -> promote_mcode lb
-	     | Some (td, _) -> promote_mcode td)
-	  )
+	  (Some (Common.default (promote_mcode lb) (function (td,ty) -> promote_mcode td) base))
 	  enum_decl) ids in
       let rb = normal_mcode rb in
       mkres t (Ast0.EnumDef(ty,base,lb,ids,rb)) ty (promote_mcode rb)

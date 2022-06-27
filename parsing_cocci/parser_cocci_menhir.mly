@@ -1284,8 +1284,8 @@ enum_decl_list:
      { Ast0_cocci.wrap($1 Parse_aux.mkenumdots (fun c -> Ast0_cocci.EnumComma c)) }
 
 enum_key:
-     Tstruct { Parse_aux.clt2mcode "struct" $1 }
- |   Tclass { Parse_aux.clt2mcode "class" $1 }
+     Tstruct { Parse_aux.clt2mcode Ast_cocci.Struct $1 }
+ |   Tclass { Parse_aux.clt2mcode Ast_cocci.Class $1 }
 
 enum_base:
      c=TDotDot t=ctype_without_braces
