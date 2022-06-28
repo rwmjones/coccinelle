@@ -1009,9 +1009,7 @@ postfix_expr:
  | topar2 type_name tcpar2 TOBrace initialize_list gcc_comma_opt_struct TCBrace
      { mk_e(Constructor (snd $2, (InitList (List.rev $5),[$4;$7] @ $6))) [$1;$3] }
 
-
-primary_expr:
- | identifier_cpp  { mk_e(Ident  ($1)) [] }
+primary_expr_without_ident:
  | TInt
     { let (str,(sign,base)) = fst $1 in
       mk_e(Constant (Int (str,Si(sign,base)))) [snd $1] }
@@ -1032,7 +1030,11 @@ primary_expr:
      { mk_e(Constant (MultiString ["TODO: MultiString"])) ($1 @ $2) }
 
  /*(* gccext: allow statement as expressions via ({ statement }) *)*/
- | TOPar compound TCPar  { mk_e(StatementExpr ($2)) [$1;$3] }
+ | TOPar compound TCPar  { mk_e(StatementExpr ($2)) [$1;$3] }     
+
+primary_expr:
+   identifier_cpp  { mk_e(Ident  ($1)) [] }
+ | primary_expr_without_ident { $1 }
 
 string_fragments:
  | /* empty */ { [] }
@@ -1057,7 +1059,7 @@ argument_ne:
  | action_higherordermacro_ne { Right (ArgAction $1) }
 
 argument_ne_without_paramdecl:
- | assign_expr { Left $1 }
+ | primary_expr_without_ident { Left $1 }
  | action_higherordermacro_ne { Right (ArgAction $1) }
 
 argument:
