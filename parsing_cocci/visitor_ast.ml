@@ -411,7 +411,7 @@ let combiner bind option_default
 	  let lty = fullType ty in
 	  let lbase = get_option enum_base base in
 	  let llb = string_mcode lb in
-	  let lids = get_option enum_decl_dots ids in
+	  let lids = enum_decl_dots ids in
 	  let lrb = string_mcode rb in
 	  multibind [lty; lbase; llb; lids; lrb]
       | Ast.StructUnionName(kind,name) ->
@@ -1439,7 +1439,7 @@ let rebuilder
 	    let lty = fullType ty in
 	    let lbase = get_option enum_base base in
 	    let llb = string_mcode lb in
-	    let lids = get_option enum_decl_dots ids in
+	    let lids = enum_decl_dots ids in
 	    let lrb = string_mcode rb in
 	    Ast.EnumDef (lty, lbase, llb, lids, lrb)
 	| Ast.StructUnionName(kind,name) ->

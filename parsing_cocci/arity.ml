@@ -486,7 +486,7 @@ and top_typeC tgt opt_allowed typ =
 	  (function (td, ty) -> (mcode td, typeC arity ty))
 	  base in
       let lb = mcode lb in
-      let ids = get_option (dots (enum_decl tgt)) decls in
+      let ids = (dots (enum_decl tgt)) decls in
       let rb = mcode rb in
       make_typeC typ tgt arity (Ast0.EnumDef(ty,base,lb,ids,rb))
   | Ast0.StructUnionName(kind,name) ->

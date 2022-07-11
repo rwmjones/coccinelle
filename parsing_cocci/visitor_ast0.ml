@@ -379,7 +379,7 @@ let visitor mode bind option_default
 	    let (ty_n,ty) = typeC ty in
 	    let (base_n, base) = get_option enum_base base in
 	    let (lb_n,lb) = string_mcode lb in
-	    let (ids_n,ids) = get_option enum_decl_dots ids in
+	    let (ids_n,ids) = enum_decl_dots ids in
 	    let (rb_n,rb) = string_mcode rb in
 	    (multibind [ty_n;lb_n;ids_n;rb_n], Ast0.EnumDef(ty,base,lb,ids,rb))
 	| Ast0.StructUnionName(kind,name) ->

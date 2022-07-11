@@ -100,7 +100,7 @@ and disjtypeC bty =
 	      let ty1 = disjty ty1 in
 	      List.map (function ty1 -> (td, ty1)) ty1)
 	   base)
-	(disjoption (disjdots disjenumdecl) ids)
+	((disjdots disjenumdecl) ids)
 	(fun ty base ids ->
 	  Ast.rewrap bty (Ast.EnumDef(ty,base,lb,ids,rb)))
   | Ast.StructUnionDef(ty,lb,decls,rb) ->

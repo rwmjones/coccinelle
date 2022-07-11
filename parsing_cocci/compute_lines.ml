@@ -622,7 +622,7 @@ and typeC t =
       let ty = typeC ty in
       let base = get_option (function (td, ty) -> (normal_mcode td, typeC ty)) base in
       let lb = normal_mcode lb in
-      let ids = get_option
+      let ids =
         (dots is_enum_decl_dots
 	  (Some (Common.default (promote_mcode lb) (function (td,ty) -> promote_mcode td) base))
 	  enum_decl) ids in

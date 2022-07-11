@@ -1192,7 +1192,7 @@ let detect_attr l =
     | ((PC.Tstruct _,_) as t1)::x::rest ->
 	t1::x::loop rest
     | ((PC.Tclass _,_) as t1)::x::rest ->
-	t1::x::loop rest		 
+	t1::x::loop rest 
     | ((PC.Tunion _,_) as t1)::x::rest ->
 	t1::x::loop rest
     | ((PC.TIdent(nm,clt),info) as t1)::id::rest when is_id id ->

@@ -915,11 +915,12 @@ let match_maker checks_needed context_required whencode_allowed =
 	       conjunct_many_bindings
 		 [check_mcode lb1 lb; check_mcode rb1 rb;
 		   match_option
-		    (fun (td1, ty1) (td2, ty2) -> conjunct_bindings
-			(check_mcode td1 td2) (match_typeC ty1 ty2) )
+		    (fun (td1, ty1) (td2, ty2) ->
+		      conjunct_bindings
+			(check_mcode td1 td2) (match_typeC ty1 ty2))
 		    base1 base2;
 		   match_typeC tya tyb;
-		   match_option (match_dots match_enum_decl no_list do_nolist_match) idsa idsb]
+		   (match_dots match_enum_decl no_list do_nolist_match) idsa idsb]
 	  | (Ast0.StructUnionName(kinda,Some namea),
 	     Ast0.StructUnionName(kindb,Some nameb)) ->
 	       if mcode_equal kinda kindb

@@ -282,7 +282,7 @@ and typeC old_metas table minus t =
   | Ast0.EnumDef(ty,base,lb,ids,rb) ->
       typeC old_metas table minus ty;
       Common.do_option (function (td,ty) -> typeC old_metas table minus ty) base;
-      Common.do_option (dots (enum_decl GLOBAL old_metas table minus)) ids
+      (dots (enum_decl GLOBAL old_metas table minus)) ids
   | Ast0.StructUnionName(su,Some id) -> ident GLOBAL old_metas table minus id
   | Ast0.StructUnionDef(ty,lb,decls,rb) ->
       typeC old_metas table minus ty;

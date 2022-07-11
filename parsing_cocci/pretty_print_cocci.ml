@@ -515,13 +515,14 @@ and typeC ty =
       mcode print_string rp
   | Ast.EnumName(kind,key,name) ->
       mcode print_string kind;
+      print_string " ";
       print_option (mcode structUnion) key;
       print_option (function x -> ident x; print_string " ") name
   | Ast.EnumDef(ty,base,lb,ids,rb) ->
       fullType ty;
       print_option enum_base base;
       mcode print_string lb;
-      print_option (dots force_newline enum_decl) ids;
+      dots force_newline enum_decl ids;
       mcode print_string rb
   | Ast.StructUnionName(kind,name) ->
       mcode structUnion kind;
@@ -687,7 +688,8 @@ and enum_decl d =
 
 and enum_base (td, ty) =
   mcode print_string td;
-  fullType ty;
+  print_string " ";
+  fullType ty
 (* --------------------------------------------------------------------- *)
 (* Initialiser *)
 

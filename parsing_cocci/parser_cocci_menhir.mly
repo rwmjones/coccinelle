@@ -1008,7 +1008,7 @@ signable_types:
 			    Ast0_cocci.Impure (*will be ignored*))) }
 
 non_signable_types_no_ident_with_braces:
-    | s=Tenum k=option(enum_key) i=option(type_ident) base=ioption(enum_base) l=TOBrace ids=option(enum_decl_list) r=TCBrace
+    | s=Tenum k=option(enum_key) i=option(type_ident) base=ioption(enum_base) l=TOBrace ids=enum_decl_list r=TCBrace
 	{ (if i = None && !Data.in_iso
 	then failwith "enums must be named in the iso file");
 	  Ast0_cocci.wrap(Ast0_cocci.EnumDef(Ast0_cocci.wrap(Ast0_cocci.EnumName(Parse_aux.clt2mcode "enum" s, k, i)),
@@ -1280,8 +1280,10 @@ enum_val:
        (Ast0_cocci.MetaExpr(Parse_aux.clt2mcode nm clt,constraints,ty,Ast_cocci.ID,pure,None)) }
 
 enum_decl_list:
-   nonempty_list_start(enum_decl_one,edots_when(TEllipsis,enum_decl_one))
-     { Ast0_cocci.wrap($1 Parse_aux.mkenumdots (fun c -> Ast0_cocci.EnumComma c)) }
+   empty_list_start_if_cpp(enum_decl_one,edots_when(TEllipsis,enum_decl_one))
+     {
+      Ast0_cocci.wrap($1 Parse_aux.mkenumdots (fun c -> Ast0_cocci.EnumComma c))
+    }
 
 enum_key:
      Tstruct { Parse_aux.clt2mcode Ast_cocci.Struct $1 }
@@ -2934,6 +2936,17 @@ fun c -> Ast0_cocci.EComma c
 
 empty_list_start(elem,dotter):
   /* empty */ { fun build_dots build_comma -> [] }
+| list=nonempty_list_start(elem,dotter) { list }
+
+empty_list_start_if_cpp(elem,dotter):
+    /* empty */
+  {
+   if !Flag.c_plus_plus = Flag.Off
+   then
+     failwith "C does not allow empty enumerator lists!"
+   else
+     fun build_dots build_comma -> []
+  }
 | list=nonempty_list_start(elem,dotter) { list }
 
 nonempty_list_start(elem,dotter): /* dots allowed */

@@ -617,7 +617,8 @@ and base_typeC allminus t =
   | Ast0.EnumName(kind,key,name) ->
       Ast.EnumName(mcode kind,get_option mcode key,get_option ident name)
   | Ast0.EnumDef(ty,base,lb,ids,rb) ->
-      Ast.EnumDef(typeC allminus ty,get_option (enum_base allminus) base,mcode lb,get_option enum_decl_dots ids,mcode rb)
+      Ast.EnumDef(typeC allminus ty,get_option (enum_base allminus) base,
+		  mcode lb, enum_decl_dots ids, mcode rb)
   | Ast0.StructUnionName(kind,name) ->
       Ast.StructUnionName(mcode kind,get_option ident name)
   | Ast0.StructUnionDef(ty,lb,decls,rb) ->

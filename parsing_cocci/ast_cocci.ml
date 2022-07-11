@@ -357,7 +357,7 @@ and base_typeC =
 	               string mcode (* ) *) (* IBM C only *)
   | EnumName        of string mcode (*enum*) * structUnion mcode option(*struct/class/None*) * ident option (* name *)
   | EnumDef  of fullType (* either EnumName or metavar *) * enum_base option *
-	string mcode (* { *) * enum_decl dots option * string mcode (* } *)
+	string mcode (* { *) * enum_decl dots * string mcode (* } *)
   | StructUnionName of structUnion mcode * ident option (* name *)
   | StructUnionDef  of fullType (* either StructUnionName or metavar *) *
 	string mcode (* { *) * annotated_field dots * string mcode (* } *)
@@ -1154,8 +1154,12 @@ let rec string_of_typeC ty =
       let s0 = string_of_expression e0
       and s1 = Common.default "?" string_of_expression e1 in
       Printf.sprintf "decimal(%s,%s) " s0 s1
-  | EnumName (_, key, name) -> "enum " ^ (Common.default "" (function x -> string_of_structUnion (unwrap_mcode x)) key) ^
-                                (Common.default "" (function x -> " ") key) ^ (Common.default "" string_of_ident name)
+  | EnumName (_, key, name) ->
+      "enum " ^
+      (Common.default ""
+	 (function x -> string_of_structUnion (unwrap_mcode x)) key) ^
+      (Common.default ""
+	 (function x -> " ") key) ^ (Common.default "" string_of_ident name)
   | StructUnionName (kind, name) ->
       Printf.sprintf "%s %s"
 	(string_of_structUnion (unwrap_mcode kind))
