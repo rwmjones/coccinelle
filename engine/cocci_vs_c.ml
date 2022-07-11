@@ -4163,7 +4163,6 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
 	  
     | A.EnumName(ena, sta, idta),
 	(B.EnumName(stb, idtb), ii) ->
-	  Printf.printf "testing";
 	  let (enb, ii) = extract_one ii in
 	  tokenf ena enb >>= (fun ena enb ->
 	    option (fun x (y, ib, ii) ->

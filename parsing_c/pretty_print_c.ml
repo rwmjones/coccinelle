@@ -643,7 +643,6 @@ and pp_string_format (e,ii) =
           print_sto_qu_ty (sto, qu, iis);
 
       | (EnumName  (key, s), iis) ->
-          assert (List.length iis = 2);
           print_sto_qu_ty (sto, qu, iis);
 
       | (Decimal(l,p), [dec;lp;cm;rp]) ->
