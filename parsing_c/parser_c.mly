@@ -1414,7 +1414,8 @@ simple_type:
        | _ -> warning "attributes found in typeof(...), dropping" ret }
 
 type_spec2_without_braces:
-   simple_type { $1 }
+     simple_type { $1 }
+ |   enum_ident_independant { Right3 (fst $1), snd $1 }
 type_spec2_with_braces:
  | struct_or_union_spec { Right3 (fst $1), snd $1 }
  | enum_spec            { Right3 (fst $1), snd $1 }
@@ -2301,66 +2302,42 @@ enum_spec:
      {
       let (ty, td) = Common.default (None, []) (function x -> x) $2 in
       let (enumname, ii) = $1 in
-      (EnumDef ( enumname, ty, $4), ii@td@[$3;$6] @ $5)
+      let tmp =
+       (dt "spec_qualif" ();
+	(addTypeD(
+	     (dt "type" (); (Right3 enumname, ii)),nullDecl))) in
+      let (returnType, _) = fixDeclSpecForDecl tmp in
+      (EnumDef (returnType, ty, $4), td@[$3;$6] @ $5)
     }
 
-     
-
-enum_ident:
+enum_ident_independant:
  | Tenum enum_key ident
      {
       let rt = ((Some (fst $2), $3),       [$1; snd $2; snd $3]) in
       let ((key, ident), ii) = rt in
-      let tmp =
-       (dt "spec_qualif" ();
-	([],(addTypeD(
-	     (dt "type" (); (Right3 (EnumName (key, Some (fst ident))), ii)),nullDecl)))) in
-      let (attrs, ds) = tmp in
-      let (returnType, _) = fixDeclSpecForDecl ds in
-      let ret = (attrs, returnType) in
-      (snd ret), ii
+      (EnumName (key, Some (fst ident)), ii)
     }
  | Tenum ident
      {
       let rt = ((None, $2),       [$1; snd $2]) in
       let ((key, ident), ii) = rt in
-      let tmp =
-       (dt "spec_qualif" ();
-	([],(addTypeD(
-	     (dt "type" (); (Right3 (EnumName (key, Some (fst ident))), snd rt)),nullDecl)))) in
-      let (attrs, ds) = tmp in
-      let (returnType, _) = fixDeclSpecForDecl ds in
-      let ret = (attrs, returnType) in
-      (snd ret), ii
+      (EnumName (key, Some (fst ident)), ii)
     }
-| Tenum enum_key
-    {
-      let rt = ((Some (fst $2), None),       [$1; snd $2]) in
-      let ((key, ident), ii) = rt in
-      let tmp = 
-       (dt "spec_qualif" (); 
-	([],(addTypeD(
-	     (dt "type" (); (Right3 (EnumName (key, ident)), ii)),nullDecl)))) in
-      let (attrs, ds) = tmp in
-      let (returnType, _) = fixDeclSpecForDecl ds in 
-      let ret = (attrs, returnType) in
-      (snd ret), ii
-   }
-| Tenum
-    {
-      let rt = ((None, None),       [$1]) in
-      let ((key, ident), ii) = rt in
-      let tmp = 
-       (dt "spec_qualif" (); 
-	([],(addTypeD(
-	     (dt "type" (); (Right3 (EnumName (key, ident)), ii)),nullDecl)))) in
-      let (attrs, ds) = tmp in
-      let (returnType, _) = fixDeclSpecForDecl ds in 
-      let ret = (attrs, returnType) in
-      (snd ret), ii     
-   }
 
-  
+enum_ident_dependant:
+ | Tenum enum_key
+     {
+      (EnumName (Some (fst $2), None), [$1; snd $2])
+    }
+ | Tenum
+     {
+      (EnumName (None, None), [$1])
+    }
+
+enum_ident:
+    enum_ident_independant { $1 }
+|   enum_ident_dependant   { $1 }
+
 enum_base:
  | TDotDot simple_type
      { let tmp =
@@ -2374,7 +2351,7 @@ enum_base:
  | /* empty */ { None }
 
 enum_key:
-   Tstruct { et "su" (); (Struct, $1) }
+   Tcpp_struct { et "su" (); (Struct, $1) }
  | Tclass { et "su" (); (Class, $1) }
 
 enumerator:
@@ -2917,6 +2894,7 @@ enumerator_list:
  | enumerator_list TComma cpp_directive_list enumerator
      { $1 @ [$4, [$2]] }
  | enumerator_list TComma enumerator { $1 @ [$3,    [$2]] }
+ | /* empty */                       { [] }
 
 
 init_declarator_list:

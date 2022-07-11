@@ -624,7 +624,7 @@ and pp_string_format (e,ii) =
 	  (match (base, rest) with
 	    (Some base, i4::ii) -> pr_elem i4; pp_base_type base sto;
 	  | (None, ii) -> ()
-	  | (Some _, []) -> raise (Impossible 103));
+	  | (Some _, []) -> raise (Impossible 1030));
 	  
 	  enumt +> List.iter (fun ((name, eopt), iicomma) ->
 	    assert (List.length iicomma <= 1);
@@ -633,18 +633,8 @@ and pp_string_format (e,ii) =
 	    eopt +> Common.do_option (fun (ieq, e) ->
 	      pr_elem ieq;
 	      pp_expression e;
-	      ));
+	      ))
 
-          (match (base, iis) with
-          | (Some base, [i1;i2;i3;i4;i5]) ->    pr_elem i5
-          | (None, [i1;i2;i3;i4]) ->    pr_elem i4
-          | (Some base, [i1;i2;i3;i4;i5;i6]) ->
-              pr_elem i6; pr_elem i5 (* trailing comma *)
-	  | (None, [i1;i2;i3;i4;i5]) ->
-              pr_elem i5; pr_elem i4 (* trailing comma *)
-          | x -> raise (Impossible 104)
-	  )
-  
       | (BaseType _, iis) ->
           print_sto_qu_ty (sto, qu, iis);
 

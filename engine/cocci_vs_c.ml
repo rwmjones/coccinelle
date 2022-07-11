@@ -4163,7 +4163,7 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
 	  
     | A.EnumName(ena, sta, idta),
 	(B.EnumName(stb, idtb), ii) ->
-	  Printf.printf "Worked!\n";
+	  Printf.printf "testing";
 	  let (enb, ii) = extract_one ii in
 	  tokenf ena enb >>= (fun ena enb ->
 	    option (fun x (y, ib, ii) ->
@@ -4179,7 +4179,7 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
 		     ident DontKnow x (y, ib) >>= (fun idta (idtb, ib) ->
 		       return (idta, (idtb, ib, ii))))
 		   idta
-		   (token_option idtb ii) >>= (fun idta idtb ->
+		     (token_option idtb ii) >>= (fun idta idtb ->
 		       let (idtb, ib2, ii) = option_ret_unwrap idtb ii in
 		       return
 			 ((A.EnumName(ena, sta, idta)) +> A.rewrap ta,
@@ -4188,7 +4188,6 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
     | A.EnumDef(tya, basea, lba, idsa, rba),
 	(B.EnumDef (tyb, baseb, idsb), ii) ->
 	  fullType tya tyb >>= (fun tya tyb ->
-	    Printf.printf "Worked before!\n";
 	      option
 	      (fun (td, basea) (baseb, ib1, ii) ->
 		tokenf td ib1 >>= (fun td ib1 ->
@@ -4198,8 +4197,6 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
 	      (token_option baseb ii) >>= (fun basea baseb ->
 		let (baseb, ib1, ii) =
 		  option_ret_unwrap baseb ii in
-		Printf.printf "Worked comma!\n";
-		Printf.printf "Number of ii elems - %d: %s \n" (List.length ii) (String.concat " " (List.map Dumper.dump ii));
 		match ii with
 		  [ib2;ib3;comma_opt] ->
 		    tokenf lba ib2 >>= (fun lba lbb ->
@@ -4220,7 +4217,6 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
 			    | [] -> ([],[]) in
 			  return
 			    (
-			     Printf.printf "Worked!";
 			     (A.EnumDef(tya, basea, lba, idsa, rba)) +> A.rewrap ta,
 			     (B.EnumDef(tyb, baseb, idsb), ib1@[lbb;rbb]@iicomma)))))
 		| _ -> failwith "impossible"))
