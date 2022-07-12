@@ -4197,10 +4197,10 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
 		let (baseb, ib1, ii) =
 		  option_ret_unwrap baseb ii in
 		match ii with
-		  [ib2;ib3;comma_opt] ->
+		  ib2::ib3::comma_opt ->
 		    tokenf lba ib2 >>= (fun lba lbb ->
 		      tokenf rba ib3 >>= (fun rba rbb ->
-			let idsb = resplit_initialiser idsb [comma_opt] in
+			let idsb = resplit_initialiser idsb comma_opt in
 			let idsb =
 			  List.concat
 			    (List.map

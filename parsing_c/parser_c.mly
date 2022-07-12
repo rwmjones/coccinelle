@@ -2307,7 +2307,10 @@ enum_spec:
 	(addTypeD(
 	     (dt "type" (); (Right3 enumname, ii)),nullDecl))) in
       let (returnType, _) = fixDeclSpecForDecl tmp in
-      (EnumDef (returnType, ty, $4), td@[$3;$6] @ $5)
+      let comma_opt =
+	if List.length $5 != 0
+	then [] else $5 in
+      (EnumDef (returnType, ty, $4), td@[$3;$6] @ comma_opt)
     }
 
 enum_ident_independant:
