@@ -819,6 +819,7 @@ and enum_base (td, ty) =
 and structUnion = function
     Ast.Struct -> print_string "struct"
   | Ast.Union -> print_string "union"
+  | Ast.Class -> print_string "class"
 
 and sign = function
     Ast.Signed -> print_string "signed"
