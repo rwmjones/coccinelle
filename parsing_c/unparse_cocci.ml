@@ -784,9 +784,8 @@ and typeC ty =
     fullType ty;
     print_option enum_base base;
     mcode print_string lb;
-    (dots force_newline enum_decl) ids;
+    (dots (function _ -> ()) enum_decl) ids;
     mcode print_string rb
-
   | Ast.StructUnionName(kind,name) ->
       mcode structUnion kind; print_option_prespace ident name
   | Ast.StructUnionDef(ty,lb,decls,rb) ->
