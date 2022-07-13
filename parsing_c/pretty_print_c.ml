@@ -611,30 +611,32 @@ and pp_string_format (e,ii) =
           | x -> raise (Impossible 102)
 	  )
 
-      | (EnumDef  (sopt, base, enumt), iis) ->
-          print_sto_qu (sto, qu);
-	  let rest =
-            (match iis with
-            | ( (i1::i2::i3::ii)) ->
-		pr_elem i1; pr_elem i2; pr_elem i3; ii
-            | ((i1::i2::ii)) ->
-		pr_elem i1; pr_elem i2; ii
-            | x -> raise (Impossible 103)) in
+      | (EnumDef  (enident, base, enumt), iis) ->
+	  pp_base_type (qu, snd enident) sto;
 
-	  (match (base, rest) with
-	    (Some base, i4::ii) -> pr_elem i4; pp_base_type base sto;
-	  | (None, ii) -> ()
-	  | (Some _, []) -> raise (Impossible 1030));
+	  let rest = 
+	    match (base, iis) with
+	      (Some base, i4::ii) -> pr_elem i4; pp_base_type base sto; ii
+	    | (None, ii) -> ii
+	    | (Some _, []) -> raise (Impossible 1030) in
 	  
-	  enumt +> List.iter (fun ((name, eopt), iicomma) ->
-	    assert (List.length iicomma <= 1);
-	    iicomma +> List.iter (function x -> pr_elem x; pr_space());
-	    pp_name name;
-	    eopt +> Common.do_option (fun (ieq, e) ->
-	      pr_elem ieq;
-	      pp_expression e;
-	      ))
-
+	  (match rest with
+	    lb::rb::ii ->
+	      pr_elem lb;
+	      enumt +> List.iter (fun ((name, eopt), iicomma) ->
+		assert (List.length iicomma <= 1);
+		iicomma +> List.iter (function x -> pr_elem x; pr_space());
+		pp_name name;
+		eopt +> Common.do_option (fun (ieq, e) ->
+		  pr_elem ieq;
+		  pp_expression e;
+		));
+	      pr_elem rb;
+	      (match ii with
+		[co] -> pr_elem co
+	      | _ -> ())
+	  |  _ -> raise (Impossible 1031))
+	      
       | (BaseType _, iis) ->
           print_sto_qu_ty (sto, qu, iis);
 
@@ -642,9 +644,9 @@ and pp_string_format (e,ii) =
           assert (List.length iis = 2);
           print_sto_qu_ty (sto, qu, iis);
 
-      | (EnumName  (key, s), iis) ->
-          print_sto_qu_ty (sto, qu, iis);
-
+      | (EnumName  (key, s), ii) ->
+          print_sto_qu_ty (sto, qu, ii)
+  
       | (Decimal(l,p), [dec;lp;cm;rp]) ->
 	  (* hope that sto before qu is right... cf print_sto_qu_ty *)
 	  let stoqulp = get_sto sto @ (snd qu) @ [dec] in
