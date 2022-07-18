@@ -250,6 +250,7 @@ let cpp_keyword_table = Common.hash_of_list [
   "operator",  (fun ii -> Toperator ii);
   "final",     (fun ii -> Tfinal ii) ]
   "this",      (fun ii -> Tthis ii);
+]
 
 let ibm_keyword_table = Common.hash_of_list [
   "decimal",   (fun ii -> Tdecimal ii);

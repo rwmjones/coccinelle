@@ -809,6 +809,7 @@ module Parser_c :
       | TTemplateEndSup of Ast_c.info
       | TTemplateEndTemplateEnd of Ast_c.info
       | Tfinal of Ast_c.info
+      | Tthis of Ast_c.info
       | Trestrict of Ast_c.info
       | Tasm of Ast_c.info
       | Tattribute of Ast_c.info
