@@ -572,7 +572,7 @@ let args_to_params l pb =
        Tbreak Telse Tswitch Tcase Tcontinue Tfor Tdo Tif  Twhile Treturn
        Tgoto Tdefault
        Tsizeof Tnew Tdelete Tdefined TOParCplusplusInit Tnamespace
-       Tcpp_struct Tcpp_union Tclass Tprivate Tpublic Tprotected Toperator
+       Tcpp_struct Tcpp_union Tclass Tprivate Tpublic Tprotected Tthis Toperator
        TTemplateStart TTemplateEnd TTemplateEndSup TTemplateEndTemplateEnd Tfinal
 
 /*(* C99 *)*/
@@ -854,21 +854,10 @@ cond_expr:
      { $1 }
  | arith_expr TWhy gcc_opt_expr TDotDot cond_expr
      { mk_e (CondExpr ($1,$3,$5)) [$2;$4] }
- | Tnew cpp_type
-     cpp_initialiser_opt
-     {
-      let (ty,par2) = $2 in
-      let (init,par3) = $3 in
-      mk_e (New (None, ty, init)) ($1 :: par2 @ par3) }
- | Tnew placement_params
-     cpp_type
-     cpp_initialiser_opt
-     {
-      let (pp,par1) = $2 in
-      let (ty,par2) = $3 in
-      let (init,par3) = $4 in
-      mk_e (New (pp, ty, init)) ($1 :: par1 @ par2 @ par3)
-    }
+ | Tnew new_argument               { mk_e(New (None, $2))     [$1] }
+ | Tnew TOPar argument_list_ne TCPar new_argument { mk_e(New (Some $3, $5))             [$1; $2; $4] }
+ | TOCro captures TCCro TOPar TCPar TOBrace compound2 TCBrace { failwith "TBD" }
+ | TOCro captures TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace { failwith "TBD" }
 
 placement_params:
    TOPar argument_list_ne_without_paramdecl TCPar { (Some $2, [$1;$3] ) }
@@ -934,6 +923,74 @@ unary_expr:
  | Tdefined identifier_cpp         { mk_e(Defined $2)         [$1] }
  | Tdefined TOPar identifier_cpp TCPar
  { mk_e(Defined $3) [$1;$2;$4] }
+
+capture:
+ | ident { failwith "TBD" }
+ | ident TEllipsis { failwith "TBD" }
+ | ident cxx_initializer { failwith "TBD" }
+ | TAnd ident { failwith "TBD" }
+ | TAnd ident TEllipsis { failwith "TBD" }
+ | TAnd ident cxx_initializer { failwith "TBD" }
+ | Tthis { failwith "TBD" }
+ | TMul Tthis { failwith "TBD" }
+ | TEllipsis ident cxx_initializer { failwith "TBD" }
+ | TAnd TEllipsis ident cxx_initializer { failwith "TBD" }
+
+cxx_initializer:
+ | TEq     assign_expr { failwith "TBD" }
+
+captures:
+ | /* empty */ { failwith "TBD" }
+// | capture captures_tail { failwith "TBD" }
+ | TEq captures_tail { failwith "TBD" }
+ | TAnd captures_tail { failwith "TBD" }
+
+captures_tail:
+ | /* empty */ { failwith "TBD" }
+ | TComma capture captures_tail { failwith "TBD" }
+
+new_argument:
+ | TIdent TOPar argument_list_ne TCPar
+     { let fn = mk_e(Ident (RegularName (mk_string_wrap $1))) [] in
+       Left (mk_e(FunCall (fn, $3)) [$2;$4]) }
+ | TIdent TOPar TCPar
+     { let fn = mk_e(Ident (RegularName (mk_string_wrap $1))) [] in
+       Left(mk_e(FunCall (fn, [])) [$2;$3]) }
+ | TypedefIdent TOPar argument_list_ne TCPar
+     { let fn = mk_e(Ident (RegularName (mk_string_wrap $1))) [] in
+       Left (mk_e(FunCall (fn, $3)) [$2;$4]) }
+ | TypedefIdent TOPar TCPar
+     { let fn = mk_e(Ident (RegularName (mk_string_wrap $1))) [] in
+       Left (mk_e(FunCall (fn, [])) [$2;$3]) }
+ | simple_type muls
+     { let ty = addTypeD ($1,nullDecl) in
+       let ((returnType,hasreg), iihasreg) = fixDeclSpecForParam ty in
+       let returnType =
+	 let rec loop = function
+	     [] -> returnType
+	   | mul::muls ->
+	       let res = loop muls in
+	       mk_ty (Pointer res) [mul] in
+	 loop (List.rev $2) in
+       Right (ArgType { p_namei = None; p_type = returnType;
+                        p_register = hasreg, iihasreg; p_attr = [];
+                        p_midattr = []; p_endattr = [];
+		      } )
+     }
+ | new_argument TOCro expr TCCro
+     {
+       match $1 with
+	 Left(e) -> Left(mk_e(ArrayAccess (e, $3)) [$2;$4])
+       | Right(ArgType(ty)) -> (* lots of hacks to make the right type *)
+	   let fty = mk_ty (Array (Some $3, ty.Ast_c.p_type)) [$2;$4] in
+	   let pty = { ty with p_type = fty } in
+	   Right(ArgType pty)
+       | _ -> raise (Impossible 88)
+     }
+
+muls:
+   {[]}
+ | muls TMul { $1@[$2] }
 
 unary_op:
  | TAnd   { GetRef,     $1 }
