@@ -766,6 +766,7 @@ module Parser_c :
       | Tprivate of Ast_c.info
       | Tpublic of Ast_c.info
       | Tprotected of Ast_c.info
+      | Tthis of Ast_c.info
       | Trestrict of Ast_c.info
       | Tasm of Ast_c.info
       | Tattribute of Ast_c.info

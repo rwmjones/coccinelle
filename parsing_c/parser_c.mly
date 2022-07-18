@@ -816,7 +816,6 @@ cond_expr:
      { mk_e (CondExpr ($1,$3,$5)) [$2;$4] }
  | Tnew new_argument               { mk_e(New (None, $2))     [$1] }
  | Tnew TOPar argument_list_ne TCPar new_argument { mk_e(New (Some $3, $5))             [$1; $2; $4] }
- | TOCro captures TCCro TOPar TCPar TOBrace compound2 TCBrace { failwith "TBD" }
  | TOCro captures TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace { failwith "TBD" }
 
 
