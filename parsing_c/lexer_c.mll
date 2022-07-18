@@ -245,6 +245,7 @@ let cpp_keyword_table = Common.hash_of_list [
   "private",   (fun ii -> Tprivate ii);
   "protected", (fun ii -> Tprotected ii);
   "public",    (fun ii -> Tpublic ii) ]
+  "this",      (fun ii -> Tthis ii);
 
 let ibm_keyword_table = Common.hash_of_list [
   "decimal",   (fun ii -> Tdecimal ii);

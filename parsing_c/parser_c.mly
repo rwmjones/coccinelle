@@ -531,7 +531,7 @@ let postfakeInfo pii  =
        Tbreak Telse Tswitch Tcase Tcontinue Tfor Tdo Tif  Twhile Treturn
        Tgoto Tdefault
        Tsizeof Tnew Tdelete Tdefined TOParCplusplusInit Tnamespace
-       Tcpp_struct Tcpp_union Tclass Tprivate Tpublic Tprotected
+       Tcpp_struct Tcpp_union Tclass Tprivate Tpublic Tprotected Tthis
 
 /*(* C99 *)*/
 %token <Ast_c.info>
@@ -816,6 +816,8 @@ cond_expr:
      { mk_e (CondExpr ($1,$3,$5)) [$2;$4] }
  | Tnew new_argument               { mk_e(New (None, $2))     [$1] }
  | Tnew TOPar argument_list_ne TCPar new_argument { mk_e(New (Some $3, $5))             [$1; $2; $4] }
+ | TOCro captures TCCro TOPar TCPar TOBrace compound2 TCBrace { failwith "TBD" }
+ | TOCro captures TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace { failwith "TBD" }
 
 
 arith_expr:
@@ -867,6 +869,32 @@ unary_expr:
  | Tdefined identifier_cpp         { mk_e(Defined $2)         [$1] }
  | Tdefined TOPar identifier_cpp TCPar
  { mk_e(Defined $3) [$1;$2;$4] }
+
+
+capture:
+ | ident { failwith "TBD" }
+ | ident TEllipsis { failwith "TBD" }
+ | ident cxx_initializer { failwith "TBD" }
+ | TAnd ident { failwith "TBD" }
+ | TAnd ident TEllipsis { failwith "TBD" }
+ | TAnd ident cxx_initializer { failwith "TBD" }
+ | Tthis { failwith "TBD" }
+ | TMul Tthis { failwith "TBD" }
+ | TEllipsis ident cxx_initializer { failwith "TBD" }
+ | TAnd TEllipsis ident cxx_initializer { failwith "TBD" }
+
+cxx_initializer:
+ | TEq     assign_expr { failwith "TBD" }
+
+captures:
+ | /* empty */ { failwith "TBD" }
+// | capture captures_tail { failwith "TBD" }
+ | TEq captures_tail { failwith "TBD" }
+ | TAnd captures_tail { failwith "TBD" }
+
+captures_tail:
+ | /* empty */ { failwith "TBD" }
+ | TComma capture captures_tail { failwith "TBD" }
 
 new_argument:
  | TIdent TOPar argument_list_ne TCPar
