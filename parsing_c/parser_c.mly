@@ -887,7 +887,7 @@ cxx_initializer:
 
 captures:
  | /* empty */ { failwith "TBD" }
-// | capture captures_tail { failwith "TBD" }
+ | capture captures_tail { failwith "TBD" }
  | TEq captures_tail { failwith "TBD" }
  | TAnd captures_tail { failwith "TBD" }
 
