@@ -123,7 +123,25 @@ and expressionbis =
   | ParenExpr of expression
   | New of (argument wrap2 list) option * fullType * (argument wrap2 list) option
   | Delete of bool (* true if [] *) * expression
+  | Lambda of (capture wrap2 (* , *) list) * (parameterType wrap2 list * bool wrap) * compound
   | Defined of name
+and capture = capturebis wrap
+  and capturebis =
+    | CaptureId of string
+    | CaptureIdEll of string
+    | CaptureIdInit of string * cxx_initializer
+    | CaptureAndId of string
+    | CaptureAndIdEll of string
+    | CaptureAndIdInit of string * cxx_initializer
+    | CaptureThis
+    | CaptureMulThis
+    | CaptureEllIdInit of string * cxx_initializer
+    | CaptureAndEllIdInit of string * cxx_initializer
+
+  and cxx_initializer = cxx_initializerbis wrap
+    and cxx_initializerbis =
+      | CxxInitializerEq of expression
+
 and argument = (expression, weird_argument) Common.either
 and weird_argument = ArgType of parameterType | ArgAction of action_macro
 and action_macro = ActMisc of il
