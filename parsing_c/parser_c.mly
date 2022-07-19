@@ -943,8 +943,11 @@ cxx_initializer:
  | TEq     assign_expr { failwith "TBD" }
 
 captures:
- | /* empty */ { failwith "TBD" }
+ | captures_no_capture { $1 }
  | capture captures_tail { failwith "TBD" }
+
+captures_no_capture:
+ | /* empty */ { failwith "TBD" }
  | TEq captures_tail { failwith "TBD" }
  | TAnd captures_tail { failwith "TBD" }
 
@@ -2018,6 +2021,8 @@ initialize_list:
 initialize2:
  | cond_expr_nolambda
      { InitExpr $1,   [] }
+ | TOCro captures_no_capture TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace { failwith "TBD" }
+ | TOCro capture_or_designator captures_tail TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace { failwith "TBD" }
  | tobrace_ini initialize_list gcc_comma_opt_struct tcbrace_ini
      { InitList (List.rev $2),   [$1;$4] @ snd $3 }
  | tobrace_ini tcbrace_ini
@@ -2028,14 +2033,12 @@ initialize2:
      { let first_designator = DesignatorField (fst $2), [$1;snd $2] in
        InitDesignators (first_designator :: $3, $5), [$4] }
 
- | TOCro box_contents TCCro designator_list TEq initialize2 { failwith "TBD" }
-
- | TOCro const_expr TCCro designator_list TEq initialize2
-     { let first_designator = DesignatorIndex ($2),  [$1;$3] in
-       InitDesignators (first_designator :: $4, $6), [$5] }
- | TOCro const_expr TEllipsis const_expr TCCro designator_list TEq initialize2
-     { let first_designator = DesignatorRange ($2, $4),  [$1;$3;$5] in
-       InitDesignators (first_designator :: $6, $8), [$7] }
+// | TOCro const_expr TCCro designator_list TEq initialize2
+//     { let first_designator = DesignatorIndex ($2),  [$1;$3] in
+//       InitDesignators (first_designator :: $4, $6), [$5] }
+// | TOCro const_expr TEllipsis const_expr TCCro designator_list TEq initialize2
+//     { let first_designator = DesignatorRange ($2, $4),  [$1;$3;$5] in
+//       InitDesignators (first_designator :: $6, $8), [$7] }
 
  /*(* gccext: old format *)*/
  | ident TDotDot initialize2
@@ -2045,7 +2048,7 @@ initialize2:
      { InitIndexOld ($2, $4),    [$1;$3] }
 */
 
-box_contents:
+capture_or_designator:
  /* Designator cases */
  | const_expr
      { (* DesignatorIndex ($2),  [$1;$3] *) failwith "TBD" } // TODO
