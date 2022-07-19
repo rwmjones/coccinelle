@@ -2027,6 +2027,9 @@ initialize2:
  | TDot ident designator_list TEq initialize2
      { let first_designator = DesignatorField (fst $2), [$1;snd $2] in
        InitDesignators (first_designator :: $3, $5), [$4] }
+
+ | TOCro box_contents TCCro designator_list TEq initialize2 { failwith "TBD" }
+
  | TOCro const_expr TCCro designator_list TEq initialize2
      { let first_designator = DesignatorIndex ($2),  [$1;$3] in
        InitDesignators (first_designator :: $4, $6), [$5] }
@@ -2042,7 +2045,19 @@ initialize2:
      { InitIndexOld ($2, $4),    [$1;$3] }
 */
 
-
+box_contents:
+ /* Designator cases */
+ | const_expr
+     { (* DesignatorIndex ($2),  [$1;$3] *) failwith "TBD" } // TODO
+ | const_expr TEllipsis const_expr
+     { (*DesignatorRange ($2, $4),  [$1;$3;$5] *) failwith "TBD"} // TODO
+ /* Lambda cases */
+ | const_expr TEllipsis { failwith "TBD" }
+ | const_expr cxx_initializer { failwith "TBD" }
+ | Tthis { failwith "TBD" }
+ | TMul Tthis { failwith "TBD" }
+ | TEllipsis ident cxx_initializer { failwith "TBD" }
+ | TAnd TEllipsis ident cxx_initializer { failwith "TBD" }
 
 /*(* they can be nested, can have a .x[3].y *)*/
 designator:
