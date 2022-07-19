@@ -810,14 +810,16 @@ assign_expr:
 
 /*(* gccext: allow optional then part hence gcc_opt_expr *)*/
 cond_expr:
+ | cond_expr_nolambda { $1 }
+ | TOCro captures TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace { failwith "TBD" }
+
+cond_expr_nolambda:
  | arith_expr
      { $1 }
  | arith_expr TWhy gcc_opt_expr TDotDot cond_expr
      { mk_e (CondExpr ($1,$3,$5)) [$2;$4] }
  | Tnew new_argument               { mk_e(New (None, $2))     [$1] }
  | Tnew TOPar argument_list_ne TCPar new_argument { mk_e(New (Some $3, $5))             [$1; $2; $4] }
- | TOCro captures TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace { failwith "TBD" }
-
 
 arith_expr:
  | cast_expr                     { $1 }
@@ -1962,7 +1964,7 @@ initialize_list:
 
 /*(* gccext: condexpr and no assign_expr cos can have ambiguity with comma *)*/
 initialize2:
- | cond_expr
+ | cond_expr_nolambda
      { InitExpr $1,   [] }
  | tobrace_ini initialize_list gcc_comma_opt_struct tcbrace_ini
      { InitList (List.rev $2),   [$1;$4] @ $3 }
