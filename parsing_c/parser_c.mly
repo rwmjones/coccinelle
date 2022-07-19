@@ -2004,16 +2004,16 @@ initialize2:
 capture_or_designator :
  /* Designator cases */
  | const_expr
-     { Common.Left(DesignatorIndex ($1)),  [] }
+     { Common.Right(DesignatorIndex ($1)),  [] }
  | const_expr TEllipsis const_expr
-     { Common.Left(DesignatorRange ($1, $3)),  [$2] }
+     { Common.Right(DesignatorRange ($1, $3)),  [$2] }
  /* Lambda cases */
  | const_expr TEllipsis { failwith "TBD" }
  | const_expr cxx_initializer { failwith "TBD" }
- | Tthis { (Common.Right(CaptureThis), [$1]) }
- | TMul Tthis { (Common.Right(CaptureMulThis), [$1;$2]) }
- | TEllipsis ident cxx_initializer { let (s,i) = $2 in (Common.Right(CaptureEllIdInit (s, $3)), [$1;i]) }
- | TAnd TEllipsis ident cxx_initializer {let (s,i) = $3 in (Common.Right(CaptureAndEllIdInit (s, $4)), [$1;$2;i]) }
+ | Tthis { (Common.Left(CaptureThis), [$1]) }
+ | TMul Tthis { (Common.Left(CaptureMulThis), [$1;$2]) }
+ | TEllipsis ident cxx_initializer { let (s,i) = $2 in (Common.Left(CaptureEllIdInit (s, $3)), [$1;i]) }
+ | TAnd TEllipsis ident cxx_initializer {let (s,i) = $3 in (Common.Left(CaptureAndEllIdInit (s, $4)), [$1;$2;i]) }
 
 /*(* they can be nested, can have a .x[3].y *)*/
 designator:
