@@ -470,6 +470,7 @@ let info_of_tok = function
   | TTemplateEndSup      (i) -> i
   | TTemplateEndTemplateEnd (i) -> i
   | Tfinal               (i) -> i
+  | Tthis                (i) -> i
   | Tdefined             (i) -> i
   | TOParCplusplusInit   (i) -> i
 
@@ -665,6 +666,7 @@ let visitor_info_of_tok f = function
   | TTemplateEndSup      (i) -> TTemplateEndSup      (f i)
   | TTemplateEndTemplateEnd (i) -> TTemplateEndTemplateEnd (f i)
   | Tfinal               (i) -> Tfinal               (f i)
+  | Tthis                (i) -> Tthis                (f i)
   | Tdefined             (i) -> Tdefined             (f i)
   | TOParCplusplusInit   (i) -> TOParCplusplusInit   (f i)
   | EOF                  (i) -> EOF                  (f i)
@@ -797,6 +799,7 @@ let string_of_token = function
   | TTemplateEndSup _ -> "TTemplateEndSup"
   | TTemplateEndTemplateEnd _ -> "TTemplateEndTemplateEnd"
   | Tfinal _ -> "Tfinal"
+  | Tthis _ -> "Tthis"
   | Tdefined _ -> "Tdefined"
   | TOParCplusplusInit _ -> "TOParCplusplusInit"
   | Tnamespace _ -> "Tnamespace"
