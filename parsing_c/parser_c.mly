@@ -811,7 +811,8 @@ assign_expr:
 /*(* gccext: allow optional then part hence gcc_opt_expr *)*/
 cond_expr:
  | cond_expr_nolambda { $1 }
- | TOCro captures TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace { failwith "TBD" }
+ | TOCro captures TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace
+     { (Lambda ($2,$5,$8), [$1;$3;$4;$6;$7,$9]) }
 
 cond_expr_nolambda:
  | arith_expr
@@ -820,6 +821,34 @@ cond_expr_nolambda:
      { mk_e (CondExpr ($1,$3,$5)) [$2;$4] }
  | Tnew new_argument               { mk_e(New (None, $2))     [$1] }
  | Tnew TOPar argument_list_ne TCPar new_argument { mk_e(New (Some $3, $5))             [$1; $2; $4] }
+
+capture:
+ | ident { let (s,i) = $1 in (CaptureId s, [i]) }
+ | ident TEllipsis { let (s,i) = $1 in (CaptureIdEll s, [i;$2]) }
+ | ident cxx_initializer { let (s,i) = $1 in (CaptureIdInit (s,$2), [i]) }
+ | TAnd ident { let (s,i) = $2 in (CaptureAndId s, [$1;i]) }
+ | TAnd ident TEllipsis { let (s,i) = $2 in (CaptureAndIdEll s, [$1;i;$3]) }
+ | TAnd ident cxx_initializer { let (s,i) = $2 in (CaptureAndIdInit (s, $3), [$1;i] )  }
+ | Tthis { (CaptureThis, [$1]) }
+ | TMul Tthis { (CaptureMulThis, [$1;$2]) }
+ | TEllipsis ident cxx_initializer { let (s,i) = $2 in (CaptureEllIdInit (s, $3), [$1;i]) }
+ | TAnd TEllipsis ident cxx_initializer {let (s,i) = $3 in (CaptureAndEllIdInit (s, $4), [$1;$2;i]) }
+
+cxx_initializer:
+ | TEq assign_expr { (CxxInitializerEq $2, [$1]) }
+
+captures:
+ | captures_no_capture { $1 }
+ | capture captures_tail { failwith "TBD" }
+
+captures_no_capture:
+ | /* empty */ { failwith "TBD" }
+ | TEq captures_tail { failwith "TBD" }
+ | TAnd captures_tail { failwith "TBD" }
+
+captures_tail:
+ | /* empty */ { failwith "TBD" }
+ | TComma capture captures_tail { failwith "TBD" }
 
 arith_expr:
  | cast_expr                     { $1 }
@@ -871,34 +900,6 @@ unary_expr:
  | Tdefined TOPar identifier_cpp TCPar
  { mk_e(Defined $3) [$1;$2;$4] }
 
-
-capture:
- | ident { failwith "TBD" }
- | ident TEllipsis { failwith "TBD" }
- | ident cxx_initializer { failwith "TBD" }
- | TAnd ident { failwith "TBD" }
- | TAnd ident TEllipsis { failwith "TBD" }
- | TAnd ident cxx_initializer { failwith "TBD" }
- | Tthis { failwith "TBD" }
- | TMul Tthis { failwith "TBD" }
- | TEllipsis ident cxx_initializer { failwith "TBD" }
- | TAnd TEllipsis ident cxx_initializer { failwith "TBD" }
-
-cxx_initializer:
- | TEq     assign_expr { failwith "TBD" }
-
-captures:
- | captures_no_capture { $1 }
- | capture captures_tail { failwith "TBD" }
-
-captures_no_capture:
- | /* empty */ { failwith "TBD" }
- | TEq captures_tail { failwith "TBD" }
- | TAnd captures_tail { failwith "TBD" }
-
-captures_tail:
- | /* empty */ { failwith "TBD" }
- | TComma capture captures_tail { failwith "TBD" }
 
 new_argument:
  | TIdent TOPar argument_list_ne TCPar
@@ -1969,8 +1970,10 @@ initialize_list:
 initialize2:
  | cond_expr_nolambda
      { InitExpr $1,   [] }
- | TOCro captures_no_capture TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace { failwith "TBD" }
- | TOCro capture_or_designator captures_tail TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace { failwith "TBD" }
+ | TOCro captures_no_capture TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace
+     { (Lambda ($2,$5,$8), [$1;$3;$4;$6;$7,$9]) }
+ | TOCro capture_or_designator captures_tail TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace
+     { (Lambda ($2,$5,$8), [$1;$3;$4;$6;$7,$9]) }
  | tobrace_ini initialize_list gcc_comma_opt_struct tcbrace_ini
      { InitList (List.rev $2),   [$1;$4] @ $3 }
  | tobrace_ini tcbrace_ini
@@ -1980,6 +1983,8 @@ initialize2:
  | TDot ident designator_list TEq initialize2
      { let first_designator = DesignatorField (fst $2), [$1;snd $2] in
        InitDesignators (first_designator :: $3, $5), [$4] }
+
+   | TOCro capture_or_designator TCCro designator_list TEq initialize2 { failwith "TBD" }
 
 // | TOCro const_expr TCCro designator_list TEq initialize2
 //     { let first_designator = DesignatorIndex ($2),  [$1;$3] in
@@ -1996,19 +2001,19 @@ initialize2:
      { InitIndexOld ($2, $4),    [$1;$3] }
 */
 
-capture_or_designator:
+capture_or_designator :
  /* Designator cases */
  | const_expr
-     { (* DesignatorIndex ($2),  [$1;$3] *) failwith "TBD" } // TODO
+     { Common.Left(DesignatorIndex ($1)),  [] }
  | const_expr TEllipsis const_expr
-     { (*DesignatorRange ($2, $4),  [$1;$3;$5] *) failwith "TBD"} // TODO
+     { Common.Left(DesignatorRange ($1, $3)),  [$2] }
  /* Lambda cases */
  | const_expr TEllipsis { failwith "TBD" }
  | const_expr cxx_initializer { failwith "TBD" }
- | Tthis { failwith "TBD" }
- | TMul Tthis { failwith "TBD" }
- | TEllipsis ident cxx_initializer { failwith "TBD" }
- | TAnd TEllipsis ident cxx_initializer { failwith "TBD" }
+ | Tthis { (Common.Right(CaptureThis), [$1]) }
+ | TMul Tthis { (Common.Right(CaptureMulThis), [$1;$2]) }
+ | TEllipsis ident cxx_initializer { let (s,i) = $2 in (Common.Right(CaptureEllIdInit (s, $3)), [$1;i]) }
+ | TAnd TEllipsis ident cxx_initializer {let (s,i) = $3 in (Common.Right(CaptureAndEllIdInit (s, $4)), [$1;$2;i]) }
 
 /*(* they can be nested, can have a .x[3].y *)*/
 designator:
