@@ -1972,8 +1972,15 @@ initialize2:
      { InitList [],  [$1;$2]  }
 
  /*(* gccext: labeled elements, a.k.a designators *)*/
- | designator_list TEq initialize2
-     { InitDesignators ($1, $3), [$2] }
+ | TDot ident designator_list TEq initialize2
+     { let first_designator = DesignatorField (fst $2), [$1;snd $2] in
+       InitDesignators (first_designator :: $3, $5), [$4] }
+ | TOCro const_expr TCCro designator_list TEq initialize2
+     { let first_designator = DesignatorIndex ($2),  [$1;$3] in
+       InitDesignators (first_designator :: $4, $6), [$5] }
+ | TOCro const_expr TEllipsis const_expr TCCro designator_list TEq initialize2
+     { let first_designator = DesignatorRange ($2, $4),  [$1;$3;$5] in
+       InitDesignators (first_designator :: $6, $8), [$7] }
 
  /*(* gccext: old format *)*/
  | ident TDotDot initialize2
@@ -2811,7 +2818,7 @@ param_define_list:
  | param_define_list TComma param_define  { $1 @ [$3, [$2]] }
 
 designator_list:
- | designator { [$1] }
+ | /* empty */ { [] }
  | designator_list designator { $1 @ [$2] }
 
 attribute_list:
