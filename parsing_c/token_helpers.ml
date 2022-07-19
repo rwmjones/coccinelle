@@ -468,6 +468,7 @@ let info_of_tok = function
   | Tprivate             (i) -> i
   | Tprotected           (i) -> i
   | Tpublic              (i) -> i
+  | Tthis                (i) -> i
   | Tdefined             (i) -> i
   | TOParCplusplusInit   (i) -> i
 
@@ -659,6 +660,7 @@ let visitor_info_of_tok f = function
   | Tprivate             (i) -> Tprivate             (f i)
   | Tprotected           (i) -> Tprotected           (f i)
   | Tpublic              (i) -> Tpublic              (f i)
+  | Tthis                (i) -> Tthis                (f i)
   | Tdefined             (i) -> Tdefined             (f i)
   | TOParCplusplusInit   (i) -> TOParCplusplusInit   (f i)
   | EOF                  (i) -> EOF                  (f i)
@@ -782,6 +784,7 @@ let string_of_token = function
   | Tprivate _ -> "Tprivate"
   | Tprotected _ -> "Tprotected"
   | Tpublic _ -> "Tpublic"
+  | Tthis _ -> "Tthis"
   | Tdefined _ -> "Tdefined"
   | TOParCplusplusInit _ -> "TOParCplusplusInit"
   | Tnamespace _ -> "Tnamespace"
