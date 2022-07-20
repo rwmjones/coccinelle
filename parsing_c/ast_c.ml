@@ -380,6 +380,8 @@ and expression = (expressionbis * exp_info ref (* semantic: *)) wrap3
 
   and capture = capturebis wrap
     and capturebis =
+      | CaptureAnd
+      | CaptureEq
       | CaptureId of string
       | CaptureIdEll of string
       | CaptureIdInit of string * cxx_initializer

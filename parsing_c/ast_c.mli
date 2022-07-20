@@ -127,6 +127,8 @@ and expressionbis =
   | Defined of name
 and capture = capturebis wrap
   and capturebis =
+    | CaptureAnd
+    | CaptureEq
     | CaptureId of string
     | CaptureIdEll of string
     | CaptureIdInit of string * cxx_initializer

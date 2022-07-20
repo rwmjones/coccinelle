@@ -898,20 +898,18 @@ cxx_initializer:
 
 captures:
  | captures_no_capture { $1 }
- | capture captures_tail { failwith "TBD" }
+ | captures_tail_ne { $1 }
 
 captures_no_capture:
- | /* empty */ { failwith "TBD" }
- | TEq captures_tail { failwith "TBD" }
- | TAnd captures_tail { failwith "TBD" }
-
-captures_tail:
- | /* empty */ { failwith "TBD" }
- | TComma capture captures_tail { failwith "TBD" }
+ | /* empty */ { [] }
+ | TEq { [((CaptureEq, [$1]),[])] }
+ | TEq TComma captures_tail_ne { ((CaptureEq, [$1]),[$2])::$3 }
+ | TAnd { [((CaptureAnd, [$1]),[])] }
+ | TAnd TComma captures_tail_ne { ((CaptureAnd, [$1]),[$2])::$3 }
 
 captures_tail_ne:
- | capture { failwith "TBD" }
- | capture TComma captures_tail_ne { failwith "TBD" }
+ | capture { [($1,[])] }
+ | capture TComma captures_tail_ne { ($1,[$2])::$3 }
 
 arith_expr:
  | cast_expr                     { $1 }
@@ -2089,55 +2087,52 @@ initialize2:
      { let first_designator = DesignatorField (fst $2), [$1;snd $2] in
        InitDesignators (first_designator :: $3, $5), [$4] }
 
-   | TOCro capture_or_designator TCCro designator_list TEq initialize2 { failwith "TBD" }
+ | TOCro capture_or_designator TCCro designator_list TEq initialize2
+             { let first_designator =
+                 match $2 with
+                  | (Common.Right(d),ii) -> (d, $1::ii@[$3])
+                  | _ -> failwith "unexpected designator encountered" in
+                 InitDesignators (first_designator :: $4, $6), [$5] }
 
-// | TOCro const_expr TCCro designator_list TEq initialize2
-//     { let first_designator = DesignatorIndex ($2),  [$1;$3] in
-//       InitDesignators (first_designator :: $4, $6), [$5] }
-// | TOCro const_expr TEllipsis const_expr TCCro designator_list TEq initialize2
-//     { let first_designator = DesignatorRange ($2, $4),  [$1;$3;$5] in
-//       InitDesignators (first_designator :: $6, $8), [$7] }
+         /*(* gccext: old format *)*/
+         | ident TDotDot initialize2
+             { InitFieldOld (fst $1, $3),     [snd $1; $2] } /*(* in old kernel *)*/
+        /* conflict
+         | TOCro const_expr TCCro initialize2
+             { InitIndexOld ($2, $4),    [$1;$3] }
+        */
 
- /*(* gccext: old format *)*/
- | ident TDotDot initialize2
-     { InitFieldOld (fst $1, $3),     [snd $1; $2] } /*(* in old kernel *)*/
-/* conflict
- | TOCro const_expr TCCro initialize2
-     { InitIndexOld ($2, $4),    [$1;$3] }
-*/
+        capture_or_designator :
+         /* Designator cases */
+         | const_expr
+             { Common.Right(DesignatorIndex ($1)),  [] }
+         | const_expr TEllipsis const_expr
+             { Common.Right(DesignatorRange ($1, $3)),  [$2] }
+         /* Lambda cases */
+         | const_expr TEllipsis { failwith "TBD" }
+         | const_expr cxx_initializer { failwith "TBD" }
+         | Tthis { (Common.Left(CaptureThis), [$1]) }
+         | TMul Tthis { (Common.Left(CaptureMulThis), [$1;$2]) }
+         | TEllipsis ident cxx_initializer { let (s,i) = $2 in (Common.Left(CaptureEllIdInit (s, $3)), [$1;i]) }
+         | TAnd TEllipsis ident cxx_initializer {let (s,i) = $3 in (Common.Left(CaptureAndEllIdInit (s, $4)), [$1;$2;i]) }
 
-capture_or_designator :
- /* Designator cases */
- | const_expr
-     { Common.Right(DesignatorIndex ($1)),  [] }
- | const_expr TEllipsis const_expr
-     { Common.Right(DesignatorRange ($1, $3)),  [$2] }
- /* Lambda cases */
- | const_expr TEllipsis { failwith "TBD" }
- | const_expr cxx_initializer { failwith "TBD" }
- | Tthis { (Common.Left(CaptureThis), [$1]) }
- | TMul Tthis { (Common.Left(CaptureMulThis), [$1;$2]) }
- | TEllipsis ident cxx_initializer { let (s,i) = $2 in (Common.Left(CaptureEllIdInit (s, $3)), [$1;i]) }
- | TAnd TEllipsis ident cxx_initializer {let (s,i) = $3 in (Common.Left(CaptureAndEllIdInit (s, $4)), [$1;$2;i]) }
-
-/*(* they can be nested, can have a .x[3].y *)*/
-designator:
- | TDot ident
-     { DesignatorField (fst $2), [$1;snd $2] }
- | TOCro const_expr TCCro
-     { DesignatorIndex ($2),  [$1;$3] }
- | TOCro const_expr TEllipsis const_expr TCCro
-     { DesignatorRange ($2, $4),  [$1;$3;$5] }
+        /*(* they can be nested, can have a .x[3].y *)*/
+        designator:
+         | TDot ident
+             { DesignatorField (fst $2), [$1;snd $2] }
+         | TOCro const_expr TCCro
+             { DesignatorIndex ($2),  [$1;$3] }
+         | TOCro const_expr TEllipsis const_expr TCCro
+             { DesignatorRange ($2, $4),  [$1;$3;$5] }
 
 
-/*(*----------------------------*)*/
-/*(* workarounds *)*/
-/*(*----------------------------*)*/
+        /*(*----------------------------*)*/
+        /*(* workarounds *)*/
+        /*(*----------------------------*)*/
 
-gcc_comma_opt_struct:
- | TComma {  true, [$1] }
- | TNoComma {  false, [$1] }
- | /*(* empty *)*/  { false, [fakeAfterInfo() +> Ast_c.rewrap_str ","]  }
+        gcc_comma_opt_struct:
+         | TComma {  [$1] }
+         | /*(* empty *)*/  {  [Ast_c.fakeInfo() +> Ast_c.rewrap_str ","]  }
 
 
 
@@ -2146,54 +2141,54 @@ gcc_comma_opt_struct:
 
 
 
-/*(*************************************************************************)*/
-/*(* struct *)*/
-/*(*************************************************************************)*/
+        /*(*************************************************************************)*/
+        /*(* struct *)*/
+        /*(*************************************************************************)*/
 
-s_or_u_spec2:
- | cpp_struct_or_union ident TDotDot base_classes tobrace_struct cpp_struct_decl_list_gcc tcbrace_struct
-     { StructUnion (fst $1, Some (fst $2), $4, $6),  [snd $1;snd $2;$3;$5;$7]  }
- | cpp_struct_or_union ident tobrace_struct cpp_struct_decl_list_gcc tcbrace_struct
-     { StructUnion (fst $1, Some (fst $2), [], $4),  [snd $1;snd $2;$3;$5]  }
- | struct_or_union ident tobrace_struct struct_decl_list_gcc tcbrace_struct
-     { StructUnion (fst $1, Some (fst $2), [], $4),  [snd $1;snd $2;$3;$5]  }
- | cpp_struct_or_union       TDotDot base_classes tobrace_struct cpp_struct_decl_list_gcc tcbrace_struct
-     { StructUnion (fst $1, None, $3, $5), [snd $1;$2;$4;$6] }
- | cpp_struct_or_union       tobrace_struct cpp_struct_decl_list_gcc tcbrace_struct
-     { StructUnion (fst $1, None, [], $3), [snd $1;$2;$4] }
- | struct_or_union       tobrace_struct struct_decl_list_gcc tcbrace_struct
-     { StructUnion (fst $1, None, [], $3), [snd $1;$2;$4] }
- | struct_or_union ident
-     { StructUnionName (fst $1, fst $2), [snd $1;snd $2] }
- | cpp_struct_or_union ident
-     { StructUnionName (fst $1, fst $2), [snd $1;snd $2] }
+        s_or_u_spec2:
+         | cpp_struct_or_union ident TDotDot base_classes tobrace_struct cpp_struct_decl_list_gcc tcbrace_struct
+             { StructUnion (fst $1, Some (fst $2), $4, $6),  [snd $1;snd $2;$3;$5;$7]  }
+         | cpp_struct_or_union ident tobrace_struct cpp_struct_decl_list_gcc tcbrace_struct
+             { StructUnion (fst $1, Some (fst $2), [], $4),  [snd $1;snd $2;$3;$5]  }
+         | struct_or_union ident tobrace_struct struct_decl_list_gcc tcbrace_struct
+             { StructUnion (fst $1, Some (fst $2), [], $4),  [snd $1;snd $2;$3;$5]  }
+         | cpp_struct_or_union       TDotDot base_classes tobrace_struct cpp_struct_decl_list_gcc tcbrace_struct
+             { StructUnion (fst $1, None, $3, $5), [snd $1;$2;$4;$6] }
+         | cpp_struct_or_union       tobrace_struct cpp_struct_decl_list_gcc tcbrace_struct
+             { StructUnion (fst $1, None, [], $3), [snd $1;$2;$4] }
+         | struct_or_union       tobrace_struct struct_decl_list_gcc tcbrace_struct
+             { StructUnion (fst $1, None, [], $3), [snd $1;$2;$4] }
+         | struct_or_union ident
+             { StructUnionName (fst $1, fst $2), [snd $1;snd $2] }
+         | cpp_struct_or_union ident
+             { StructUnionName (fst $1, fst $2), [snd $1;snd $2] }
 
-struct_or_union2:
- | Tstruct   { Struct, $1 }
- | Tunion    { Union, $1 }
- /*(* gccext: *)*/
- | Tstruct attributes   { Struct, $1 (* TODO *) }
- | Tunion  attributes   { Union, $1  (* TODO *) }
+        struct_or_union2:
+         | Tstruct   { Struct, $1 }
+         | Tunion    { Union, $1 }
+         /*(* gccext: *)*/
+         | Tstruct attributes   { Struct, $1 (* TODO *) }
+         | Tunion  attributes   { Union, $1  (* TODO *) }
 
-cpp_struct_or_union2:
- | Tcpp_struct   { Struct, $1 }
- | Tcpp_union    { Union, $1 }
- | Tclass        { Class, $1 }
- /*(* gccext: *)*/
- | Tcpp_struct attributes   { Struct, $1 (* TODO *) }
- | Tcpp_union  attributes   { Union, $1  (* TODO *) }
- | Tclass      attributes   { Class, $1  (* TODO *) }
+        cpp_struct_or_union2:
+         | Tcpp_struct   { Struct, $1 }
+         | Tcpp_union    { Union, $1 }
+         | Tclass        { Class, $1 }
+         /*(* gccext: *)*/
+         | Tcpp_struct attributes   { Struct, $1 (* TODO *) }
+         | Tcpp_union  attributes   { Union, $1  (* TODO *) }
+         | Tclass      attributes   { Class, $1  (* TODO *) }
 
-/* Field declarations for C code */
-struct_decl2:
- | field_declaration { DeclarationField $1 }
- | TPtVirg { EmptyField $1  }
+        /* Field declarations for C code */
+        struct_decl2:
+         | field_declaration { DeclarationField $1 }
+         | TPtVirg { EmptyField $1  }
 
- /*(* no conflict ? no need for a TMacroStruct ? apparently not as at struct
-    * the rule are slightly different.
-    *)*/
- | identifier TOPar macro_argument_list TCPar attributes_opt TPtVirg
-     { MacroDeclField ((fst $1, $3, $5), [snd $1;$2;$4;$6;fakeBeforeInfo()]) }
+         /*(* no conflict ? no need for a TMacroStruct ? apparently not as at struct
+            * the rule are slightly different.
+            *)*/
+         | identifier TOPar argument_list TCPar TPtVirg
+             { MacroDeclField ((fst $1, $3), [snd $1;$2;$4;$5;fakeInfo()]) }
 
  | TMacroDecl TOPar macro_argument_list TCPar attributes_opt TPtVirg
      { MacroDeclField ((fst $1, $3, $5), [snd $1;$2;$4;$6;fakeBeforeInfo()]) }

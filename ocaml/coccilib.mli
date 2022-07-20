@@ -169,7 +169,30 @@ module Ast_c :
       | ParenExpr of expression
       | New of argument wrap2 list option * fullType * argument wrap2 list option
       | Delete of bool * expression
+      | Lambda of (capture wrap2 (* , *) list) * (parameterType wrap2 list * bool wrap) * compound
       | Defined of name
+
+  and capture = capturebis wrap
+    and capturebis =
+      Ast_c.capturebis =
+      | CaptureAnd
+      | CaptureEq
+      | CaptureId of string
+      | CaptureIdEll of string
+      | CaptureIdInit of string * cxx_initializer
+      | CaptureAndId of string
+      | CaptureAndIdEll of string
+      | CaptureAndIdInit of string * cxx_initializer
+      | CaptureThis
+      | CaptureMulThis
+      | CaptureEllIdInit of string * cxx_initializer
+      | CaptureAndEllIdInit of string * cxx_initializer
+
+  and cxx_initializer = cxx_initializerbis wrap
+    and cxx_initializerbis =
+      Ast_c.cxx_initializerbis =
+      | CxxInitializerEq of expression
+
     and argument = (expression, weird_argument) Common.either
     and weird_argument =
       Ast_c.weird_argument =
