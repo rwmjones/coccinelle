@@ -909,6 +909,10 @@ captures_tail:
  | /* empty */ { failwith "TBD" }
  | TComma capture captures_tail { failwith "TBD" }
 
+captures_tail_ne:
+ | capture { failwith "TBD" }
+ | capture TComma captures_tail_ne { failwith "TBD" }
+
 arith_expr:
  | cast_expr                     { $1 }
  | arith_expr TMul    arith_expr { mk_e(Binary ($1, (Arith Mul,[$2]), $3)) [] }
@@ -2052,7 +2056,9 @@ initialize2:
      { InitExpr $1,   [] }
  | TOCro captures_no_capture TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace
      { (Lambda ($2,$5,$8), [$1;$3;$4;$6;$7,$9]) }
- | TOCro capture_or_designator captures_tail TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace
+ | TOCro capture_or_designator TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace
+     { (Lambda ($2,$5,$8), [$1;$3;$4;$6;$7,$9]) }
+ | TOCro capture_or_designator TComma captures_tail_ne TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace
      { (Lambda ($2,$5,$8), [$1;$3;$4;$6;$7,$9]) }
  | tobrace_ini initialize_list gcc_comma_opt_struct tcbrace_ini
      { InitList (List.rev $2),   [$1;$4] @ snd $3 }
