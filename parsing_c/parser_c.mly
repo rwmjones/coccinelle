@@ -812,7 +812,7 @@ assign_expr:
 cond_expr:
  | cond_expr_nolambda { $1 }
  | TOCro captures TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace
-     { (Lambda ($2,$5,$8), [$1;$3;$4;$6;$7,$9]) }
+     { mk_e (Lambda ($2,$5,$8)) [$1;$3;$4;$6;$7;$9] }
 
 cond_expr_nolambda:
  | arith_expr
@@ -1975,18 +1975,30 @@ initialize2:
  | cond_expr_nolambda
      { InitExpr $1,   [] }
  | TOCro captures_no_capture TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace
-     { (Lambda ($2,$5,$8), [$1;$3;$4;$6;$7,$9]) }
+     { let e = mk_e (Lambda ($2,$5,$8)) [$1;$3;$4;$6;$7;$9] in
+       InitExpr e, [] }
  | TOCro capture_or_designator TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace
-     { (Lambda ($2,$5,$8), [$1;$3;$4;$6;$7,$9]) }
+     { let lh =
+         match $2 with
+          | (Common.Left(c),ii) -> (c,ii)
+          | (Common.Right(DesignatorIndex((e,ty),eii)),[]) ->
+            match e with
+             | Ident(s) -> (CaptureId (str_of_name s),eii)
+             | Unary(((Ident s,ty),eii),GetRef) -> (CaptureAndId (str_of_name s),eii)
+             | _ -> failwith "unexpected capture encountered" in
+       let e = mk_e (Lambda ([(lh,[])],$5,$8)) [$1;$3;$4;$6;$7;$9] in
+       InitExpr e, [] }
  | TOCro capture_or_designator TComma captures_tail_ne TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace
      { let lh =
          match $2 with
           | (Common.Left(c),ii) -> (c,ii)
-          | (Common.Right(DesignatorIndex((e,ty),eii)),[]) -> 
+          | (Common.Right(DesignatorIndex((e,ty),eii)),[]) ->
             match e with
-             | Ident(s) -> (CaptureId s,eii)
-             | Unary(GetRef)   (,Ident(s)) -> (CaptureAndId s,eii)
-       in (Lambda (lh::$3,$6,$9), [$1;$4;$5;$7;$8,$10]) }
+             | Ident(s) -> (CaptureId (str_of_name s),eii)
+             | Unary(((Ident s,ty),eii),GetRef) -> (CaptureAndId (str_of_name s),eii)
+             | _ -> failwith "unexpected capture encountered" in
+       let e = mk_e (Lambda ((lh,[$3])::$4,$7,$10)) [$1;$5;$6;$8;$9;$11] in
+       InitExpr e, [] }
  | tobrace_ini initialize_list gcc_comma_opt_struct tcbrace_ini
      { InitList (List.rev $2),   [$1;$4] @ $3 }
  | tobrace_ini tcbrace_ini
