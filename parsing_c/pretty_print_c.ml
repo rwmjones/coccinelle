@@ -202,6 +202,20 @@ let mk_pretty_printers
     | Delete(true,t), [i1;i2;i3] ->
 	pr_elem i1; pr_space(); pr_elem i2; pr_elem i3; pr_space();
 	pp_expression t
+    | Lambda(captures,(paramst, (b, iib)),compound), [lc;rc;lp;rp;lb;rb] ->
+        pr_elem lc; (* [ *)
+        pp_list pp_capture captures;
+        pr_elem rc; (* ] *)
+        pr_elem lp; (* ( *)
+        pp_param_list paramst;
+        iib +> List.iter pr_elem;
+        pr_elem rp; (* ) *)
+        pr_space();
+        pr_elem lb; (* { *)
+        start_block();
+        pp_statement_seq_list compound;
+        end_block();
+        pr_elem rb  (* } *)
 
     | Defined name, [i1] ->
         pr_elem i1; (* defined *) pr_space();
@@ -219,6 +233,7 @@ let mk_pretty_printers
     | SizeOfExpr (_) | SizeOfType (_) | Cast (_,_)
     | StatementExpr (_) | Constructor _
     | ParenExpr (_) | New (_) | Delete (_,_)
+    | Lambda (_,_,_)
     | Defined (_)),_ -> raise (Impossible 95)
     );
 
@@ -238,7 +253,40 @@ let mk_pretty_printers
       pr_text "*/"
     end
 
-  and pr_assignOp (_,ii) =
+  and pp_capture c =
+     match c with
+      | CaptureAnd, [a] -> pr_elem a
+      | CaptureEq, [e] -> pr_elem e
+      | CaptureId s, [i] -> pr_elem i
+      | CaptureIdEll s, [i;ell] -> pr_elem i; pr_elem ell
+      | CaptureIdInit(s, ini), [i] -> pr_elem i; pp_cxx_initializer ini
+      | CaptureAndId s, [a;i] -> pr_elem a; pr_elem i
+      | CaptureAndIdEll s, [a;i;ell] -> pr_elem a; pr_elem i; pr_elem ell
+      | CaptureAndIdInit(s, ini), [a;i] -> pr_elem a; pr_elem i; pp_cxx_initializer ini
+      | CaptureThis, [t] -> pr_elem t
+      | CaptureMulThis, [m;t] -> pr_elem m; pr_elem t
+      | CaptureEllIdInit(s, ini), [ell;i] -> pr_elem ell; pr_elem i; pp_cxx_initializer ini
+      | CaptureAndEllIdInit(s, ini), [a;ell;i] ->
+        pr_elem a; pr_elem ell; pr_elem i; pp_cxx_initializer ini
+      | (CaptureAnd
+      | CaptureEq
+      | CaptureId _
+      | CaptureIdEll _
+      | CaptureIdInit(_, _)
+      | CaptureAndId _
+      | CaptureAndIdEll _
+      | CaptureAndIdInit(_, _)
+      | CaptureThis
+      | CaptureMulThis
+      | CaptureEllIdInit(_, _)
+      | CaptureAndEllIdInit(_, _)), _ -> raise (Impossible 1191)
+
+  and pp_cxx_initializer ini =
+     match ini with
+      | CxxInitializerEq exp, [e] -> pr_elem e; pp_expression exp
+      | CxxInitializerEq (_), _ -> raise (Impossible 1195)
+
+   and pr_assignOp (_,ii) =
     let i = Common.tuple_of_list1 ii in
     pr_elem i
 
