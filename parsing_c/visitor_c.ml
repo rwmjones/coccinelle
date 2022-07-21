@@ -263,6 +263,8 @@ type visitor_c =
    kformat: (string_format -> unit) * visitor_c -> string_format -> unit;
 
    kinfo: (info -> unit) * visitor_c -> info -> unit;
+   kcapture: (capture -> unit) * visitor_c -> capture -> unit;
+   kcxx_initializer: (cxx_initializer -> unit) * visitor_c -> cxx_initializer -> unit;
  }
 
 let default_visitor_c =
@@ -288,6 +290,8 @@ let default_visitor_c =
     kdefineval      = (fun (k,_) p  -> k p);
     kstatementseq   = (fun (k,_) p  -> k p);
     kfield          = (fun (k,_) p  -> k p);
+    kcapture        = (fun (k,_) p  -> k p);
+    kcxx_initializer= (fun (k,_) p  -> k p);
   }
 
 
@@ -347,9 +351,54 @@ let rec vk_expr = fun bigf expr ->
 	vk_argument bigf t
     | Delete (_,e) -> vk_expr bigf e
     | Defined name -> vk_name bigf name
+    | Lambda (captures, paramst, block) ->
+        vk_capture_list bigf captures;
+        (match paramst with
+        | (ts, (b,iihas3dots)) ->
+            iif iihas3dots;
+            vk_param_list bigf ts
+        );
+	vk_statement_sequencable_list bigf block
 
 
   in exprf expr
+
+and vk_capture_list = fun bigf ts ->
+  let iif ii = vk_ii bigf ii in
+  ts +> List.iter (fun (capture,iicomma) ->
+    vk_capture bigf capture;
+    iif iicomma;
+  )
+
+
+and vk_capture = fun bigf c ->
+  let f = bigf.kcapture in
+  let iif ii =  vk_ii bigf ii in
+  let k (c,ii) =
+    iif ii;
+    match c with
+    | CaptureAnd -> ()
+    | CaptureEq ->  ()
+    | CaptureId (s) -> ()
+    | CaptureIdEll (s) -> ()
+    | CaptureIdInit (s,init) -> vk_cxx_initializer bigf init
+    | CaptureAndId (s) -> ()
+    | CaptureAndIdEll (s) -> ()
+    | CaptureAndIdInit (s,init) -> vk_cxx_initializer bigf init
+    | CaptureThis -> ()
+    | CaptureMulThis -> ()
+    | CaptureEllIdInit (s,init) -> vk_cxx_initializer bigf init
+    | CaptureAndEllIdInit (s,init) -> vk_cxx_initializer bigf init
+  in f (k, bigf) c
+
+and vk_cxx_initializer = fun bigf ini ->
+  let f = bigf.kcxx_initializer in
+  let iif ii =  vk_ii bigf ii in
+  let k (ini,ii) =
+    iif ii;
+    match ini with
+    | CxxInitializerEq (e) -> vk_expr bigf e
+  in f (k, bigf) ini
 
 and vk_assignOp = fun bigf (_,ii) ->
   let iif ii = vk_ii bigf ii in
@@ -1167,6 +1216,8 @@ type visitor_c_s = {
   kfragment_s: (string_fragment inout * visitor_c_s) -> string_fragment inout;
   kformat_s: (string_format inout * visitor_c_s) -> string_format inout;
   kinfo_s: (info inout * visitor_c_s) -> info inout;
+  kcapture_s: (capture inout * visitor_c_s) -> capture inout;
+  kcxx_initializer_s: (cxx_initializer inout * visitor_c_s) -> cxx_initializer inout;
  }
 
 let default_visitor_c_s =
@@ -1189,6 +1240,8 @@ let default_visitor_c_s =
     kstatementseq_list_s = (fun (k,_) x  -> k x);
     kcppdirective_s = (fun (k,_) x  -> k x);
     kifdefdirective_s = (fun (k,_) x -> k x);
+    kcapture_s = (fun (k,_) x -> k x);
+    kcxx_initializer_s = (fun (k,_) x -> k x);
   }
 
 let rec vk_expr_s = fun bigf expr ->
@@ -1254,10 +1307,60 @@ let rec vk_expr_s = fun bigf expr ->
 	    vk_argument_s bigf e, iif ii)), vk_argument_s bigf t)
       | Delete (box,e) -> Delete (box,vk_expr_s bigf e)
       | Defined name  -> Defined (vk_name_s bigf name)
-
+      | Lambda (captures, paramst, block) ->
+          let captures =
+             captures +> List.map (fun (capture,iicomma) ->
+                (vk_capture_s bigf capture, iif iicomma)) in
+          let paramst =
+             match paramst with
+             | (ts, (b, iihas3dots)) ->
+                 (ts +> List.map (fun (param,iicomma) ->
+                   (vk_param_s bigf param, iif iicomma)),
+                 (b, iif iihas3dots)) in
+          let block = vk_statement_sequencable_list_s bigf block in
+          Lambda (captures, paramst, block)
     in
     (e', typ'), (iif ii)
   in exprf expr
+
+and vk_capture_s = fun bigf x ->
+  let rec capf x = bigf.kcapture_s (k, bigf) x
+  and k x =
+    let (unwrap_x, ii) = x in
+    let x' =
+      match unwrap_x with
+      | CaptureAnd -> CaptureAnd
+      | CaptureEq -> CaptureEq
+      | CaptureId s -> CaptureId s
+      | CaptureIdEll s -> CaptureIdEll s
+      | CaptureIdInit (s, init) ->
+        CaptureIdInit (s, vk_cxx_initializer_s bigf init)
+      | CaptureAndId s -> CaptureAndId s
+      | CaptureAndIdEll s -> CaptureAndIdEll s
+      | CaptureAndIdInit (s, init) ->
+        CaptureAndIdInit (s, vk_cxx_initializer_s bigf init)
+      | CaptureThis -> CaptureThis
+      | CaptureMulThis -> CaptureMulThis
+      | CaptureEllIdInit (s, init) ->
+        CaptureEllIdInit (s, vk_cxx_initializer_s bigf init)
+      | CaptureAndEllIdInit (s, init) ->
+        CaptureAndEllIdInit (s, vk_cxx_initializer_s bigf init) in
+    x', vk_ii_s bigf ii
+  in
+  capf x
+
+
+and vk_cxx_initializer_s = fun bigf x ->
+  let rec inif x = bigf.kcxx_initializer_s (k, bigf) x
+  and k x =
+    let (unwrap_x, ii) = x in
+    let x' =
+      match unwrap_x with
+      | CxxInitializerEq (expr) ->
+        CxxInitializerEq (vk_expr_s bigf expr) in
+    x', vk_ii_s bigf ii
+  in
+  inif x
 
 and vk_assignOp_s bigf (op,ii) =
   let iif ii = vk_ii_s bigf ii in (op, iif ii)

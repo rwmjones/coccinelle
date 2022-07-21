@@ -1199,6 +1199,8 @@ module Visitor_c :
         (Ast_c.string_format -> unit) * visitor_c ->
         Ast_c.string_format -> unit;
       kinfo : (Ast_c.info -> unit) * visitor_c -> Ast_c.info -> unit;
+      kcapture: (Ast_c.capture -> unit) * visitor_c -> Ast_c.capture -> unit;
+      kcxx_initializer: (Ast_c.cxx_initializer -> unit) * visitor_c -> Ast_c.cxx_initializer -> unit;
     }
     val default_visitor_c : visitor_c
     val vk_expr : visitor_c -> Ast_c.expression -> unit
@@ -1300,6 +1302,8 @@ module Visitor_c :
       kformat_s :
         Ast_c.string_format inout * visitor_c_s -> Ast_c.string_format inout;
       kinfo_s : Ast_c.info inout * visitor_c_s -> Ast_c.info inout;
+      kcapture_s : Ast_c.capture inout * visitor_c_s -> Ast_c.capture inout;
+      kcxx_initializer_s : Ast_c.cxx_initializer inout * visitor_c_s -> Ast_c.cxx_initializer inout;
     }
     val default_visitor_c_s : visitor_c_s
     val vk_expr_s : visitor_c_s -> Ast_c.expression -> Ast_c.expression
