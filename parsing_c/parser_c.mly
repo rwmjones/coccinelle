@@ -2060,10 +2060,11 @@ initialize2:
          match $2 with
           | (Common.Left(c),ii) -> (c,ii)
           | (Common.Right(DesignatorIndex((e,ty),eii)),[]) ->
-            match e with
+            (match e with
              | Ident(s) -> (CaptureId (str_of_name s),eii)
              | Unary(((Ident s,ty),eii),GetRef) -> (CaptureAndId (str_of_name s),eii)
-             | _ -> failwith "unexpected capture encountered" in
+             | _ -> failwith "unexpected capture encountered")
+          | _ -> failwith "unexpected capture encountered" in
        let e = mk_e (Lambda ([(lh,[])],$5,$8)) [$1;$3;$4;$6;$7;$9] in
        InitExpr e, [] }
  | TOCro capture_or_designator TComma captures_tail_ne TCCro TOPar parameter_type_list TCPar TOBrace compound2 TCBrace
@@ -2071,10 +2072,11 @@ initialize2:
          match $2 with
           | (Common.Left(c),ii) -> (c,ii)
           | (Common.Right(DesignatorIndex((e,ty),eii)),[]) ->
-            match e with
+            (match e with
              | Ident(s) -> (CaptureId (str_of_name s),eii)
              | Unary(((Ident s,ty),eii),GetRef) -> (CaptureAndId (str_of_name s),eii)
-             | _ -> failwith "unexpected capture encountered" in
+             | _ -> failwith "unexpected capture encountered")
+          | _ -> failwith "unexpected capture encountered" in
        let e = mk_e (Lambda ((lh,[$3])::$4,$7,$10)) [$1;$5;$6;$8;$9;$11] in
        InitExpr e, [] }
  | tobrace_ini initialize_list gcc_comma_opt_struct tcbrace_ini

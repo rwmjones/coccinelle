@@ -30,6 +30,8 @@ type visitor_c = {
   kformat: (string_format -> unit) * visitor_c -> string_format -> unit;
 
   kinfo      : (info        -> unit)  * visitor_c -> info        -> unit;
+  kcapture: (capture -> unit) * visitor_c -> capture -> unit;
+  kcxx_initializer: (cxx_initializer -> unit) * visitor_c -> cxx_initializer -> unit;
 }
 
 val default_visitor_c : visitor_c
@@ -122,6 +124,8 @@ type visitor_c_s = {
   kfragment_s  : string_fragment inout * visitor_c_s -> string_fragment inout;
   kformat_s    : string_format   inout * visitor_c_s -> string_format   inout;
   kinfo_s      : info            inout * visitor_c_s -> info            inout;
+  kcapture_s: capture            inout * visitor_c_s -> capture            inout;
+  kcxx_initializer_s      : cxx_initializer            inout * visitor_c_s -> cxx_initializer            inout;
   }
 
 val default_visitor_c_s : visitor_c_s
