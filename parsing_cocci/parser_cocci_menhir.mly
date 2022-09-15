@@ -1150,8 +1150,8 @@ top_ctype:
   ctype { Ast0_cocci.wrap(Ast0_cocci.OTHER(Ast0_cocci.wrap(Ast0_cocci.Ty($1)))) }
 
 ctype_without_braces:
-  cv1=ioption(const_vol) ty=all_basic_types_without_braces cv2=ioption(const_vol) m=list(mul)
-| cv1=ioption(const_vol) ty=signed_or_unsigned cv2=ioption(const_vol) m=list(mul)
+  cv1=ioption(const_vol) ty=all_basic_types_without_braces cv2=ioption(const_vol) m=list(mul1)
+| cv1=ioption(const_vol) ty=signed_or_unsigned cv2=ioption(const_vol) m=list(mul1)
     { let cv = match cv1,cv2 with
         None, None -> None
       | Some _, Some _ -> raise (Semantic_cocci.Semantic "duplicate const/volatile")
@@ -1194,7 +1194,7 @@ ctype:
 	(Ast0_cocci.ConjType(Parse_aux.id2mcode lp,code,mids, Parse_aux.id2mcode rp)) }
 
 ctype_only_signable:
-  cv1=ioption(const_vol) ty=all_basic_types_signable cv2=ioption(const_vol) m=list(mul)
+  cv1=ioption(const_vol) ty=all_basic_types_signable cv2=ioption(const_vol) m=list(mul1)
     { let cv = match cv1,cv2 with
         None, None -> None
       | Some _, Some _ -> raise (Semantic_cocci.Semantic "duplicate const/volatile")
@@ -1208,7 +1208,7 @@ ctype_only_signable:
 
 
 ctype_only_non_signable:
-  cv1=ioption(const_vol) ty=all_basic_types_non_signable cv2=ioption(const_vol) m=list(mul)
+  cv1=ioption(const_vol) ty=all_basic_types_non_signable cv2=ioption(const_vol) m=list(mul1)
     { let cv = match cv1,cv2 with
         None, None -> None
       | Some _, Some _ -> raise (Semantic_cocci.Semantic "duplicate const/volatile")
@@ -1222,6 +1222,9 @@ ctype_only_non_signable:
 
 
 mul: a=TMul b=ioption(const_vol) { (a,b) }
+
+mul1: a=TMul b=ioption(const_vol) { (a,b) }
+| attr a=TMul b=ioption(const_vol) { (a,b) }
 
 mctype:
 | TMeta { tmeta_to_type $1 }
@@ -2832,7 +2835,7 @@ cstr_ident:
 | op=operator_constraint { Ast_cocci.CstrOperator op }
 
 ctype_or_ident:
-| cv=ioption(const_vol) c=all_basic_types_or_ident m=list(mul)
+| cv=ioption(const_vol) c=all_basic_types_or_ident m=list(mul1)
     { match cv, c, m with
 	None, Common.Right ident, [] -> Common.Right ident
       | _ ->
