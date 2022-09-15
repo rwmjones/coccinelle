@@ -56,8 +56,10 @@ let rec adjacent_ellipsis = function
 
 let build_arg = function
   | Arg arg -> arg
-  | Ellipsis e -> Ast0_cocci.wrap (Ast0_cocci.Pdots(Parse_aux.clt2mcode "..." e))
-  | Separator comma -> Ast0_cocci.wrap (Ast0_cocci.PComma (Parse_aux.clt2mcode "," comma))
+  | Ellipsis e ->
+      Ast0_cocci.wrap (Ast0_cocci.Pdots(Parse_aux.clt2mcode "..." e))
+  | Separator comma ->
+      Ast0_cocci.wrap (Ast0_cocci.PComma (Parse_aux.clt2mcode "," comma))
   | VAEllipsis _ -> assert false
   | Nothing -> assert false
 
