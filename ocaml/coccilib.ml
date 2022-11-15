@@ -113,7 +113,7 @@ let (cstatement_of_string: string -> string -> Ast_c.statement) =
   fun env s ->
 (*  assert (no_format s);*) (* format strings are not getting parsed *)
   let tmpfile = Common.new_temp_file "cocci_stmt_of_s" "c" in
-  Common.write_file tmpfile (Printf.sprintf "void main() {\n%s\n%s\n}" env s);
+  Common.write_file ~file:tmpfile (Printf.sprintf "void main() {\n%s\n%s\n}" env s);
   let program = Parse_c.parse_c_and_cpp false false tmpfile +> fst in
   let _ =
     Type_annoter_c.annotate_program !Type_annoter_c.initial_env
@@ -131,7 +131,7 @@ let (cexpression_of_string: string -> string -> Ast_c.expression) =
   fun env s ->
 (*  assert (no_format s);*) (* format strings are not getting parsed *)
   let tmpfile = Common.new_temp_file "cocci_expr_of_s" "c" in
-  Common.write_file tmpfile (Printf.sprintf "void main() {\n%s\n%s;\n}" env s);
+  Common.write_file ~file:tmpfile (Printf.sprintf "void main() {\n%s\n%s;\n}" env s);
   let program = Parse_c.parse_c_and_cpp false false tmpfile +> fst in
   let _ =
     Type_annoter_c.annotate_program !Type_annoter_c.initial_env
@@ -226,9 +226,15 @@ let cocci_version () = Config.version
 (* org mode *)
 
 let build_link p msg color =
-  Printf.sprintf
-    "[[view:%s::face=%s::linb=%d::colb=%d::cole=%d][%s]]"
-    p.file color p.line p.col p.col_end msg
+  if p.line = p.line_end
+  then
+    Printf.sprintf
+      "[[view:%s::face=%s::linb=%d::colb=%d::cole=%d][%s]]"
+      p.file color p.line p.col p.col_end msg
+  else
+    Printf.sprintf
+      "[[view:%s::face=%s::linb=%d::line=%d::colb=%d::cole=%d][%s]]"
+      p.file color p.line p.line_end p.col p.col_end msg
 
 let print_todo ?color:(color="ovl-face1") ?msg:(msg="") p =
   let msg =

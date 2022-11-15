@@ -86,6 +86,7 @@ AC_CHECK_OCAMLVERSION([OCAMLATLEAST312],[3.12])
 AS_IF([test "x$OCAMLATLEAST312" = xno],[AC_MSG_ERROR([OCaml >= 3.12 is required to compile Coccinelle])])
 AC_CHECK_OCAMLVERSION([OCAMLATLEAST4020],[4.02])
 AC_CHECK_OCAMLVERSION([OCAMLATLEAST4030],[4.03])
+AC_CHECK_OCAMLVERSION([OCAMLATLEAST50],[5.0])
 AC_SUBST([OCAMLCORIG],["$OCAMLC"])
 
 AS_IF([test "x$OCAMLC" = xno -o "x$OCAMLDEP" = xno -o "x$OCAMLDOC" = xno -o "x$OCAMLMKLIB" = xno],
@@ -147,7 +148,7 @@ AC_COCCI_INIT_PKG_EMPTY([parmap])
 dnl  required ocaml packages
 AC_MSG_NOTICE([the following OCaml packages should be provided by your ocaml installation])
 AC_REQ_COCCI_STDPKG([unix])
-AC_REQ_COCCI_STDPKG([bigarray])
+AS_IF([test "x$OCAMLATLEAST50" = xno],[AC_REQ_COCCI_STDPKG([bigarray])])
 AC_REQ_COCCI_STDPKG([str])
 
 dnl  required modules (Some are available locally too)
@@ -155,6 +156,16 @@ AC_REQ_COCCI_EXTPKG([dynlink])
 AC_REQ_COCCI_EXTPKG([parmap])
 AC_REQ_COCCI_EXTPKG([stdcompat])
 
+AS_IF([test "x$enable_stdcompat" = "xyes"],
+  [AC_MSG_CHECKING([if installed stdcompat provides In_channel])
+   echo "Stdcompat.In_channel.stdin" > configure_test.ml
+   AS_IF([$OCAMLFIND c -package stdcompat -c configure_test.ml >/dev/null 2>/dev/null],
+     [AC_MSG_RESULT([yes])],
+     [AC_MSG_RESULT([no])
+      AC_SUBST([enable_stdcompat], [local])
+      AC_SUBST([MAKE_stdcompat],[$COCCI_SRCDIR/bundles/stdcompat])
+      AC_SUBST([PATH_stdcompat],[$COCCI_SRCDIR/bundles/stdcompat])])
+   rm -f configure_test.ml configure_test.cmo configure_test.cmi configure_test.cmt])
 
 dnl  AC_CACHE_SAVE
 
@@ -185,7 +196,6 @@ AC_COCCI_TOOL([MENHIR],[menhir],[$PATH_menhir_bundle])
 
 AS_IF([test "x$SUBSTITUTED_MENHIR" != xyes],
 [dnl
-  AC_MSG_NOTICE([system menhir will be used])
   AC_SUBST([MAKE_menhirLib],[])
   AS_IF([$MENHIR --help | grep suggest-menhirLib >/dev/null],
     [dnl
@@ -219,6 +229,18 @@ AC_SUBST([FLAGS_menhirLib], [])
 AC_SUBST([OPTFLAGS_menhirLib], [])
 AC_SUBST([MODULES_menhirLib], [])
 AC_SUBST([MODULESOPT_menhirLib], [])
+
+AC_MSG_CHECKING([if menhir supports -O 1])
+
+dnl lower menhir optimization level if menhir version allows it
+dnl (i.e. >=20211230)
+AS_IF([$MENHIR -O 1 --version >/dev/null 2>/dev/null],
+  [dnl
+    AC_MSG_RESULT([yes])
+    AC_SUBST([DEFAULT_MENHIR_FLAGS], [["-O 1"]])],
+  [dnl
+    AC_MSG_RESULT([no])
+    AC_SUBST([DEFAULT_MENHIR_FLAGS], [])])
 
 dnl  ocaml script handling
 dnl  variables:
@@ -293,7 +315,23 @@ AS_IF([test -n "$with_python" -a "$with_python" != "yes"],
 AS_IF([test "x$enable_python" != xno],
 [dnl
   AC_CHECK_COCCI_EXTPKG([pyml])  dnl  will set $enable_pyml to 'yes', 'no', or 'local'
-])
+
+  AS_IF([test "x$enable_pyml" = "xyes"],
+    AS_IF([test "x$enable_stdcompat" = "xlocal"],
+      [AC_MSG_NOTICE([pyml bundle will be used instead to be compatible with stdcompat bundle])
+       AC_SUBST([enable_pyml],[local])],
+      [AC_MSG_CHECKING([if installed pyml provides Class.init with list of parent classes])
+       [[echo "Py.Class.init ~parents:[]" > configure_test.ml]]
+       AS_IF([$OCAMLFIND c -package pyml -c configure_test.ml > /dev/null 2>/dev/null],
+         [AC_MSG_RESULT([yes])],
+         [AC_MSG_RESULT([no])
+          AC_SUBST([enable_pyml],[local])])
+       rm -f configure_test.ml configure_test.cmo configure_test.cmi configure_test.cmt])
+    AS_IF([test "x$enable_pyml" = "xlocal"],
+      [AC_SUBST([MODULES_pyml],[$COCCI_SRCDIR/bundles/pyml/pyml.cma])
+       AC_SUBST([MAKE_pyml],[$COCCI_SRCDIR/bundles/pyml])
+       AC_SUBST([PATH_pyml],[$COCCI_SRCDIR/bundles/pyml])])
+  )])
 
 AS_IF([test -z "$enable_python"],
 [dnl
@@ -331,10 +369,10 @@ AS_IF([test "x$enable_pcre_syntax" != "xno"],
   ],
   [dnl
     AC_CHECK_COCCI_EXTPKG([pcre])  dnl  will set $enable_pcre to 'yes', 'no', or 'local'
-    AS_IF([test "x$enable_pcre" == "xyes"],
+    AS_IF([test "x$enable_pcre" = "xyes"],
     [dnl
       AC_MSG_CHECKING([if pcre depends on bytes])
-      AS_IF([test "x`$OCAMLFIND query -r -format '%p' pcre 2>/dev/null | grep bytes`" == "xbytes"],
+      AS_IF([test "x`$OCAMLFIND query -r -format '%p' pcre 2>/dev/null | grep bytes`" = "xbytes"],
       [dnl
         AC_MSG_RESULT([yes])
         AC_MSG_CHECKING([if bytes is an actual module])

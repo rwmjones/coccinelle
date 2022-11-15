@@ -369,7 +369,7 @@ let do_get_constants constants keywords env (neg_pos,_) =
 
   let rec cstr r k c =
     match c with
-      Ast.CstrFalse -> False
+      Ast.CstrFalse | Ast.CstrExit -> False
     | Ast.CstrTrue -> True
     | Ast.CstrAnd list ->
 	List.fold_left (fun accu c -> build_and accu (cstr r k c)) True list
@@ -409,7 +409,9 @@ let do_get_constants constants keywords env (neg_pos,_) =
         Ast.Id name -> add (constants (Ast.unwrap_mcode name))
       | Ast.MetaId(name,_,_,_) -> add (minherited name)
       | _ -> Common.id in
-    let enumOrStructUnionName _ ident res =
+    let structUnionName _ ident res =
+      Common.default res (fun ident' -> add_ident ident' res) ident in
+    let enumName _ _ ident res =
       Common.default res (fun ident' -> add_ident ident' res) ident in
     let pieces ty res =
       Ast.fullType_fold
@@ -419,8 +421,8 @@ let do_get_constants constants keywords env (neg_pos,_) =
 	  Some (fun tyname _ _ _ -> add (inherited (Ast.unwrap_mcode tyname)));
 	  typeName =
 	  Some(fun tyname -> add (constants (Ast.unwrap_mcode tyname)));
-	  enumName = Some enumOrStructUnionName;
-	  structUnionName = Some enumOrStructUnionName
+	  enumName = Some enumName;
+	  structUnionName = Some structUnionName
 	} ty res in
     let rec loop ty =
       match Ast.unwrap ty with
@@ -489,6 +491,9 @@ let do_get_constants constants keywords env (neg_pos,_) =
     | Ast.MetaExprList(name,_,_,_,_) -> minherited name
     | Ast.SizeOfExpr(sizeof,exp) -> bind (keywords "sizeof") (k e)
     | Ast.SizeOfType(sizeof,lp,ty,rp) -> bind (keywords "sizeof") (k e)
+    | Ast.Delete(delete,exp) -> bind (keywords "delete") (k e)
+    | Ast.DeleteArr(delete,lb,rb,exp) -> bind (keywords "delete") (k e)
+    | Ast.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt) -> bind (keywords "new") (k e)
     | Ast.NestExpr(starter,expr_dots,ender,wc,false) -> option_default
     | Ast.NestExpr(starter,expr_dots,ender,wc,true) ->
 	r.V.combiner_expression_dots expr_dots

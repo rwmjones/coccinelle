@@ -253,7 +253,9 @@ let get_fakeInfo_and_tokens celem toks =
       (*old: assert(before +> List.for_all (TH.is_comment)); *)
       before +> List.iter (fun x ->
         if not (TH.is_comment x)
-        then pr2 ("WEIRD: not a comment:" ^ TH.str_of_tok x)
+        then
+	  pr2 (Printf.sprintf "%s:%d: WEIRD: not a comment: %s"
+		 (TH.file_of_tok x) (TH.line_of_tok x) (TH.str_of_tok x))
         (* case such as  int asm d3("x"); not yet in ast *)
         );
       before +> List.iter (fun x -> push2 (T1 x) toks_out);
@@ -272,7 +274,7 @@ let get_fakeInfo_and_tokens celem toks =
   let printed_toks = ref [] in
   let pr_get_elem tok = push2 tok printed_toks in
 
-  Pretty_print_c.pp_program_gen pr_get_elem pr_space celem;
+  Pretty_print_c.pp_program_gen ~pr_elem:pr_get_elem ~pr_space:pr_space celem;
 
   (* sort tokens when possible *)
   let is_origin info =
@@ -548,11 +550,13 @@ let is_comment_or_space = function
   | T2(Parser_c.TComment _,_b,_i,_h) -> true (* only whitespace *)
   | _ -> false
 
+let is_slash_slash t =
+  Str.string_match (Str.regexp_string "//") (str_of_token2 t) 0
+
 (* // is unsafe, because it captures what follows it *)
 let is_safe_comment_or_space = function
   | T2(Parser_c.TCommentSpace _,_b,_i,_h) -> true (* only whitespace *)
-  | (T2(Parser_c.TComment _,_b,_i,_h)) as t ->
-      not (Str.string_match (Str.regexp_string "//") (str_of_token2 t) 0)
+  | (T2(Parser_c.TComment _,_b,_i,_h)) as t -> not(is_slash_slash t)
   | _ -> false
 
 let is_added_space = function
@@ -1259,6 +1263,16 @@ let check_danger toks =
 	    | _ -> failwith "missing danger end")
 	| _ -> x :: search_danger xs in
   search_danger (drop_danger_commas toks)
+
+(* // should not be followed by a non-newline existing token *)
+let fix_slash_slash toks =
+  let rec loop acc = function
+      ((Cocci2 _) as t0)::((T2 _) as t1)::rest
+      when is_slash_slash t0 && not (is_newline t1) ->
+	loop (t1 :: (C2("\n",None)) :: t0 :: acc) rest
+    | x::xs -> loop (x::acc) xs
+    | [] -> List.rev acc in
+  loop [] toks
 
 (* this is for the case where braces are added around an if branch
 because of a change inside the branch *)
@@ -2295,6 +2309,8 @@ let newlines_for_unindents xs =
   let is_plusnl =
     function C2("\n",_) | Cocci2("\n",_,_,_,_) -> true | _ -> false in
   let is_nl x = is_ctxnl x || is_plusnl x in
+  let isempty =
+    function Cocci2(s,_,_,_,_) -> s = "" | _ -> false in
   let rec loop = function
       [] -> []
     | (Unindent_cocci2 false)::x::nl::rest ->
@@ -2310,7 +2326,12 @@ let newlines_for_unindents xs =
     | plusnl::(Unindent_cocci2 false)::x::[] when is_plusnl plusnl ->
 	plusnl::(Unindent_cocci2 false)::x::[]
     | plusnl::(Unindent_cocci2 false)::x::rest when is_plusnl plusnl ->
-	plusnl::(Unindent_cocci2 false)::x::loop (C2("\n",None)::rest)
+	if not(isempty x)
+	then
+	  (* x can be empty when a newline is in the + code *)
+	  plusnl::(Unindent_cocci2 false)::x::loop (C2("\n",None)::rest)
+	else
+	  plusnl::(Unindent_cocci2 false)::x::loop rest
     | y::(Unindent_cocci2 false)::x::nl::rest when is_nl nl ->
 	y::C2("\n",None)::(Unindent_cocci2 false)::x::loop (nl::rest)
     | y::(Unindent_cocci2 false)::x::rest ->
@@ -2624,6 +2645,7 @@ let pp_program2 xs outfile  =
             begin
               (* phase2: can now start to filter and adjust *)
 	      let toks = check_danger toks in
+	      let toks = fix_slash_slash toks in
               let toks = paren_then_brace toks in
 	      (* have to annotate droppable spaces early, so that can create
 		 the right minus and plus maps in adjust indentation.  For

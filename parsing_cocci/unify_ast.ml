@@ -229,6 +229,14 @@ and unify_expression e1 e2 =
       unify_expression e1 e2
   | (Ast.SizeOfType(szf1,lp1,ty1,rp1),Ast.SizeOfType(szf2,lp2,ty2,rp2)) ->
       unify_fullType ty1 ty2
+  | (Ast.Delete(dlt1,e1),Ast.Delete(dlt2,e2)) ->
+      unify_expression e1 e2
+  | (Ast.DeleteArr(dlt1,lb1,rb1,e1),Ast.DeleteArr(dlt2,lb2,rb2,e2))->
+      unify_expression e1 e2
+  | (Ast.New(new1,pp1_opt,lp1_opt,ty1,rp1_opt,args1_opt), Ast.New(new2,pp2_opt,lp2_opt,ty2,rp2_opt,args2_opt)) ->
+      unify_fullType ty1 ty2 &&
+      unify_option unify_args pp1_opt pp2_opt &&
+      unify_option unify_args args1_opt args2_opt
   | (Ast.TypeExp(ty1),Ast.TypeExp(ty2)) -> unify_fullType ty1 ty2
   | (Ast.Constructor(lp1,ty1,rp1,i1),Ast.Constructor(lp2,ty2,rp2,i2)) ->
       unify_fullType ty1 ty2 && unify_initialiser i1 i2
@@ -272,6 +280,10 @@ and unify_expression e1 e2 =
   | (Ast.OptExp(_),_)
   | (_,Ast.OptExp(_)) -> failwith "unsupported expression"
   | _ -> false
+
+(* Used for the nonterminal arguments *)
+and unify_args (_,args1,_) (_,args2,_) =
+  unify_dots unify_expression edots args1 args2
 
 (* --------------------------------------------------------------------- *)
 (* Strings *)
@@ -351,13 +363,14 @@ and unify_typeC t1 t2 =
      Ast.Decimal(dec2,lp2,len2,comma2,prec_opt2,rp2)) ->
       unify_expression len1 len2 &&
       unify_option unify_expression prec_opt1 prec_opt2
-  | (Ast.EnumName(s1,Some ts1),Ast.EnumName(s2,Some ts2)) ->
-      if unify_mcode s1 s2 then unify_ident ts1 ts2 else false
-  | (Ast.EnumName(s1,None),Ast.EnumName(s2,None)) ->
-      true
-  | (Ast.EnumDef(ty1,lb1,ids1,rb1),Ast.EnumDef(ty2,lb2,ids2,rb2)) ->
+  | (Ast.EnumName(s1,key1,Some ts1),Ast.EnumName(s2,key2,Some ts2)) ->
+      if (unify_mcode s1 s2) && (unify_option unify_mcode key1 key2) then unify_ident ts1 ts2 else false
+  | (Ast.EnumName(s1,key1,None),Ast.EnumName(s2,key2,None)) ->
+      unify_option unify_mcode key1 key2
+  | (Ast.EnumDef(ty1,base1,lb1,ids1,rb1),Ast.EnumDef(ty2,base2,lb2,ids2,rb2)) ->
       unify_fullType ty1 ty2 &&
-      unify_dots unify_enum_decl enumdots ids1 ids2
+      unify_option (fun (_, ty1) (_,ty2) -> unify_fullType ty1 ty2) base1 base2 &&
+      (unify_dots unify_enum_decl enumdots) ids1 ids2
   | (Ast.StructUnionName(s1,Some ts1),Ast.StructUnionName(s2,Some ts2)) ->
       if unify_mcode s1 s2 then unify_ident ts1 ts2 else false
   | (Ast.StructUnionName(s1,None),Ast.StructUnionName(s2,None)) ->
@@ -560,12 +573,7 @@ and unify_designator d1 d2 =
 
 and unify_parameterTypeDef p1 p2 =
   match (Ast.unwrap p1,Ast.unwrap p2) with
-    (Ast.VoidParam(ft1,attr1),Ast.VoidParam(ft2,attr2)) ->
-      if (List.length attr1 = List.length attr2) &&
-         List.for_all2 unify_attribute attr1 attr2
-      then unify_fullType ft1 ft2
-      else false
-  | (Ast.Param(ft1,mattr1,i1,attr1),Ast.Param(ft2,mattr2,i2,attr2)) ->
+    (Ast.Param(ft1,mattr1,i1,attr1),Ast.Param(ft2,mattr2,i2,attr2)) ->
       if (List.length mattr1 = List.length mattr2) &&
          List.for_all2 unify_attribute mattr1 mattr2 &&
          (List.length attr1 = List.length attr2) &&

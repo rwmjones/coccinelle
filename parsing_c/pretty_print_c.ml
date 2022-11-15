@@ -44,7 +44,7 @@ type pretty_printers = {
   field           : Ast_c.field printer;
   field_list      : Ast_c.field list printer;
   init            : Ast_c.initialiser printer;
-  init_list       : (Ast_c.initialiser wrap2 list) printer;
+  init_list       : (Ast_c.newlines * Ast_c.initialiser wrap2 list) printer;
   param           : Ast_c.parameterType printer;
   paramlist       : (Ast_c.parameterType Ast_c.wrap2 list) printer;
   dparamlist      : ((string Ast_c.wrap) Ast_c.wrap2 list) printer;
@@ -100,6 +100,12 @@ let mk_pretty_printers
       opt +> List.iter (function x -> pr_elem x; pr_space());
       printer e) in
 
+  let pp_nl_list printer l =
+    l +> List.iter (fun (e, opt) ->
+      assert (List.length opt <= 1); (* opt must be a comma? *)
+      opt +> List.iter (function x -> pr_elem x; pr_nl());
+      printer e) in
+
   let pp_list2 printer l = (* no comma case *)
     l +> List.iter printer in
 
@@ -117,7 +123,7 @@ let mk_pretty_printers
     | FunCall  (e, es),     [i1;i2] ->
         pp_expression e; pr_elem i1;
 	pp_arg_list es;
-        pr_elem i2;
+        pr_elem i2
 
     | CondExpr (e1, e2, e3),    [i1;i2]    ->
         pp_expression e1; pr_space(); pr_elem i1; pr_space();
@@ -167,9 +173,30 @@ let mk_pretty_printers
 
     | ParenExpr (e), [i1;i2] -> pr_elem i1; pp_expression e; pr_elem i2;
 
-    | New   (None, t),     [i1] -> pr_elem i1; pp_argument t
-    | New   (Some ts, t),     [i1; i2; i3] ->
-	pr_elem i1; pr_elem i2; pp_arg_list ts; pr_elem i3; pp_argument t
+    | New   (pp, t, init),    i1::rest ->
+	pr_elem i1; pr_space();
+	let rest =
+	  default rest
+	    (function x ->
+	      match rest with
+		i2::i3::rest -> 
+		  pr_arg_list_with_par (i2,x,i3);
+		  rest
+              | _ -> failwith "impossible")
+	    pp in
+	(match init with
+	  None ->
+	    (match rest with
+	      [i4;i5] -> pr_elem i4; pp_type t; pr_elem i5
+	    | [] -> pp_type t
+	    | _ -> failwith "impossible")
+	| Some init ->
+	    (match rest with
+	      [i4;i5;i6;i7] ->
+		pr_elem i4; pp_type t; pr_elem i5;
+		pr_arg_list_with_par (i6, init, i7)
+	    | [i6;i7] -> pp_type t; pr_arg_list_with_par (i6,init,i7)
+	    | _ -> failwith "impossible"))
     | Delete(false,t), [i1] -> pr_elem i1; pr_space(); pp_expression t
     | Delete(true,t), [i1;i2;i3] ->
 	pr_elem i1; pr_space(); pr_elem i2; pr_elem i3; pr_space();
@@ -212,6 +239,12 @@ let mk_pretty_printers
     let i = Common.tuple_of_list1 ii in
     pr_elem i
 
+  and pr_arg_list_with_par (i1, args, i2) =
+    pr_elem i1;
+    pp_arg_list args;
+    pr_elem i2;
+    pr_space()
+
   and pr_binaryOp (_,ii) =
     let i = Common.tuple_of_list1 ii in
     pr_elem i
@@ -232,6 +265,14 @@ let mk_pretty_printers
     | RegularName (s, ii) ->
         let (i1) = Common.tuple_of_list1 ii in
         pr_elem i1
+
+    | Operator(space_needed,op::ii) ->
+	pr_elem op;
+	(if space_needed then pr_space());
+	List.iter pr_elem ii
+    | Operator(space_needed,_) ->
+	failwith "pretty print: bad operator"
+
     | CppConcatenatedName xs ->
         xs +> List.iter (fun ((x,ii1), ii2) ->
           ii2 +> List.iter pr_elem;
@@ -584,38 +625,31 @@ and pp_string_format (e,ii) =
           | x -> raise (Impossible 102)
 	  )
 
-      | (Enum  (sopt, enumt), iis) ->
-          print_sto_qu (sto, qu);
+      | (EnumDef  (enident, base, enumt), iis) ->
+	  pp_base_type (qu, snd enident) sto;
 
-          (match sopt, iis with
-          | (Some s, ([i1;i2;i3;i4]|[i1;i2;i3;i4;_])) ->
-              pr_elem i1; pr_elem i2; pr_elem i3;
-          | (None, ([i1;i2;i3]|[i1;i2;i3;_])) ->
-              pr_elem i1; pr_elem i2
-          | x -> raise (Impossible 103)
-	  );
+	  let rest = 
+	    match (base, iis) with
+	      (Some base, i4::ii) -> pr_elem i4; pp_base_type base sto; ii
+	    | (None, ii) -> ii
+	    | (Some _, []) -> raise (Impossible 1030) in
 
-          enumt +> List.iter (fun ((name, eopt), iicomma) ->
-            assert (List.length iicomma <= 1);
-            iicomma +> List.iter (function x -> pr_elem x; pr_space());
-            pp_name name;
-            eopt +> Common.do_option (fun (ieq, e) ->
-              pr_elem ieq;
-              pp_expression e;
-	  ));
-
-          (match sopt, iis with
-          | (Some s, [i1;i2;i3;i4]) ->    pr_elem i4
-          | (Some s, [i1;i2;i3;i4;i5]) ->
-              pr_elem i5; pr_elem i4 (* trailing comma *)
-          | (None, [i1;i2;i3]) ->         pr_elem i3
-          | (None, [i1;i2;i3;i4]) ->
-              pr_elem i4; pr_elem i3 (* trailing comma *)
-
-
-          | x -> raise (Impossible 104)
-	  );
-
+	  (match rest with
+	    lb::rb::ii ->
+	      pr_elem lb;
+	      enumt +> List.iter (fun ((name, eopt), iicomma) ->
+		assert (List.length iicomma <= 1);
+		iicomma +> List.iter (function x -> pr_elem x; pr_space());
+		pp_name name;
+		eopt +> Common.do_option (fun (ieq, e) ->
+		  pr_elem ieq;
+		  pp_expression e;
+		));
+	      (match ii with
+		[co] -> pr_elem co
+	      | _ -> ());
+	      pr_elem rb
+	  |  _ -> raise (Impossible 1031))
 
       | (BaseType _, iis) ->
           print_sto_qu_ty (sto, qu, iis);
@@ -624,10 +658,9 @@ and pp_string_format (e,ii) =
           assert (List.length iis = 2);
           print_sto_qu_ty (sto, qu, iis);
 
-      | (EnumName  s, iis) ->
-          assert (List.length iis = 2);
-          print_sto_qu_ty (sto, qu, iis);
-
+      | (EnumName  (key, s), ii) ->
+          print_sto_qu_ty (sto, qu, ii)
+  
       | (Decimal(l,p), [dec;lp;cm;rp]) ->
 	  (* hope that sto before qu is right... cf print_sto_qu_ty *)
 	  let stoqulp = get_sto sto @ (snd qu) @ [dec] in
@@ -672,6 +705,12 @@ and pp_string_format (e,ii) =
           | _ -> raise (Impossible 106)
 	  )
       | (AutoType, iis) -> print_sto_qu_ty (sto, qu, iis)
+
+      | (TemplateType(name,es),ii) ->
+	  let (i1,i2) = Common.tuple_of_list2 ii in
+          pp_name name; pr_elem i1;
+	  pp_arg_list es;
+          pr_elem i2;
 
       | (Pointer _ | (*ParenType _ |*) Array _ | FunctionType _ | Decimal _
             (* | StructUnion _ | Enum _ | BaseType _ *)
@@ -802,16 +841,17 @@ and pp_string_format (e,ii) =
       (* the work is to do in base_type !! *)
       | (NoType, iis)                           -> ()
       | (BaseType _, iis)                       -> print_ident ident
-      | (Enum  (sopt, enumt), iis)              -> print_ident ident
+      | (EnumDef  (sopt, base, enumt), iis)     -> print_ident ident
       | (StructUnion (_, sopt, base_classes, fields),iis) -> print_ident ident
       | (StructUnionName (s, structunion), iis) -> print_ident ident
-      | (EnumName  s, iis)                      -> print_ident ident
+      | (EnumName  (key, s), iis)               -> print_ident ident
       | (Decimal _, iis)                        -> print_ident ident
       | (TypeName (_name,_typ), iis)            -> print_ident ident
       | (FieldType (_typ,_,_), iis)             -> print_ident ident
       | (TypeOfExpr (e), iis)                   -> print_ident ident
       | (TypeOfType (e), iis)                   -> print_ident ident
       | (AutoType, _)                           -> print_ident ident
+      | (TemplateType _, _)                     -> print_ident ident
 
 
 
@@ -919,16 +959,17 @@ and pp_string_format (e,ii) =
 
 
       | (BaseType _, iis)    -> ()
-      | (Enum  (sopt, enumt), iis) -> ()
+      | (EnumDef  (sopt, base, enumt), iis) -> ()
       | (StructUnion (_, sopt, _, fields),iis)  -> ()
       | (StructUnionName (s, structunion), iis) -> ()
-      | (EnumName  s, iis) -> ()
+      | (EnumName  (key, s), iis) -> ()
       | (Decimal(l,p), iis) -> ()
       | (TypeName (_name,_typ), iis) -> ()
       | FieldType (_, _, _), _ -> ()
       | TypeOfType _, _ -> ()
       | TypeOfExpr _, _ -> ()
       | AutoType, _ -> ()
+      | TemplateType _, _ -> ()
 
       | (FunctionType _ | Array _ | Pointer _), _ -> raise (Impossible 110)
 
@@ -977,10 +1018,10 @@ and pp_string_format (e,ii) =
         pr_elem i2
 
     | (BaseType _, iis)        -> ()
-    | (Enum  (sopt, enumt), iis) -> ()
+    | (EnumDef  (sopt, base, enumt), iis) -> ()
     | (StructUnion (_, sopt, _, fields),iis)-> ()
     | (StructUnionName (s, structunion), iis) -> ()
-    | (EnumName  s, iis) -> ()
+    | (EnumName  (key, s), iis) -> ()
     | (Decimal(l,p), iis) -> ()
     | (TypeName (name,_typ), iis) -> ()
     | (FieldType (_, _, _), _) -> ()
@@ -988,6 +1029,7 @@ and pp_string_format (e,ii) =
     | TypeOfType _, _ -> ()
     | TypeOfExpr _, _ -> ()
     | AutoType, _ -> ()
+    | TemplateType _, _ -> ()
 
     | (FunctionType _ | Array _ | Pointer _), _ -> raise (Impossible 111)
 
@@ -1140,7 +1182,10 @@ and pp_init (init, iinit) =
       | InitList _ | InitExpr _
 	  ), _ -> raise (Impossible 116)
 
-  and pp_init_list ini = pp_list pp_init ini
+  and pp_init_list (newlines, ini) =
+    match newlines with
+      Ast_c.Keep -> pp_nl_list pp_init ini
+    | Ast_c.Compress -> pp_list pp_init ini
 
   and pp_designator = function
     | DesignatorField (s), [i1; i2] ->
@@ -1259,12 +1304,13 @@ and pp_init (init, iinit) =
   and pp_def def =
     let defbis, ii = def in
     match ii with
-    | iifunc1::iifunc2::i1::i2::ifakestart::isto ->
+    | iifunc1::iifunc2::i1::i2::ifakestart::ifakeend::isto ->
 	pp_def_start defbis iifunc1 iifunc2 ifakestart isto;
 	pr_space();
         pr_elem i1;
 	pp_statement_seq_list defbis.f_body;
-        pr_elem i2
+        pr_elem i2;
+        pr_elem ifakeend
     | _ -> raise (Impossible 118)
 
   and pp_fun_header def =
@@ -1341,10 +1387,19 @@ and pp_init (init, iinit) =
 
   and pp_base_class (bc,ii) =
     match bc with
-      ClassName name -> pp_name name
+      ClassName name -> pp_base_class_name name
     | CPublic name | CProtected name | CPrivate name ->
 	let tag = Common.tuple_of_list1 ii in
-	pr_elem tag; pr_space(); pp_name name in
+	pr_elem tag; pr_space(); pp_base_class_name name
+
+  and pp_base_class_name (bc,ii) =
+    match bc with
+      BaseClassName name -> pp_name name
+    | TemplateClassName(name,es) ->
+	let (i1,i2) = Common.tuple_of_list2 ii in
+        pp_name name; pr_elem i1;
+	pp_arg_list es;
+        pr_elem i2 in
 
   let rec pp_toplevel = function
     | Declaration decl -> pp_decl decl
@@ -1375,6 +1430,11 @@ and pp_init (init, iinit) =
 	pr_elem i1; pr_elem i2; pr_elem i3;
 	List.iter pp_toplevel tls;
 	pr_elem i4
+    | TemplateDefinition(params,defn,ii) ->
+	let (i1,i2,i3) = Common.tuple_of_list3 ii in
+	pr_elem i1; pr_space(); pr_elem i2;
+	pp_param_list params; pr_elem i3; pr_nl();
+	pp_toplevel defn
     | (MacroTop _) | (Namespace _) -> raise (Impossible 120) in
 
 
@@ -1547,6 +1607,7 @@ and pp_init (init, iinit) =
     | F.TopNode -> pr2 "TopNode"
     | F.EndNode -> pr2 "EndNode"
     | F.ErrorExit -> pr2 "ErrorExit"
+    | F.PreExit _ -> pr2 "PreExit"
     | F.Exit -> pr2 "Exit"
     | F.Enter -> pr2 "Enter"
     | F.LoopFallThroughNode -> pr2 "LoopFallThroughNode"
@@ -1653,70 +1714,70 @@ let pp_elem_sp ~pr_elem ~pr_space =
     ~pr_nl ~pr_outdent ~pr_indent ~pr_unindent
 
 let pp_expression_gen ~pr_elem ~pr_space =
-  (pp_elem_sp pr_elem pr_space).expression
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).expression
 
 let pp_assignOp_gen ~pr_elem ~pr_space =
-  (pp_elem_sp pr_elem pr_space).assignOp
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).assignOp
 
 let pp_binaryOp_gen ~pr_elem ~pr_space =
-  (pp_elem_sp pr_elem pr_space).binaryOp
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).binaryOp
 
 let pp_arg_list_gen ~pr_elem ~pr_space =
-  (pp_elem_sp pr_elem pr_space).arg_list
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).arg_list
 
 let pp_arg_gen ~pr_elem ~pr_space =
-  (pp_elem_sp pr_elem pr_space).arg
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).arg
 
 let pp_statement_gen ~pr_elem ~pr_space =
-  (pp_elem_sp pr_elem pr_space).statement
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).statement
 
 let pp_statement_seq_list_gen ~pr_elem ~pr_space =
-  (pp_elem_sp pr_elem pr_space).statement_seq_list
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).statement_seq_list
 
 let pp_decl_gen ~pr_elem ~pr_space =
-  (pp_elem_sp pr_elem pr_space).decl
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).decl
 
 let pp_field_gen ~pr_elem ~pr_space =
-  (pp_elem_sp pr_elem pr_space).field
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).field
 
 let pp_field_list_gen ~pr_elem ~pr_space =
-  (pp_elem_sp pr_elem pr_space).field_list
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).field_list
 
 let pp_init_gen ~pr_elem ~pr_space =
-  (pp_elem_sp pr_elem pr_space).init
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).init
 
 let pp_init_list_gen ~pr_elem ~pr_space =
-  (pp_elem_sp pr_elem pr_space).init_list
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).init_list
 
 let pp_param_gen ~pr_elem ~pr_space =
-  (pp_elem_sp pr_elem pr_space).param
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).param
 
 let pp_param_list_gen ~pr_elem ~pr_space =
-  (pp_elem_sp pr_elem pr_space).paramlist
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).paramlist
 
 let pp_define_param_list_gen ~pr_elem ~pr_space =
-  (pp_elem_sp pr_elem pr_space).dparamlist
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).dparamlist
 
 let pp_type_gen ~pr_elem ~pr_space =
-  (pp_elem_sp pr_elem pr_space).ty
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).ty
 
 let pp_type_with_ident_gen pr_elem pr_space =
-  (pp_elem_sp pr_elem pr_space).type_with_ident
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).type_with_ident
 
 let pp_string_fragment_list_gen ~pr_elem ~pr_space =
-  (pp_elem_sp pr_elem pr_space).fragment_list
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).fragment_list
 
 let pp_string_format_gen ~pr_elem ~pr_space =
-  (pp_elem_sp pr_elem pr_space).format
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).format
 
 let pp_attribute_gen ~pr_elem ~pr_space =
-  (pp_elem_sp pr_elem pr_space).attribute
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).attribute
 
 let pp_attr_arg_gen ~pr_elem ~pr_space =
-  (pp_elem_sp pr_elem pr_space).attr_arg
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).attr_arg
 
 let pp_program_gen ~pr_elem ~pr_space =
-  (pp_elem_sp pr_elem pr_space).toplevel
+  (pp_elem_sp ~pr_elem:pr_elem ~pr_space:pr_space).toplevel
 
 
 let string_of_expression e =

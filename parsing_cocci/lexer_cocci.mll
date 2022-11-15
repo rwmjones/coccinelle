@@ -285,6 +285,7 @@ let id_tokens lexbuf =
   (* in_meta is only for the first keyword; drop it now to allow any type
      name *)
   | "struct" ->     Data.saw_struct := true; Tstruct   linetype
+  | "class" ->      Data.saw_struct := true; Tclass    linetype
   | "union" ->      Data.saw_struct := true; Tunion    linetype
   | "enum" ->       Data.saw_struct := true; Tenum     linetype
   | "unsigned" ->   Tunsigned linetype
@@ -292,18 +293,21 @@ let id_tokens lexbuf =
   | "decimal" when !Flag.ibm -> Tdecimal linetype
   | "EXEC" when !Flag.ibm -> Texec linetype
 
+  | "delete"  ->
+	if !Flag.c_plus_plus = Flag.Off
+	then check_var s linetype
+	else Tdelete linetype
   | "auto"  ->
-      let open Flag in
-      begin match !c_plus_plus with
-        On None ->
+      begin match !Flag.c_plus_plus with
+        Flag.On None ->
           raise (
             Semantic_cocci.Semantic (
               "auto has different meaning in different versions of C++. Please specify a version using --c++=<version>"))
-      | On (Some i) ->
+      | Flag.On (Some i) ->
           if i >= 2011
           then TautoType linetype
           else Tauto linetype
-      | Off -> Tauto linetype end
+      | Flag.Off -> Tauto linetype end
   | "register" ->   Tregister linetype
   | "extern" ->     Textern   linetype
   | "static" ->     Tstatic   linetype
@@ -328,6 +332,8 @@ let id_tokens lexbuf =
 
   | "sizeof" ->     TSizeof   linetype
   | "typeof" ->     TTypeof   linetype
+
+  | "new" when !Flag.c_plus_plus != Flag.Off -> TNew linetype
 
   | "__attribute__" -> TAttr_ linetype
 

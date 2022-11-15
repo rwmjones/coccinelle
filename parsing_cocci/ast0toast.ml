@@ -448,6 +448,19 @@ and expression e =
     | Ast0.SizeOfType(szf,lp,ty,rp) ->
 	let allminus = check_allminus.VT0.combiner_rec_expression e in
 	Ast.SizeOfType(mcode szf, mcode lp,typeC allminus ty,mcode rp)
+    | Ast0.Delete(dlt,exp) ->
+	Ast.Delete(mcode dlt,expression exp)
+    | Ast0.DeleteArr(dlt,lb,rb,exp) ->
+	Ast.DeleteArr(mcode dlt, mcode lb, mcode rb, expression exp)
+    | Ast0.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt) ->
+	let allminus = check_allminus.VT0.combiner_rec_expression e in
+	let nw = mcode nw in
+	let pp_opt = get_option argslist pp_opt in
+	let lp2 = get_option mcode lp_opt in
+	let ty = typeC allminus ty in
+	let rp2 = get_option mcode rp_opt in
+	let args_opt = get_option argslist args_opt in
+	Ast.New(nw,pp_opt,lp2,ty,rp2,args_opt)
     | Ast0.TypeExp(ty) ->
 	let allminus = check_allminus.VT0.combiner_rec_expression e in
 	Ast.TypeExp(typeC allminus ty)
@@ -488,6 +501,12 @@ and expression e =
 	Ast.Edots(dots,whencode)
     | Ast0.OptExp(exp) -> Ast.OptExp(expression exp)) in
   if Ast0.get_test_exp e then Ast.set_test_exp e1 else e1
+
+and argslist (lp,args,rp) =
+  let lp = mcode lp in
+  let args = dots expression args in
+  let rp = mcode rp in
+  (lp,args,rp)
 
 and assignOp op =
   rewrap op no_isos
@@ -566,8 +585,8 @@ and typeC allminus t =
     | Ast0.BaseType(_) | Ast0.Signed(_,_) | Ast0.Pointer(_,_)
     | Ast0.ParenType(_,_,_) | Ast0.FunctionType(_,_,_,_)
     | Ast0.Array(_,_,_,_) | Ast0.Decimal(_,_,_,_,_,_)
-    | Ast0.EnumName(_,_) | Ast0.StructUnionName(_,_)
-    | Ast0.StructUnionDef(_,_,_,_) | Ast0.EnumDef(_,_,_,_)
+    | Ast0.EnumName(_,_,_) | Ast0.StructUnionName(_,_)
+    | Ast0.StructUnionDef(_,_,_,_) | Ast0.EnumDef(_,_,_,_,_)
     | Ast0.TypeOfExpr(_,_,_,_) | Ast0.TypeOfType(_,_,_,_)
     | Ast0.TypeName(_) | Ast0.AutoType(_) | Ast0.MetaType(_,_,_) ->
         Ast.Type(allminus,[],rewrap t no_isos (base_typeC allminus t))
@@ -599,10 +618,11 @@ and base_typeC allminus t =
       Ast.Decimal(mcode dec,mcode lp,expression length,
 		  get_option mcode comma,get_option expression precision_opt,
 		  mcode rp)
-  | Ast0.EnumName(kind,name) ->
-      Ast.EnumName(mcode kind,get_option ident name)
-  | Ast0.EnumDef(ty,lb,ids,rb) ->
-      Ast.EnumDef(typeC allminus ty,mcode lb,enum_decl_dots ids,mcode rb)
+  | Ast0.EnumName(kind,key,name) ->
+      Ast.EnumName(mcode kind,get_option mcode key,get_option ident name)
+  | Ast0.EnumDef(ty,base,lb,ids,rb) ->
+      Ast.EnumDef(typeC allminus ty,get_option (enum_base allminus) base,
+		  mcode lb, enum_decl_dots ids, mcode rb)
   | Ast0.StructUnionName(kind,name) ->
       Ast.StructUnionName(mcode kind,get_option ident name)
   | Ast0.StructUnionDef(ty,lb,decls,rb) ->
@@ -758,6 +778,11 @@ and annotated_field bef d =
 
 and field_dots l = dots (annotated_field None) l
 
+and enum_base allminus (tdd, typ) =
+  let tdd = mcode tdd in
+  let typ = typeC allminus typ in
+  (tdd, typ)
+
 and enum_decl d =
   rewrap d (do_isos (Ast0.get_iso d))
     (match Ast0.unwrap d with
@@ -863,9 +888,7 @@ and designator = function
 and parameterTypeDef p =
   rewrap p no_isos
     (match Ast0.unwrap p with
-      Ast0.VoidParam(ty,attr) ->
-        Ast.VoidParam(typeC false ty,List.map attribute attr)
-    | Ast0.Param(ty,midattr,id,attr) ->
+      Ast0.Param(ty,midattr,id,attr) ->
 	let allminus = check_allminus.VT0.combiner_rec_parameter p in
 	Ast.Param(typeC allminus ty,List.map attribute midattr,get_option ident id,List.map attribute attr)
     | Ast0.MetaParam(name,cstr,_) ->

@@ -231,6 +231,20 @@ let rec expression e =
           mcode print_string szf;
 	  mcode print_string_box lp; typeC ty; close_box();
 	  mcode print_string rp
+      | Ast0.Delete(dlt,exp) ->
+	  mcode print_string dlt; print_string " "; expression exp
+      | Ast0.DeleteArr(dlt,lb,rb,exp) ->
+	  mcode print_string dlt; print_string " "; mcode print_string lb; mcode print_string rb; print_string " ";
+	  expression exp
+      | Ast0.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt) ->
+	  mcode print_string nw;
+	  print_string " ";
+	  print_option (print_args true) pp_opt;
+	  print_option (function e -> mcode print_string e) lp_opt;
+	  typeC ty;
+	  print_option (function e -> mcode print_string e) rp_opt;
+	  print_string " ";
+	  print_option (print_args false) args_opt;
       | Ast0.TypeExp(ty) -> typeC ty
       | Ast0.Constructor(lp,ty,rp,init) ->
 	  mcode print_string_box lp; typeC ty; close_box();
@@ -268,6 +282,13 @@ let rec expression e =
 	  statement "" asstm)
 
 and expression_dots x = dots (function _ -> ()) expression x
+
+and print_args putspace (lp,args,rp) =
+  mcode print_string lp;
+  expression_dots args;
+  mcode print_string rp;
+  if putspace then
+    print_string " "
 
 and string_fragment e =
   match Ast0.unwrap e with
@@ -345,11 +366,20 @@ and typeC t =
 	  print_option (mcode print_string) comma;
 	  print_option expression precision_opt;
 	  mcode print_string rp
-      | Ast0.EnumName(kind,name) ->
+      | Ast0.EnumName(kind,key,name) ->
 	  mcode print_string kind;
+	  print_string " ";
+	  print_option (mcode U.structUnion) key;
 	  print_option (function x -> ident x; print_string " ") name
-      | Ast0.EnumDef(ty,lb,ids,rb) ->
-	  typeC ty; mcode print_string lb;
+      | Ast0.EnumDef(ty,base,lb,ids,rb) ->
+	  typeC ty;
+	  print_option
+	    (function (td, ty) ->
+	      mcode print_string td;
+	      print_string " ";
+	      typeC ty)
+	    base;
+	  mcode print_string lb;
 	  dots force_newline enum_decl ids;
 	  mcode print_string rb
       | Ast0.StructUnionName(kind,name) ->
@@ -552,10 +582,7 @@ and parameterTypeDef p =
   print_context p
     (function _ ->
       match Ast0.unwrap p with
-        Ast0.VoidParam(ty,attr) ->
-          typeC ty;
-          print_attribute_list attr;
-      | Ast0.Param(ty,midattr,Some id,attr) ->
+        Ast0.Param(ty,midattr,Some id,attr) ->
           print_named_type ty midattr id;
           print_attribute_list attr;
       | Ast0.Param(ty,midattr,None,attr) ->

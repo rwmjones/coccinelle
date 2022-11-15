@@ -174,6 +174,8 @@ let rec constraints_to_buffer ~rn buffer cstr =
     Ast.CstrTrue | Ast.CstrSub [] -> ()
   | Ast.CstrFalse ->
       failwith "Ast_cocci.string_of_constraints: no syntax for Ast.CstrFalse"
+  | Ast.CstrExit ->
+      failwith "Ast_cocci.string_of_constraints: no syntax for Ast.CstrExit"
   | Ast.CstrAnd list -> ignore (List.fold_left (print_sub " && ") true list)
   | Ast.CstrOr list ->
       begin
@@ -269,7 +271,7 @@ let types ~rn = function
               get_meta_id_opt acc
                 (Common.default None Ast_cocci.ident_of_expression_opt nm2) in
             acc
-        | Ast.EnumName (_, Some n)
+        | Ast.EnumName (_, _, Some n)
         | Ast.StructUnionName(_, Some n) -> get_meta_id acc n
         | Ast.SignedT (_, Some t) -> get_meta_type acc t
         | Ast.Pointer (t, _)
@@ -565,7 +567,7 @@ let metavar_combiner rn =
     | Ast0.FormatFragment(_, format) ->
       (match Ast0.unwrap format with
         | Ast0.MetaFormat(mc, idconstr) ->
-            let constr = constraints rn idconstr in
+            let constr = constraints ~rn:rn idconstr in
             meta_mc_format ~mc ~typ:"format " ~constr
         | _ -> fn v
        )

@@ -202,6 +202,24 @@ let visitor mode bind option_default
 	    let (ty_n,ty) = typeC ty in
             let (rp_n,rp) = string_mcode rp in
 	    (multibind [szf_n;lp_n;ty_n;rp_n], Ast0.SizeOfType(szf,lp,ty,rp))
+	| Ast0.Delete(dlt, exp) ->
+	    let (dlt_n,dlt) = string_mcode dlt in
+	    let (exp_n,exp) = expression exp in
+	    (multibind [dlt_n;exp_n],Ast0.Delete(dlt,exp))
+	| Ast0.DeleteArr(dlt,lb,rb,exp) ->
+	    let (dlt_n,dlt) = string_mcode dlt in
+	    let (lb_n,lb) = string_mcode lb in
+            let (rb_n,rb) = string_mcode rb in
+	    let (exp_n,exp) = expression exp in
+	    (multibind [dlt_n;lb_n;rb_n;exp_n], Ast0.DeleteArr(dlt,lb,rb,exp))
+	| Ast0.New(nw,pp_opt,lp2_opt,ty,rp2_opt,args_opt) ->
+	    let (nw_n,nw) = string_mcode nw in
+	    let (pp_opt_n, pp_opt) = get_option argslist pp_opt in
+	    let (lp2_n,lp2) = get_option string_mcode lp2_opt in
+	    let (ty_n,ty) = typeC ty in
+	    let (rp2_n,rp2) = get_option string_mcode rp2_opt in
+	    let (args_n, args) = get_option argslist args_opt in
+	    (multibind [nw_n;pp_opt_n;lp2_n;ty_n;rp2_n;args_n], Ast0.New(nw,pp_opt,lp2,ty,rp2,args_opt))
 	| Ast0.TypeExp(ty) ->
 	    let (ty_n,ty) = typeC ty in
 	    (ty_n,Ast0.TypeExp(ty))
@@ -253,7 +271,11 @@ let visitor mode bind option_default
 	    let (asstm_n,asstm) = statement asstm in
 	    (bind exp_n asstm_n, Ast0.AsSExpr(exp,asstm))) in
     exprfn all_functions k e
-
+  and argslist (lp,args,rp) =
+    let (lp_n,lp) = string_mcode lp in
+    let (args_n, args) = expression_dots args in
+    let (rp_n,rp) = string_mcode rp in
+    (multibind [lp_n; args_n; rp_n], (lp,args,rp))
   and string_fragment e =
     let k e =
       rewrap e
@@ -358,16 +380,18 @@ let visitor mode bind option_default
 	    let (rp_n,rp) = string_mcode rp in
 	    (multibind [dec_n; lp_n; length_n; comma_n; precision_n; rp_n],
 	     Ast0.Decimal(dec,lp,length,comma,precision_opt,rp))
-	| Ast0.EnumName(kind,name) ->
+	| Ast0.EnumName(kind,key,name) ->
 	    let (kind_n,kind) = string_mcode kind in
+	    let (key_n, key) = get_option struct_mcode key in
 	    let (name_n,name) = get_option ident name in
-	    (bind kind_n name_n, Ast0.EnumName(kind,name))
-	| Ast0.EnumDef(ty,lb,ids,rb) ->
+	    (multibind [kind_n;key_n;name_n], Ast0.EnumName(kind,key,name))
+	| Ast0.EnumDef(ty,base,lb,ids,rb) ->
 	    let (ty_n,ty) = typeC ty in
+	    let (base_n, base) = get_option enum_base base in
 	    let (lb_n,lb) = string_mcode lb in
 	    let (ids_n,ids) = enum_decl_dots ids in
 	    let (rb_n,rb) = string_mcode rb in
-	    (multibind [ty_n;lb_n;ids_n;rb_n], Ast0.EnumDef(ty,lb,ids,rb))
+	    (multibind [ty_n;lb_n;ids_n;rb_n], Ast0.EnumDef(ty,base,lb,ids,rb))
 	| Ast0.StructUnionName(kind,name) ->
 	    let (kind_n,kind) = struct_mcode kind in
 	    let (name_n,name) = get_option ident name in
@@ -736,6 +760,12 @@ let visitor mode bind option_default
 	    let (n,decl) = field decl in (n,Ast0.OptField(decl))) in
     fieldfn all_functions k d
 
+  and enum_base base =
+    let (tdd, typ) = base in
+    let (tdd_n, tdd) = string_mcode tdd in
+    let (typ_n, typ) = typeC typ in
+    ((bind tdd_n typ_n), (tdd, typ))
+
   and enum_decl d =
     let k d =
       rewrap d
@@ -835,11 +865,7 @@ let visitor mode bind option_default
     let k p =
       rewrap p
 	(match Ast0.unwrap p with
-	  Ast0.VoidParam(ty, attrs) ->
-	    let (ty_n,ty) = typeC ty in
-	    let (attr_n,attr) = map_split_bind attribute attrs in
-            (bind ty_n attr_n,Ast0.VoidParam(ty, attrs))
-	| Ast0.Param(ty,midattrs,Some id,attrs) ->
+	  Ast0.Param(ty,midattrs,Some id,attrs) ->
             let (((ty_mid_id_n,ty),midattr),id) = named_type ty midattrs id in
 	    let (attr_n,attr) = map_split_bind attribute attrs in
 	    (bind ty_mid_id_n attr_n, Ast0.Param(ty,midattr,Some id,attr))

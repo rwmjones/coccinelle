@@ -136,7 +136,8 @@ behavior.  Using \NT{disable-iso} with the given name disables this behavior.
   register, or extern), matches a function declaration or variable
   declaration with any visibility or storage, respectively.
 \item \KW{optional\_qualifier}: This is similar to \KW{optional\_storage},
-  except that here it is the qualifier (i.e., const or volatile) that does
+  except that here it is the qualifier (i.e., const or volatile) or
+  sign qualifier (only signed) that does
   not have to be specified in the SmPL code, but may be present in the C code.
 \item \KW{optional\_attributes}: This is also similar to
   \KW{optional\_storage}, except that here it is an attribute (e.g.,
@@ -330,7 +331,7 @@ metavariables (e.g. {\bf expression}).
 
 A {\bf type} matches a type appearing in code whether it is in the declaration
 of a function, a variable, in a cast or anywhere else where it is explicitly a
-type. It also matches a type name defined by a {\bf typedef}
+type. It also matches a type name defined by a {\bf typedef}.
 
 A {\bf statement} matches anything that falls into the statement definition of
 the C99 standard.
@@ -362,16 +363,16 @@ function, or generates side effects is matched as en expression.
 It is possible to specify some type information using {\bf enum}, {\bf struct},
 or {\bf union}, and/or a pointer level using {\tt *} to restrict the types of
 expressions that can be matched.
-It is possible to only match expressions of a specific \NT{ctype} or a set of
+It is possible to only match expressions of a specific \NT{type} or a set of
 them with a pointer level using {\tt *} by writing these instead of the
-{\bf expression} designator pattern. One can also specify the matched
+{\bf expression} designator pattern. One can also specify that the matched
 expression must be of array type by adding brackets after the initial type
 specification.
 The \NT{ctype} and \NT{ctypes} nonterminals are used by both the grammar of
 metavariable declarations and the grammar of transformations, and are
 defined on page~\pageref{types}.
 
-A {\bf constant} metavariabe matches a constant in the code, such as 27. It also
+A {\bf constant} metavariable matches a constant in the code, such as 27. It also
 considers an uppercase identifier as a constant as well, because the names given
 to macros in Linux usually have this form.
 
@@ -1787,7 +1788,7 @@ in a concise way.
   \RULE{\rt{dot\_expr}}
   \CASE{\NT{EXPR}\mth{(}\NT{dot\_expr}\mth{)}}
   \CASE{\NT{NEST}\mth{(}\NT{dot\_expr}, \NT{exp\_whencode}\mth{)}}
-  \CASE{...~\opt{\NT{exp\_whencode}}}
+  \CASE{...}
 
   \RULE{\rt{EXPR}\mth{(}\rt{exp}\mth{)}}
   \CASE{\NT{exp} \NT{assign\_op} \NT{exp}}

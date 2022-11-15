@@ -144,6 +144,7 @@ and 'a wrap3 = 'a * il (* * evotype*)
  *)
 and name =
    | RegularName of string wrap
+   | Operator of bool wrap
    | CppConcatenatedName of (string wrap) wrap2 (* the ## separators *) list
    (* normally only used inside list of things, as in parameters or arguments
     * in which case, cf cpp-manual, it has a special meaning *)
@@ -189,10 +190,10 @@ and fullType = typeQualifier * typeC
   | Decimal         of constExpression * constExpression option
   | FunctionType    of functionType
 
-  | Enum            of string option * enumType
+  | EnumDef         of fullType * fullType (*enum_base*) option * enumType
   | StructUnion     of structUnion * string option * base_class wrap2 list (* C++ *) * structType (* new scope *)
 
-  | EnumName        of string
+  | EnumName        of structUnion option * string option
   | StructUnionName of structUnion * string
 
   | TypeName   of name * fullType option (* semantic: filled later *)
@@ -216,9 +217,9 @@ and fullType = typeQualifier * typeC
   | TypeOfExpr of expression
   | TypeOfType of fullType
   | AutoType (* c++ >= 11 *)
+  | TemplateType of name * argument wrap2 (* , *) list
 
   (* cppext: IfdefType TODO *)
-
 (* -------------------------------------- *)
      and  baseType = Void
                    | IntType   of intType
@@ -302,7 +303,7 @@ and fullType = typeQualifier * typeC
 
 
 and typeQualifier = typeQualifierbis wrap
-and typeQualifierbis = {const: bool; volatile: bool}
+and typeQualifierbis = {const: bool; volatile: bool; restrict: bool}
 
 (* gccext: cppext: *)
 and attribute = attributebis wrap
@@ -368,14 +369,13 @@ and expression = (expressionbis * exp_info ref (* semantic: *)) wrap3
   | ParenExpr of expression
 
   (* for C++: *)
-  | New of (argument wrap2 (* , *) list) option * argument
+  | New of (argument wrap2 (* , *) list) option * fullType * (argument wrap2 (* , *) list) option
   | Delete of bool (* true if [] *) * expression
 
   (* CPP [defined] operator, e.g. #if defined(A) *)
   | Defined of name
 
   (* cppext: IfdefExpr TODO *)
-
   (* cppext: normally just expression *)
   and argument = (expression, weird_argument) Common.either
    and weird_argument =
@@ -655,10 +655,15 @@ and definition = definitionbis wrap (* ( ) { } fakestart sto *)
 
 and base_class = base_class_bis wrap
   and base_class_bis =
-    ClassName of name
-  | CPublic of name
-  | CProtected of name
-  | CPrivate of name
+    ClassName of base_class_name
+  | CPublic of base_class_name
+  | CProtected of base_class_name
+  | CPrivate of base_class_name
+
+and base_class_name = base_class_name_bis wrap
+  and base_class_name_bis =
+    BaseClassName of name
+  | TemplateClassName of name * argument wrap2 (* , *) list
 
 (* ------------------------------------------------------------------------- *)
 (* cppext: cpp directives, #ifdef, #define and #include body *)
@@ -816,6 +821,7 @@ and toplevel =
 
   (* c++ *)
   | Namespace of toplevel list * il
+  | TemplateDefinition of parameterType wrap2 list * toplevel * il
 
 (* ------------------------------------------------------------------------- *)
 and program = toplevel list
@@ -827,6 +833,8 @@ and program = toplevel list
  * we need to decorate each token with some cocci code AND the environment
  * for this cocci code.
  *)
+and newlines = Keep | Compress
+
 and metavars_binding = (Ast_cocci.meta_name, metavar_binding_kind) assoc
   and metavar_binding_kind =
   | MetaIdVal        of string
@@ -842,7 +850,7 @@ and metavars_binding = (Ast_cocci.meta_name, metavar_binding_kind) assoc
 
   | MetaTypeVal      of fullType
   | MetaInitVal      of initialiser
-  | MetaInitListVal  of initialiser wrap2 list
+  | MetaInitListVal  of newlines * initialiser wrap2 list
   | MetaDeclVal      of declaration * declaration
   | MetaFieldVal     of field
   | MetaFieldListVal of field list
@@ -916,7 +924,7 @@ and com = comment list ref
 (*****************************************************************************)
 (* Some constructors *)
 (*****************************************************************************)
-let nullQualif = ({const=false; volatile= false}, [])
+let nullQualif = ({const=false; volatile= false; restrict= false}, [])
 let nQ = nullQualif
 
 let defaultInt = (BaseType (IntType (Si (Signed, CInt))))
@@ -1376,6 +1384,9 @@ let s_of_attr attr =
 let str_of_name ident =
   match ident with
   | RegularName (s,ii) -> s
+  | Operator(space_needed,ii) ->
+      "operator" ^ (if space_needed then " " else "") ^
+      (String.concat "" (List.map str_of_info (List.tl ii)))
   | CppConcatenatedName xs ->
       xs +> List.map (fun (x,iiop) -> unwrap x) +> String.concat "##"
   | CppVariadicName (s, ii) -> "##" ^ s
@@ -1387,6 +1398,7 @@ let str_of_name ident =
 let get_s_and_ii_of_name name =
   match name with
   | RegularName (s, iis) -> s, iis
+  | Operator (space_needed,iis) -> str_of_name name, iis
   | CppIdentBuilder ((s, iis), xs) -> s, iis
   | CppVariadicName (s,iis)  ->
       let (iop, iis) = Common.tuple_of_list2 iis in
@@ -1478,6 +1490,7 @@ let string_of_toplevel = function
   | NotParsedCorrectly _ -> "NotParsedCorrectly"
   | FinalDef _ -> "FinalDef"
   | Namespace _ -> "Namespace"
+  | TemplateDefinition _ -> "TemplateDefinition"
 
 let string_of_inc_file = function
   | Local lst -> "local://" ^ (String.concat "/" lst)

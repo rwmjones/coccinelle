@@ -19,6 +19,7 @@ and 'a wrap2 = 'a * il
 and 'a wrap3 = 'a * il
 and name =
     RegularName of string wrap
+  | Operator of bool wrap
   | CppConcatenatedName of string wrap wrap2 list
   | CppVariadicName of string wrap
   | CppIdentBuilder of string wrap * string wrap wrap2 list
@@ -31,10 +32,10 @@ and typeCbis =
   | Array of constExpression option * fullType
   | Decimal of constExpression * constExpression option
   | FunctionType of functionType
-  | Enum of string option * enumType
+  | EnumDef of fullType * fullType option * enumType
   | StructUnion of
       structUnion * string option * base_class wrap2 list (* C++ *) * structType
-  | EnumName of string
+  | EnumName of structUnion option * string option
   | StructUnionName of structUnion * string
   | TypeName of name * fullType option
   | FieldType of fullType * name * constExpression option
@@ -42,6 +43,7 @@ and typeCbis =
   | TypeOfExpr of expression
   | TypeOfType of fullType
   | AutoType (* c++ >= 11 *)
+  | TemplateType of name * argument wrap2 (* , *) list (* C++ *)
 and baseType =
     Void
   | IntType of intType
@@ -84,7 +86,7 @@ and parameterType = {
   p_endattr : attribute list;
 }
 and typeQualifier = typeQualifierbis wrap
-and typeQualifierbis = { const : bool; volatile : bool; }
+and typeQualifierbis = { const : bool; volatile : bool; restrict : bool; }
 and attribute = attributebis wrap
 and attributebis = Attribute of attr_arg | GccAttribute of argument wrap2 list
 and attr_arg = attr_arg_bis wrap
@@ -118,7 +120,7 @@ and expressionbis =
   | StatementExpr of compound wrap
   | Constructor of fullType * initialiser
   | ParenExpr of expression
-  | New of argument wrap2 list option * argument
+  | New of (argument wrap2 list) option * fullType * (argument wrap2 list) option
   | Delete of bool (* true if [] *) * expression
   | Defined of name
 and argument = (expression, weird_argument) Common.either
@@ -260,10 +262,15 @@ and definitionbis = {
 
 and base_class = base_class_bis wrap
   and base_class_bis =
-    ClassName of name
-  | CPublic of name
-  | CProtected of name
-  | CPrivate of name
+    ClassName of base_class_name
+  | CPublic of base_class_name
+  | CProtected of base_class_name
+  | CPrivate of base_class_name
+
+and base_class_name = base_class_name_bis wrap
+  and base_class_name_bis =
+    BaseClassName of name
+  | TemplateClassName of name * argument wrap2 (* , *) list
 
 and cpp_directive =
     Define of define
@@ -326,9 +333,11 @@ and toplevel =
   | NotParsedCorrectly of il
   | FinalDef of info
   | Namespace of toplevel list * il
+  | TemplateDefinition of parameterType wrap2 list * toplevel * il
 and program = toplevel list
 and metavars_binding =
     (Ast_cocci.meta_name, metavar_binding_kind) Common.assoc
+and newlines = Keep | Compress
 and metavar_binding_kind =
     MetaIdVal of string
   | MetaFuncVal of string
@@ -339,7 +348,7 @@ and metavar_binding_kind =
   | MetaParamListVal of parameterType wrap2 list
   | MetaTypeVal of fullType
   | MetaInitVal of initialiser
-  | MetaInitListVal of initialiser wrap2 list
+  | MetaInitListVal of newlines * initialiser wrap2 list
   | MetaDeclVal of declaration * declaration
   | MetaFieldVal of field
   | MetaFieldListVal of field list

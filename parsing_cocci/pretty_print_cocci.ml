@@ -259,6 +259,20 @@ let rec expression e =
       mcode print_string sizeof;
       mcode print_string_box lp; fullType ty; close_box();
       mcode print_string rp
+  | Ast.Delete(dlt,exp) ->
+      mcode print_string dlt; print_string " "; expression exp
+  | Ast.DeleteArr(dlt,lb,rb,exp) ->
+      mcode print_string dlt; print_string " "; mcode print_string lb; mcode print_string rb; print_string " ";
+      expression exp
+  | Ast.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt) ->
+      mcode print_string nw;
+      print_string " ";
+      print_option print_args pp_opt;
+      print_option (function e -> mcode print_string e) lp_opt;
+      fullType ty;
+      print_option (function e -> mcode print_string e) rp_opt;
+      print_string " ";
+      print_option print_args args_opt;
   | Ast.TypeExp(ty) -> fullType ty
   | Ast.Constructor(lp,ty,rp,init) ->
       mcode print_string_box lp; fullType ty; close_box();
@@ -284,6 +298,12 @@ let rec expression e =
       mcode print_string dots; print_string "   when != "; expression whencode
   | Ast.Edots(dots,None) -> mcode print_string dots
   | Ast.OptExp(exp) -> print_string "?"; expression exp
+
+and print_args (lp,args,rp) =
+  mcode print_string lp;
+  dots (function _ -> ()) expression args;
+  mcode print_string rp;
+  print_string " ";
 
 and string_fragment e =
   match Ast.unwrap e with
@@ -498,11 +518,15 @@ and typeC ty =
       print_option (mcode print_string) comma;
       print_option expression precision_opt;
       mcode print_string rp
-  | Ast.EnumName(kind,name) ->
+  | Ast.EnumName(kind,key,name) ->
       mcode print_string kind;
+      print_string " ";
+      print_option (mcode structUnion) key;
       print_option (function x -> ident x; print_string " ") name
-  | Ast.EnumDef(ty,lb,ids,rb) ->
-      fullType ty; mcode print_string lb;
+  | Ast.EnumDef(ty,base,lb,ids,rb) ->
+      fullType ty;
+      print_option enum_base base;
+      mcode print_string lb;
       dots force_newline enum_decl ids;
       mcode print_string rb
   | Ast.StructUnionName(kind,name) ->
@@ -667,6 +691,10 @@ and enum_decl d =
       mcode print_string dots; print_string "   when != "; enum_decl whencode
   | Ast.EnumDots(dots,None) -> mcode print_string dots
 
+and enum_base (td, ty) =
+  mcode print_string td;
+  print_string " ";
+  fullType ty
 (* --------------------------------------------------------------------- *)
 (* Initialiser *)
 
@@ -717,10 +745,7 @@ and designator = function
 
 and parameterTypeDef p =
   match Ast.unwrap p with
-    Ast.VoidParam(ty,attr) ->
-      fullType ty;
-      print_attribute_list attr
-  | Ast.Param(ty,midattr,Some id,attr) ->
+    Ast.Param(ty,midattr,Some id,attr) ->
       print_named_type ty midattr (fun _ -> ident id);
       print_attribute_list attr
   | Ast.Param(ty,midattr,None,attr) ->
@@ -1311,6 +1336,10 @@ let rule_elem_to_string x =
 let ident_to_string x =
   print_newlines_disj := true;
   Common.format_to_string (function _ -> ident x)
+
+let expression_to_string x =
+  print_newlines_disj := true;
+  Common.format_to_string (function _ -> expression x)
 
 let unparse_to_string x =
   print_newlines_disj := true;

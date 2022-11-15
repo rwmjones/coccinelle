@@ -440,6 +440,7 @@ let info_of_tok = function
   | Tenum                (i) -> i
   | Tdecimal             (i) -> i
   | Texec                (i) -> i
+  | Ttemplate            (i) -> i
   | Ttypedef             (i) -> i
   | Tunion               (i) -> i
   | Tcpp_struct          (i) -> i
@@ -468,6 +469,9 @@ let info_of_tok = function
   | Tprivate             (i) -> i
   | Tprotected           (i) -> i
   | Tpublic              (i) -> i
+  | Toperator            (i) -> i
+  | TTemplateStart       (i) -> i
+  | TTemplateEnd         (i) -> i
   | Tdefined             (i) -> i
   | TOParCplusplusInit   (i) -> i
 
@@ -631,6 +635,7 @@ let visitor_info_of_tok f = function
   | Tenum                (i) -> Tenum                (f i)
   | Tdecimal             (i) -> Tdecimal             (f i)
   | Texec                (i) -> Texec                (f i)
+  | Ttemplate            (i) -> Ttemplate            (f i)
   | Ttypedef             (i) -> Ttypedef             (f i)
   | Tunion               (i) -> Tunion               (f i)
   | Tcpp_struct          (i) -> Tcpp_struct          (f i)
@@ -659,6 +664,9 @@ let visitor_info_of_tok f = function
   | Tprivate             (i) -> Tprivate             (f i)
   | Tprotected           (i) -> Tprotected           (f i)
   | Tpublic              (i) -> Tpublic              (f i)
+  | Toperator            (i) -> Toperator            (f i)
+  | TTemplateStart       (i) -> TTemplateStart       (f i)
+  | TTemplateEnd         (i) -> TTemplateEnd         (f i)
   | Tdefined             (i) -> Tdefined             (f i)
   | TOParCplusplusInit   (i) -> TOParCplusplusInit   (f i)
   | EOF                  (i) -> EOF                  (f i)
@@ -764,6 +772,7 @@ let string_of_token = function
   | Tenum _ -> "Tenum"
   | Tdecimal _ -> "Tdecimal"
   | Texec _ -> "Texec"
+  | Ttemplate _ -> "Ttemplate"
   | Tbreak _ -> "Tbreak"
   | Telse _ -> "Telse"
   | Tswitch _ -> "Tswitch"
@@ -782,6 +791,9 @@ let string_of_token = function
   | Tprivate _ -> "Tprivate"
   | Tprotected _ -> "Tprotected"
   | Tpublic _ -> "Tpublic"
+  | Toperator _ -> "Toperator"
+  | TTemplateStart _ -> "TTemplateStart"
+  | TTemplateEnd _ -> "TTemplateEnd"
   | Tdefined _ -> "Tdefined"
   | TOParCplusplusInit _ -> "TOParCplusplusInit"
   | Tnamespace _ -> "Tnamespace"

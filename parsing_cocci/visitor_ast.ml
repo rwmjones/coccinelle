@@ -217,6 +217,24 @@ let combiner bind option_default
 	  let lty = fullType ty in
 	  let lrp = string_mcode rp in
 	  multibind [lszf; llp; lty; lrp]
+      | Ast.Delete(dlt,exp) ->
+	  let ldlt = string_mcode dlt in
+	  let lexp = expression exp in
+	  bind ldlt lexp
+      | Ast.DeleteArr(dlt,lb,rb,exp) ->
+	  let ldlt = string_mcode dlt in
+	  let llb = string_mcode lb in
+	  let lrb = string_mcode rb in
+	  let lexp = expression exp in
+	  multibind [ldlt; llb; lrb; lexp]
+      | Ast.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt) ->
+	  let lnw = string_mcode nw in
+	  let lpp_opt = get_option argslist pp_opt in
+	  let llp = get_option string_mcode lp_opt in
+	  let lty = fullType ty in
+	  let lrp = get_option string_mcode rp_opt in
+	  let largs_opt = get_option argslist args_opt in
+          multibind [lnw; lpp_opt; llp; lty; lrp; largs_opt]
       | Ast.TypeExp(ty) -> fullType ty
       | Ast.Constructor(lp,ty,rp,init) ->
 	  let llp = string_mcode lp in
@@ -250,6 +268,12 @@ let combiner bind option_default
 	  bind ldots lwhncode
       | Ast.OptExp(exp) -> expression exp in
     exprfn all_functions k e
+
+  and argslist (lp,args,rp) =
+    let lp = string_mcode lp in
+    let args = expression_dots args in
+    let rp = string_mcode rp in
+    multibind [lp; args; rp]
 
   and assignOp op =
     let k e =
@@ -388,16 +412,18 @@ let combiner bind option_default
 	  let lprecision_opt = get_option expression precision_opt in
 	  let lrp = string_mcode rp in
 	  multibind [ldec; llp; llength; lcomma; lprecision_opt; lrp]
-      | Ast.EnumName(kind,name) ->
+      | Ast.EnumName(kind,key,name) ->
 	  let lkind = string_mcode kind in
+	  let lkey = get_option struct_mcode key in
 	  let lname = get_option ident name in
-	  bind lkind lname
-      | Ast.EnumDef(ty,lb,ids,rb) ->
+	  multibind [lkind; lkey; lname]
+      | Ast.EnumDef(ty,base,lb,ids,rb) ->
 	  let lty = fullType ty in
+	  let lbase = get_option enum_base base in
 	  let llb = string_mcode lb in
 	  let lids = enum_decl_dots ids in
 	  let lrb = string_mcode rb in
-	  multibind [lty; llb; lids; lrb]
+	  multibind [lty; lbase; llb; lids; lrb]
       | Ast.StructUnionName(kind,name) ->
 	  let lkind = struct_mcode kind in
 	  let lname = get_option ident name in
@@ -569,6 +595,11 @@ let combiner bind option_default
 	bind ldots lwhncode in
     enum_declfn all_functions k d
 
+  and enum_base (td,ty) =
+    let ltd = string_mcode td in
+    let lty = fullType ty in
+    bind ltd lty
+
   and initialiser i =
     let k i =
       match Ast.unwrap i with
@@ -629,11 +660,7 @@ let combiner bind option_default
   and parameterTypeDef p =
     let k p =
       match Ast.unwrap p with
-        Ast.VoidParam(ty,attr) ->
-          let lty = fullType ty in
-          let lattr = multibind (List.map attribute attr) in
-          bind lty lattr
-      | Ast.Param(ty,midattr,Some id,attr) ->
+        Ast.Param(ty,midattr,Some id,attr) ->
           let lid = named_type ty id in
 	  let lmidattr = multibind (List.map attribute midattr) in
           let lattr = multibind (List.map attribute attr) in
@@ -1254,6 +1281,24 @@ let rebuilder
 	    let lty = fullType ty in
 	    let lrp = string_mcode rp in
 	    Ast.SizeOfType(lszf, llp, lty, lrp)
+	| Ast.Delete(dlt,exp) ->
+	    let ldlt = string_mcode dlt in
+	    let lexp = expression exp in
+	    Ast.Delete(ldlt, lexp)
+	| Ast.DeleteArr(dlt,lb,rb,exp) ->
+	    let ldlt = string_mcode dlt in
+	    let llb = string_mcode lb in
+	    let lrb = string_mcode rb in
+	    let lexp = expression exp in
+	    Ast.DeleteArr(ldlt, llb, lrb, lexp)
+	| Ast.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt) ->
+	  let lnw = string_mcode nw in
+	  let lpp_opt = get_option argslist pp_opt in
+	  let llp_opt = get_option string_mcode lp_opt in
+	  let lty = fullType ty in
+	  let lrp_opt = get_option string_mcode rp_opt in
+	  let largs_opt = get_option argslist args_opt in
+	  Ast.New(lnw,lpp_opt,llp_opt,lty,lrp_opt,largs_opt)
 	| Ast.TypeExp(ty) -> Ast.TypeExp(fullType ty)
 	| Ast.Constructor(lp,ty,rp,init) ->
 	    let llp = string_mcode lp in
@@ -1292,6 +1337,12 @@ let rebuilder
 	    Ast.Edots(ldots, lwhncode)
 	| Ast.OptExp(exp) -> Ast.OptExp(expression exp)) in
     exprfn all_functions k e
+
+  and argslist (lp,args,rp) =
+    let lp = string_mcode lp in
+    let args = expression_dots args in
+    let rp = string_mcode rp in
+    (lp,args,rp)
 
   and string_fragment e =
     let k e =
@@ -1395,16 +1446,18 @@ let rebuilder
 	    let lprecision_opt = get_option expression precision_opt in
 	    let lrp = string_mcode rp in
 	  Ast.Decimal(ldec, llp, llength, lcomma, lprecision_opt, lrp)
-	| Ast.EnumName(kind,name) ->
+	| Ast.EnumName(kind,key,name) ->
 	    let lkind = string_mcode kind in
+	    let lkey = get_option struct_mcode key in
 	    let lname = get_option ident name in
-	    Ast.EnumName(lkind, lname)
-	| Ast.EnumDef(ty,lb,ids,rb) ->
+	    Ast.EnumName(lkind, lkey, lname)
+	| Ast.EnumDef(ty,base,lb,ids,rb) ->
 	    let lty = fullType ty in
+	    let lbase = get_option enum_base base in
 	    let llb = string_mcode lb in
 	    let lids = enum_decl_dots ids in
 	    let lrb = string_mcode rb in
-	    Ast.EnumDef (lty, llb, lids, lrb)
+	    Ast.EnumDef (lty, lbase, llb, lids, lrb)
 	| Ast.StructUnionName(kind,name) ->
 	    let lkind = struct_mcode kind in
 	    let lname = get_option ident name in
@@ -1576,6 +1629,11 @@ let rebuilder
 	  Ast.EnumDots(ldots, lwhncode)) in
     enum_declfn all_functions k d
 
+  and enum_base (td,ty) =
+    let ltd = string_mcode td in
+    let lty = fullType ty in
+    (ltd, lty)
+
   and initialiser i =
     let k i =
       Ast.rewrap i
@@ -1641,9 +1699,7 @@ let rebuilder
     let k p =
       Ast.rewrap p
 	(match Ast.unwrap p with
-	  Ast.VoidParam(ty,attr) ->
-            Ast.VoidParam(fullType ty,List.map attribute attr)
-	| Ast.Param(ty,midattr,id,attr) ->
+	  Ast.Param(ty,midattr,id,attr) ->
             Ast.Param
               (fullType ty,List.map attribute midattr, get_option ident id,List.map attribute attr)
 	| Ast.MetaParam(name,constraints,keep,inherited) ->

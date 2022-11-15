@@ -230,7 +230,7 @@ let inline_id aft = function
 
 %token<Data.clt> Tchar Tshort Tint Tdouble Tfloat Tcomplex Tlong
 %token<Data.clt> Tsize_t Tssize_t Tptrdiff_t
-%token<Data.clt> Tvoid Tstruct Tunion Tenum
+%token<Data.clt> Tvoid Tstruct Tunion Tenum Tclass
 %token<Data.clt> Tunsigned Tsigned
 %token<Data.clt> TautoType
 
@@ -240,7 +240,7 @@ let inline_id aft = function
 
 %token <Data.clt> TVAEllipsis
 %token <Data.clt> TIf TElse TWhile TFor TDo TSwitch TCase TDefault TReturn
-%token <Data.clt> TBreak TContinue TGoto TSizeof TTypeof TFunDecl TFunProto
+%token <Data.clt> TBreak TContinue TGoto TSizeof TTypeof TFunDecl TFunProto TNew Tdelete
 %token <Data.clt> Tdecimal Texec
 %token <string * Data.clt> TIdent TTypeId TDeclarerId TIteratorId TSymId
 %token <Ast_cocci.added_string * Data.clt> TDirective
@@ -506,14 +506,13 @@ metadec:
   ar=arity ispure=pure kindfn=metakind
   ids=comma_list(pure_ident_or_meta_ident_with_constraints) TMPtVirg
     { Parse_aux.create_metadec_with_constraints ar ispure kindfn ids }
-| ar=arity ispure=pure kindfn=metakind_bitfield bf=ioption(bitfield)
+| ar=arity ispure=pure kindfn=metakind_bitfield_only_signed bf=bitfield
   ids=comma_list(pure_ident_or_meta_ident_with_constraints) TMPtVirg
-    { match bf with
-      None ->
-	Parse_aux.create_metadec_with_constraints ar ispure (kindfn None) ids
-    | Some bf' ->
-    Parse_aux.create_len_metadec ar ispure (fun lenname -> kindfn (Some lenname))
-    bf' ids }
+    { Parse_aux.create_len_metadec ar ispure (fun lenname -> kindfn (Some lenname))
+       bf ids }
+| ar=arity ispure=pure kindfn=metakind_nobitfield
+  ids=comma_list(pure_ident_or_meta_ident_with_constraints) TMPtVirg
+    { Parse_aux.create_metadec_with_constraints ar ispure (kindfn None) ids }
 | ar=arity ispure=pure
   kind_ids=metakindnosym TMPtVirg
     { let (ids,kindfn) = kind_ids in Parse_aux.create_metadec ar ispure kindfn ids }
@@ -813,7 +812,7 @@ delimited_list_len:
       let ty' = Common.map_option (List.map (Ast0toast.typeC false)) ty in
       check_meta (Ast_cocci.MetaConstDecl(arity,name,ty'))) }
 
-%inline metakind_bitfield:
+%inline metakind_nobitfield:
 | TExpression ty=expression_type
     { (fun lenname arity name pure check_meta constraints ->
       !Data.add_exp_meta (Some [ty]) name constraints pure lenname;
@@ -824,6 +823,43 @@ delimited_list_len:
       let tok = check_meta(Ast_cocci.MetaExpDecl(arity,name,None,lenname)) in
       !Data.add_exp_meta None name constraints pure lenname; tok) }
 | vl=meta_exp_type // no error if use $1 but doesn't type check
+    { (fun lenname arity name pure check_meta constraints ->
+      let ty = Some vl in
+      let cstr_expr = Some begin function c ->
+	match Ast0_cocci.unwrap c with
+	  Ast0_cocci.Constant(_) ->
+	    if not
+		(List.exists
+		   (fun ty ->
+		     match Ast0_cocci.unwrap ty with
+		       Ast0_cocci.BaseType (Ast_cocci.IntType, _) -> true
+		     | Ast0_cocci.BaseType (Ast_cocci.ShortType, _) -> true
+		     | Ast0_cocci.BaseType (Ast_cocci.LongType, _) -> true
+			   | _ -> false)
+			 vl)
+		  then
+		    failwith "metavariable with int constraint must be an int"
+	      | _ -> ()
+	end in
+      Ast_cocci.cstr_iter { Ast_cocci.empty_cstr_transformer with Ast_cocci.cstr_expr }
+	constraints;
+      !Data.add_exp_meta ty name constraints pure lenname;
+      let ty' = Some (List.map (Ast0toast.typeC false) vl) in
+      let tok = check_meta (Ast_cocci.MetaExpDecl (arity,name,ty',lenname)) in
+      tok)
+    }
+
+%inline metakind_bitfield_only_signed:
+| TExpression ty=expression_type
+    { (fun lenname arity name pure check_meta constraints ->
+      !Data.add_exp_meta (Some [ty]) name constraints pure lenname;
+      let ty' = Some [Ast0toast.typeC false ty] in
+      check_meta (Ast_cocci.MetaExpDecl (arity, name, ty', lenname))) }
+| TExpression
+    { (fun lenname arity name pure check_meta constraints ->
+      let tok = check_meta(Ast_cocci.MetaExpDecl(arity,name,None,lenname)) in
+      !Data.add_exp_meta None name constraints pure lenname; tok) }
+| vl=meta_exp_type_only_signed // no error if use $1 but doesn't type check
     { (fun lenname arity name pure check_meta constraints ->
       let ty = Some vl in
       let cstr_expr = Some begin function c ->
@@ -898,7 +934,7 @@ delimited_list_len:
 expression_type:
   m=nonempty_list(TMul) { Parse_aux.ty_pointerify unknown_type m }
 | Tenum m=list(TMul)
-    { Parse_aux.ty_pointerify (Ast0_cocci.wrap (Ast0_cocci.EnumName (Ast0_cocci.make_mcode "", None))) m }
+    { Parse_aux.ty_pointerify (Ast0_cocci.wrap (Ast0_cocci.EnumName (Ast0_cocci.make_mcode "", None, None))) m }
 | Tstruct m=list(TMul)
     { Parse_aux.ty_pointerify
         (Ast0_cocci.wrap
@@ -918,6 +954,10 @@ meta_exp_type:
              Ast0_cocci.make_mcode "", None, Ast0_cocci.make_mcode ""))] }
 | TOBrace t=comma_list(ctype) TCBrace m=list(TMul)
     { List.map (fun x -> Parse_aux.ty_pointerify x m) t }
+
+meta_exp_type_only_signed:
+  t=typedef_ctype_only_signed
+    { [t] }
 
 arity: TWhy0  { Ast_cocci.OPT }
      | TPlus0 { Ast_cocci.MULTI }
@@ -967,7 +1007,25 @@ signable_types:
     Ast0_cocci.wrap(Ast0_cocci.MetaType(Parse_aux.clt2mcode nm (Parse_aux.id2clt p),Ast_cocci.CstrTrue,
 			    Ast0_cocci.Impure (*will be ignored*))) }
 
-non_signable_types_no_ident:
+non_signable_types_no_ident_with_braces:
+    | s=Tenum k=option(enum_key) i=option(type_ident) base=ioption(enum_base) l=TOBrace ids=enum_decl_list r=TCBrace
+	{ (if i = None && !Data.in_iso
+	then failwith "enums must be named in the iso file");
+	  Ast0_cocci.wrap(Ast0_cocci.EnumDef(Ast0_cocci.wrap(Ast0_cocci.EnumName(Parse_aux.clt2mcode "enum" s, k, i)),
+					     base, Parse_aux.clt2mcode "{" l, ids, Parse_aux.clt2mcode "}" r)) }
+    | s=struct_or_union i=ioption(type_ident)
+	l=TOBrace d=struct_decl_list r=TCBrace
+	{ (if i = None && !Data.in_iso
+	then failwith "structures must be named in the iso file");
+	  Ast0_cocci.wrap(Ast0_cocci.StructUnionDef(Ast0_cocci.wrap(Ast0_cocci.StructUnionName(s, i)),
+						Parse_aux.clt2mcode "{" l,
+				    d, Parse_aux.clt2mcode "}" r)) }
+    | s=TMetaType l=TOBrace d=struct_decl_list r=TCBrace
+	{ let (nm,cstr,pure,clt) = s in
+	let ty = Ast0_cocci.wrap(Ast0_cocci.MetaType(Parse_aux.clt2mcode nm clt,cstr,pure)) in
+	Ast0_cocci.wrap(Ast0_cocci.StructUnionDef(ty,Parse_aux.clt2mcode "{" l,d,Parse_aux.clt2mcode "}" r)) }
+
+non_signable_types_no_ident_without_braces:
   ty=Tvoid
     { Ast0_cocci.wrap(Ast0_cocci.BaseType(Ast_cocci.VoidType,[Parse_aux.clt2mcode "void" ty])) }
 | ty1=Tlong ty2=Tdouble
@@ -1001,26 +1059,10 @@ non_signable_types_no_ident:
     { Ast0_cocci.wrap(Ast0_cocci.BaseType(Ast_cocci.SSizeType,[Parse_aux.clt2mcode "ssize_t" ty])) }
 | ty=Tptrdiff_t
     { Ast0_cocci.wrap(Ast0_cocci.BaseType(Ast_cocci.PtrDiffType,[Parse_aux.clt2mcode "ptrdiff_t" ty])) }
-| s=Tenum i=ident
-    { Ast0_cocci.wrap(Ast0_cocci.EnumName(Parse_aux.clt2mcode "enum" s, Some i)) }
-| s=Tenum i=ioption(ident) l=TOBrace ids=enum_decl_list r=TCBrace
-    { (if i = None && !Data.in_iso
-    then failwith "enums must be named in the iso file");
-      Ast0_cocci.wrap(Ast0_cocci.EnumDef(Ast0_cocci.wrap(Ast0_cocci.EnumName(Parse_aux.clt2mcode "enum" s, i)),
-			     Parse_aux.clt2mcode "{" l, ids, Parse_aux.clt2mcode "}" r)) }
+| s=Tenum key=option(enum_key) i=type_ident
+    { Ast0_cocci.wrap(Ast0_cocci.EnumName(Parse_aux.clt2mcode "enum" s, key, Some i)) }
 | s=struct_or_union i=type_ident // allow typedef name
     { Ast0_cocci.wrap(Ast0_cocci.StructUnionName(s, Some i)) }
-| s=struct_or_union i=ioption(type_ident)
-    l=TOBrace d=struct_decl_list r=TCBrace
-    { (if i = None && !Data.in_iso
-    then failwith "structures must be named in the iso file");
-      Ast0_cocci.wrap(Ast0_cocci.StructUnionDef(Ast0_cocci.wrap(Ast0_cocci.StructUnionName(s, i)),
-				    Parse_aux.clt2mcode "{" l,
-				    d, Parse_aux.clt2mcode "}" r)) }
-| s=TMetaType l=TOBrace d=struct_decl_list r=TCBrace
-    { let (nm,cstr,pure,clt) = s in
-    let ty = Ast0_cocci.wrap(Ast0_cocci.MetaType(Parse_aux.clt2mcode nm clt,cstr,pure)) in
-    Ast0_cocci.wrap(Ast0_cocci.StructUnionDef(ty,Parse_aux.clt2mcode "{" l,d,Parse_aux.clt2mcode "}" r)) }
 | Tdecimal TOPar enum_val TComma enum_val TCPar
     { Ast0_cocci.wrap(Ast0_cocci.Decimal(Parse_aux.clt2mcode "decimal" $1,
 			     Parse_aux.clt2mcode "(" $2,$3,
@@ -1054,16 +1096,48 @@ non_signable_types_no_ident:
          (Semantic_cocci.Semantic
            "auto is not a valid C type, try using the --c++ option") }
 
-non_signable_types:
-  ty=non_signable_types_no_ident { ty }
+non_signable_types_without_braces:
+  ty=non_signable_types_no_ident_without_braces { ty }
 | p=TTypeId
     { Ast0_cocci.wrap(Ast0_cocci.TypeName(Parse_aux.id2mcode p)) }
+
+non_signable_types:
+  ty=non_signable_types_no_ident_without_braces { ty }
+| ty=non_signable_types_no_ident_with_braces { ty }
+| p=TTypeId
+    { Ast0_cocci.wrap(Ast0_cocci.TypeName(Parse_aux.id2mcode p)) }
+
+non_signable_types_no_ident:
+  ty=non_signable_types_no_ident_without_braces { ty }
+| ty=non_signable_types_no_ident_with_braces { ty }
 
 signed_basic_types:
   r=Tsigned ty=signable_types
     { Ast0_cocci.wrap(Ast0_cocci.Signed(Parse_aux.clt2mcode Ast_cocci.Signed r,Some ty)) }
 | r=Tunsigned ty=signable_types
     { Ast0_cocci.wrap(Ast0_cocci.Signed(Parse_aux.clt2mcode Ast_cocci.Unsigned r,Some ty)) }
+
+signed_basic_types_tyempty:
+  signed_basic_types {$1}
+| r=Tsigned
+    { Ast0_cocci.wrap(Ast0_cocci.Signed(Parse_aux.clt2mcode Ast_cocci.Signed r,None)) }
+| r=Tunsigned
+    { Ast0_cocci.wrap(Ast0_cocci.Signed(Parse_aux.clt2mcode Ast_cocci.Unsigned r,None)) }
+
+all_basic_types_without_braces:
+  ty=signed_basic_types { ty }
+| ty=signable_types { ty }
+| ty=non_signable_types_without_braces { ty }
+
+// must include TTypeId to allow bitfield on u8, etc
+all_basic_types_signable:
+  ty=signed_basic_types_tyempty { ty }
+| ty=signable_types { ty }
+| p=TTypeId
+    { Ast0_cocci.wrap(Ast0_cocci.TypeName(Parse_aux.id2mcode p)) }
+
+all_basic_types_non_signable:
+  ty=non_signable_types_no_ident { ty }
 
 all_basic_types:
   ty=signed_basic_types { ty }
@@ -1081,6 +1155,28 @@ signed_or_unsigned:
 
 top_ctype:
   ctype { Ast0_cocci.wrap(Ast0_cocci.OTHER(Ast0_cocci.wrap(Ast0_cocci.Ty($1)))) }
+
+ctype_without_braces:
+  cv1=ioption(const_vol) ty=all_basic_types_without_braces cv2=ioption(const_vol) m=list(mul)
+| cv1=ioption(const_vol) ty=signed_or_unsigned cv2=ioption(const_vol) m=list(mul)
+    { let cv = match cv1,cv2 with
+        None, None -> None
+      | Some _, Some _ -> raise (Semantic_cocci.Semantic "duplicate const/volatile")
+      | Some x, None -> Some x
+      | None, Some x -> Some x in
+      List.fold_left
+	(function prev ->
+	  function (star,cv) ->
+	    Parse_aux.make_cv cv (Parse_aux.pointerify prev [star]))
+	(Parse_aux.make_cv cv ty) m }
+| lp=TOPar0 t=midzero_list(ctype,ctype) rp=TCPar0
+    { let (mids,code) = t in
+      Ast0_cocci.wrap
+	(Ast0_cocci.DisjType(Parse_aux.id2mcode lp,code,mids, Parse_aux.id2mcode rp)) }
+| lp=TOPar0 t=andzero_list(ctype,ctype) rp=TCPar0
+    { let (mids,code) = t in
+      Ast0_cocci.wrap
+	(Ast0_cocci.ConjType(Parse_aux.id2mcode lp,code,mids, Parse_aux.id2mcode rp)) }
 
 ctype:
   cv1=ioption(const_vol) ty=all_basic_types cv2=ioption(const_vol) m=list(mul)
@@ -1104,6 +1200,34 @@ ctype:
       Ast0_cocci.wrap
 	(Ast0_cocci.ConjType(Parse_aux.id2mcode lp,code,mids, Parse_aux.id2mcode rp)) }
 
+ctype_only_signable:
+  cv1=ioption(const_vol) ty=all_basic_types_signable cv2=ioption(const_vol) m=list(mul)
+    { let cv = match cv1,cv2 with
+        None, None -> None
+      | Some _, Some _ -> raise (Semantic_cocci.Semantic "duplicate const/volatile")
+      | Some x, None -> Some x
+      | None, Some x -> Some x in
+      List.fold_left
+	(function prev ->
+	  function (star,cv) ->
+	    Parse_aux.make_cv cv (Parse_aux.pointerify prev [star]))
+	(Parse_aux.make_cv cv ty) m }
+
+
+ctype_only_non_signable:
+  cv1=ioption(const_vol) ty=all_basic_types_non_signable cv2=ioption(const_vol) m=list(mul)
+    { let cv = match cv1,cv2 with
+        None, None -> None
+      | Some _, Some _ -> raise (Semantic_cocci.Semantic "duplicate const/volatile")
+      | Some x, None -> Some x
+      | None, Some x -> Some x in
+      List.fold_left
+	(function prev ->
+	  function (star,cv) ->
+	    Parse_aux.make_cv cv (Parse_aux.pointerify prev [star]))
+	(Parse_aux.make_cv cv ty) m }
+
+
 mul: a=TMul b=ioption(const_vol) { (a,b) }
 
 mctype:
@@ -1119,6 +1243,10 @@ typedef_ctype:
       Ast0_cocci.wrap
 	(Ast0_cocci.DisjType(Parse_aux.id2mcode lp,code,mids, Parse_aux.id2mcode rp)) }
 | TMeta { tmeta_to_type $1 }
+
+typedef_ctype_only_signed:
+    ty=signable_types
+    { Parse_aux.pointerify (Parse_aux.make_cv None ty) [] }
 
 /* ---------------------------------------------------------------------- */
 
@@ -1142,9 +1270,12 @@ struct_decl_one:
 	{ let (mids,code) = t in
 	Ast0_cocci.wrap
 	  (Ast0_cocci.ConjField(Parse_aux.id2mcode lp,code,mids, Parse_aux.id2mcode rp)) }
-    | t=ctype d=direct_decl_option(type_ident) bf=struct_bitfield? pv=TPtVirg
+    | t=ctype_only_signable d=direct_decl_option(type_ident) bf=struct_bitfield? pv=TPtVirg
 	 { let (id,fn) = d in
 	 Ast0_cocci.wrap(Ast0_cocci.Field(fn t,id,bf,Parse_aux.clt2mcode ";" pv)) }
+    | t=ctype_only_non_signable d=direct_decl_option(type_ident) pv=TPtVirg
+	 { let (id,fn) = d in
+	 Ast0_cocci.wrap(Ast0_cocci.Field(fn t,id,None,Parse_aux.clt2mcode ";" pv)) }
     | cv=ioption(const_vol) i=pure_ident_or_symbol
       d=direct_decl_option(type_ident)
 	 bf=struct_bitfield?
@@ -1201,8 +1332,18 @@ enum_val:
        (Ast0_cocci.MetaExpr(Parse_aux.clt2mcode nm clt,constraints,ty,Ast_cocci.ID,pure,None)) }
 
 enum_decl_list:
-   nonempty_list_start(enum_decl_one,edots_when(TEllipsis,enum_decl_one))
-     { Ast0_cocci.wrap($1 Parse_aux.mkenumdots (fun c -> Ast0_cocci.EnumComma c)) }
+   empty_list_start_if_cpp(enum_decl_one,edots_when(TEllipsis,enum_decl_one))
+     {
+      Ast0_cocci.wrap($1 Parse_aux.mkenumdots (fun c -> Ast0_cocci.EnumComma c))
+    }
+
+enum_key:
+     Tstruct { Parse_aux.clt2mcode Ast_cocci.Struct $1 }
+ |   Tclass { Parse_aux.clt2mcode Ast_cocci.Class $1 }
+
+enum_base:
+     c=TDotDot t=ctype_without_braces
+	{ (Parse_aux.clt2mcode ":" c, t) }
 
 /*****************************************************************************/
 
@@ -2153,6 +2294,7 @@ cond_expr(r,pe):
       dd=TDotDot r=cond_expr(r, pe)
       { Ast0_cocci.wrap(Ast0_cocci.CondExpr (l, Parse_aux.clt2mcode "?" w, t,
 				 Parse_aux.clt2mcode ":" dd, r)) }
+  | cppnew                                   { $1 }
 
 arith_expr(r,pe):
     cast_expr(r,pe)                         { $1 }
@@ -2245,8 +2387,48 @@ unary_expr(r,pe):
       { Ast0_cocci.wrap(Ast0_cocci.SizeOfExpr (Parse_aux.clt2mcode "sizeof" $1, $2)) }
   | s=TSizeof lp=TOPar t=ctype rp=TCPar
       { Ast0_cocci.wrap(Ast0_cocci.SizeOfType (Parse_aux.clt2mcode "sizeof" s,
-                                   Parse_aux.clt2mcode "(" lp,t,
-                                   Parse_aux.clt2mcode ")" rp)) }
+					       Parse_aux.clt2mcode "(" lp,t,
+					       Parse_aux.clt2mcode ")" rp)) }
+  | Tdelete unary_expr_bis
+      { Ast0_cocci.wrap(Ast0_cocci.Delete     (Parse_aux.clt2mcode "delete" $1, $2)) }
+  | s=Tdelete lb=TOCro rb=TCCro exp=unary_expr_bis
+      { Ast0_cocci.wrap(Ast0_cocci.DeleteArr  (Parse_aux.clt2mcode "delete" s,
+					       Parse_aux.clt2mcode "[" lb,
+					       Parse_aux.clt2mcode "]" rb, exp)) }
+cppnew:
+  (* There are a total of 8 variations of New, because of three independant binary possibilities,
+   that is, new (placement params)|None (type)|type initilizer|None *)
+    n=TNew lp1=TOPar t=ctype rp1=TCPar args=cpp_initialiser 
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, None,
+					 Some (Parse_aux.clt2mcode "(" lp1), t, Some (Parse_aux.clt2mcode ")" rp1), args )) }
+  | n=TNew t=ctype_without_braces args=cpp_initialiser
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, None, None, t, None, args )) }
+  | n=TNew pp=placement_params t=ctype_without_braces
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, pp,
+					   None, t, None, None )) }
+
+  | n=TNew lp1=TOPar t=ctype rp1=TCPar
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, None,
+					 Some (Parse_aux.clt2mcode "(" lp1), t, Some (Parse_aux.clt2mcode ")" rp1),
+					 None )) }
+  | n=TNew t=ctype_without_braces
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, None, None, t, None, None )) }
+  | n=TNew pp=placement_params lp2=TOPar t=ctype rp2=TCPar
+      {  Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, pp,
+					  Some (Parse_aux.clt2mcode "(" lp2), t, Some (Parse_aux.clt2mcode ")" rp2), None )) }
+  | n=TNew pp=placement_params lp2=TOPar t=ctype rp2=TCPar args=cpp_initialiser
+      {  Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, pp,
+                                          Some (Parse_aux.clt2mcode "(" lp2), t, Some (Parse_aux.clt2mcode ")" rp2),
+                                          args )) }
+  | n=TNew pp=placement_params t=ctype_without_braces args=cpp_initialiser
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, pp, None, t, None, args )) }
+
+cpp_initialiser:
+      lp=TOPar args=eexpr_list_option rp=TCPar { Some (Parse_aux.clt2mcode "(" lp, args, Parse_aux.clt2mcode ")" rp) }
+  |   lb=TOBrace args=eexpr_list_option rb=TCBrace { Some (Parse_aux.clt2mcode "{" lb, args, Parse_aux.clt2mcode "}" rb) }
+
+placement_params:
+      lp=TOPar args=eexpr_list_option_without_ctype rp=TCPar { Some (Parse_aux.clt2mcode "(" lp, args, Parse_aux.clt2mcode ")" rp) }
 
 // version that allows dots
 unary_expr_bis:
@@ -2261,9 +2443,44 @@ unary_expr_bis:
       { Ast0_cocci.wrap(Ast0_cocci.SizeOfExpr (Parse_aux.clt2mcode "sizeof" $1, $2)) }
   | s=TSizeof lp=TOPar t=ctype rp=TCPar
       { Ast0_cocci.wrap(Ast0_cocci.SizeOfType (Parse_aux.clt2mcode "sizeof" s,
-                                   Parse_aux.clt2mcode "(" lp,t,
-                                   Parse_aux.clt2mcode ")" rp)) }
+					       Parse_aux.clt2mcode "(" lp,t,
+					       Parse_aux.clt2mcode ")" rp)) }
+  | Tdelete unary_expr_bis
+      { Ast0_cocci.wrap(Ast0_cocci.Delete     (Parse_aux.clt2mcode "delete" $1, $2)) }
+  | s=Tdelete lb=TOCro rb=TCCro t=unary_expr_bis
+      { Ast0_cocci.wrap(Ast0_cocci.DeleteArr  (Parse_aux.clt2mcode "delete" s,
+					       Parse_aux.clt2mcode "[" lb,
+					       Parse_aux.clt2mcode "]" rb, t)) }
 
+/*  | n=TNew lp1=TOPar t=ctype rp1=TCPar args=cpp_initialiser
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, None,
+					 Some (Parse_aux.clt2mcode "(" lp1), t, Some (Parse_aux.clt2mcode ")" rp1), args )) }
+  | n=TNew t=ctype_without_braces args=cpp_initialiser
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, None,
+					 None, t, None, args )) }
+  | n=TNew pp=placement_params lp2=TOPar t=ctype rp2=TCPar args=cpp_initialiser
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, pp,
+					 Some (Parse_aux.clt2mcode "(" lp2), t, Some (Parse_aux.clt2mcode ")" rp2),
+					 args )) }
+  | n=TNew pp=placement_params t=ctype_without_braces args=cpp_initialiser
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, pp,
+					 None, t, None, args )) }
+
+
+  | n=TNew lp1=TOPar t=ctype rp1=TCPar
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, None,
+					 Some (Parse_aux.clt2mcode "(" lp1), t, Some (Parse_aux.clt2mcode ")" rp1),
+					 None )) }
+  | n=TNew t=ctype_without_braces
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, None, None, t, None, None )) }
+  | n=TNew pp=placement_params lp2=TOPar t=ctype rp2=TCPar
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, pp,
+					 Some (Parse_aux.clt2mcode "(" lp2), t, Some (Parse_aux.clt2mcode ")" rp2),
+					 None )) }
+  | n=TNew pp=placement_params t=ctype_without_braces
+      { Ast0_cocci.wrap(Ast0_cocci.New ( Parse_aux.clt2mcode "new" n, pp,
+					   None, t, None, None )) }
+*/
 unary_op: TAnd    { Parse_aux.clt2mcode Ast_cocci.GetRef $1 }
 	| TMul    { Parse_aux.clt2mcode Ast_cocci.DeRef $1 }
 	| TPlus   { Parse_aux.clt2mcode Ast_cocci.UnPlus $1 }
@@ -2792,6 +3009,17 @@ empty_list_start(elem,dotter):
   /* empty */ { fun build_dots build_comma -> [] }
 | list=nonempty_list_start(elem,dotter) { list }
 
+empty_list_start_if_cpp(elem,dotter):
+    /* empty */
+  {
+   if !Flag.c_plus_plus = Flag.Off
+   then
+     failwith "C does not allow empty enumerator lists!"
+   else
+     fun build_dots build_comma -> []
+  }
+| list=nonempty_list_start(elem,dotter) { list }
+
 nonempty_list_start(elem,dotter): /* dots allowed */
   element=elem { fun build_dots build_comma -> [element] }
 | element=elem comma=TComma
@@ -3031,14 +3259,17 @@ when_start:
 
 /* arg expr.  may contain a type or a explist metavariable */
 aexpr:
+    aexpr_without_ctype                                 { $1 }
+  | ctype
+      { Ast0_cocci.set_arg_exp(Ast0_cocci.wrap(Ast0_cocci.TypeExp($1))) }
+
+aexpr_without_ctype:
     dargexpr { Ast0_cocci.set_arg_exp $1 }
   | TMetaExpList
       { let (nm,lenname,constraints,pure,clt) = $1 in
       let nm = Parse_aux.clt2mcode nm clt in
       let lenname = Parse_aux.dolen clt lenname in
       Ast0_cocci.wrap(Ast0_cocci.MetaExprList(nm,lenname,constraints,pure)) }
-  | ctype
-      { Ast0_cocci.set_arg_exp(Ast0_cocci.wrap(Ast0_cocci.TypeExp($1))) }
 
 eexpr_list_option:
     empty_list_start(aexpr,TEllipsis)
@@ -3046,6 +3277,14 @@ eexpr_list_option:
 	  ($1
 	     (fun _ d -> Ast0_cocci.wrap(Ast0_cocci.Edots(Parse_aux.clt2mcode "..." d,None)))
 	     (fun c -> Ast0_cocci.EComma c)) }
+
+eexpr_list_option_without_ctype:
+    empty_list_start(aexpr_without_ctype,TEllipsis)
+      { Ast0_cocci.wrap
+	  ($1
+	     (fun _ d -> Ast0_cocci.wrap(Ast0_cocci.Edots(Parse_aux.clt2mcode "..." d,None)))
+	     (fun c -> Ast0_cocci.EComma c)) }
+
 
 /****************************************************************************/
 
@@ -3377,6 +3616,7 @@ anything: /* used for script code */
  | Tptrdiff_t { "ptrdiff_t" }
  | Tvoid { "void" }
  | Tstruct { "struct" }
+ | Tclass { "class" }
  | Tunion { "union" }
  | Tenum { "enum" }
  | Tunsigned { "unsigned" }
@@ -3408,6 +3648,8 @@ anything: /* used for script code */
  | TContinue { "continue" }
  | TGoto { "goto" }
  | TSizeof { "sizeof" }
+ | Tdelete {"delete"}
+ | TNew { "new" }
  | Tdecimal { "decimal" }
  | Texec { "EXEC" }
  | TIdent { fst $1 }

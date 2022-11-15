@@ -120,6 +120,7 @@ let token2c (tok,_) add_clt =
   | PC.Tptrdiff_t(clt) -> add_clt "ptrdiff_t" clt
   | PC.Tstruct(clt) -> add_clt "struct" clt
   | PC.Tunion(clt) -> add_clt "union" clt
+  | PC.Tclass(clt) -> add_clt "class" clt
   | PC.Tenum(clt) -> add_clt "enum" clt
   | PC.Tunsigned(clt) -> add_clt "unsigned" clt
   | PC.Tsigned(clt) -> add_clt "signed" clt
@@ -177,8 +178,10 @@ let token2c (tok,_) add_clt =
   | PC.TMetaIterator(_,_,_,clt) -> add_clt "itermeta" clt
 
   | PC.TSizeof(clt) -> add_clt "sizeof" clt
+  | PC.Tdelete(clt) -> add_clt "delete" clt
   | PC.TTypeof(clt) -> add_clt "typeof" clt
-
+  | PC.TNew(clt) -> add_clt "new" clt
+	
   | PC.TString(x,_,clt) -> add_clt (Printf.sprintf "\"%s\"" x) clt
   | PC.TChar(x,_,clt) -> add_clt x clt
   | PC.TFloat(x,clt) -> add_clt x clt
@@ -330,7 +333,7 @@ let plus_attachable only_plus (tok,_) =
     PC.Tchar(clt) | PC.Tshort(clt) | PC.Tint(clt) | PC.Tdouble(clt)
   | PC.Tfloat(clt) | PC.Tcomplex(clt) | PC.Tlong(clt) | PC.Tvoid(clt)
   | PC.Tsize_t(clt) | PC.Tssize_t(clt) | PC.Tptrdiff_t(clt)
-  | PC.Tstruct(clt)
+  | PC.Tstruct(clt) | PC.Tclass(clt)
   | PC.Tunion(clt) | PC.Tenum(clt) | PC.Tunsigned(clt) | PC.Tsigned(clt)
   | PC.TautoType(clt)
   | PC.Tdecimal(clt) | PC.Texec(clt) | PC.Tstatic(clt)
@@ -352,7 +355,7 @@ let plus_attachable only_plus (tok,_) =
   | PC.TSymId(_,clt)
   | PC.TTypeId(_,clt) | PC.TDeclarerId(_,clt) | PC.TIteratorId(_,clt)
 
-  | PC.TSizeof(clt) | PC.TTypeof(clt)
+  | PC.TSizeof(clt) | PC.TNew(clt) | PC.Tdelete(clt) | PC.TTypeof(clt)
 
   | PC.TString(_,_,clt) | PC.TChar(_,_,clt) | PC.TFloat(_,clt) | PC.TInt(_,clt)
   | PC.TDecimalCst(_,_,_,clt)
@@ -421,7 +424,7 @@ let get_clt (tok,_) =
     PC.Tchar(clt) | PC.Tshort(clt) | PC.Tint(clt) | PC.Tdouble(clt)
   | PC.Tfloat(clt) | PC.Tcomplex(clt) | PC.Tlong(clt) | PC.Tvoid(clt)
   | PC.Tsize_t(clt) | PC.Tssize_t(clt) | PC.Tptrdiff_t(clt)
-  | PC.Tstruct(clt)
+  | PC.Tstruct(clt) | PC.Tclass(clt)
   | PC.Tunion(clt) | PC.Tenum(clt) | PC.Tunsigned(clt) | PC.Tsigned(clt)
   | PC.TautoType(clt)
   | PC.Tdecimal(clt) | PC.Texec(clt) | PC.Tstatic(clt) | PC.Ttypedef(clt)
@@ -442,7 +445,7 @@ let get_clt (tok,_) =
   | PC.TTypeId(_,clt) | PC.TSymId(_,clt)
   | PC.TDeclarerId(_,clt) | PC.TIteratorId(_,clt)
 
-  | PC.TSizeof(clt) | PC.TTypeof(clt)
+  | PC.TSizeof(clt) | PC.TNew(clt) | PC.Tdelete(clt) | PC.TTypeof(clt)
 
   | PC.TString(_,_,clt) | PC.TChar(_,_,clt) | PC.TFloat(_,clt) | PC.TInt(_,clt)
   | PC.TDecimalCst(_,_,_,clt)
@@ -584,6 +587,7 @@ let update_clt (tok,x) clt =
   | PC.Tssize_t(_) -> (PC.Tssize_t(clt),x)
   | PC.Tptrdiff_t(_) -> (PC.Tptrdiff_t(clt),x)
   | PC.Tstruct(_) -> (PC.Tstruct(clt),x)
+  | PC.Tclass(_) -> (PC.Tclass(clt),x)
   | PC.Tunion(_) -> (PC.Tunion(clt),x)
   | PC.Tenum(_) -> (PC.Tenum(clt),x)
   | PC.Tdecimal(_) -> (PC.Tdecimal(clt),x)
@@ -636,7 +640,9 @@ let update_clt (tok,x) clt =
   | PC.TSymId(a,_) -> (PC.TSymId(a,clt),x)
 
   | PC.TSizeof(_) -> (PC.TSizeof(clt),x)
+  | PC.Tdelete(_) -> (PC.Tdelete(clt),x)
   | PC.TTypeof(_) -> (PC.TTypeof(clt),x)
+  | PC.TNew(_) -> (PC.TNew(clt),x)
 
   | PC.TString(s,sz,_) -> (PC.TString(s,sz,clt),x)
   | PC.TChar(s,sz,_) -> (PC.TChar(s,sz,clt),x)
@@ -900,7 +906,7 @@ let split_token ((tok,_) as t) =
   | PC.Tchar(clt) | PC.Tshort(clt) | PC.Tint(clt) | PC.Tdouble(clt)
   | PC.Tfloat(clt) | PC.Tcomplex(clt) | PC.Tlong(clt) | PC.Tvoid(clt)
   | PC.Tsize_t(clt) | PC.Tssize_t(clt) | PC.Tptrdiff_t(clt)
-  | PC.Tstruct(clt)
+  | PC.Tstruct(clt) | PC.Tclass(clt)
   | PC.Tunion(clt) | PC.Tenum(clt) | PC.Tdecimal(clt) | PC.Texec(clt)
   | PC.Tunsigned(clt) | PC.Tsigned(clt) | PC.TautoType(clt)
   | PC.Tstatic(clt) | PC.Tauto(clt) | PC.Tregister(clt) | PC.Textern(clt)
@@ -919,7 +925,7 @@ let split_token ((tok,_) as t) =
 
   | PC.TIf(clt) | PC.TElse(clt)  | PC.TWhile(clt) | PC.TFor(clt) | PC.TDo(clt)
   | PC.TSwitch(clt) | PC.TCase(clt) | PC.TDefault(clt)
-  | PC.TSizeof(clt) | PC.TTypeof(clt)
+  | PC.TSizeof(clt) | PC.TNew(clt) | PC.Tdelete(clt) | PC.TTypeof(clt)
   | PC.TReturn(clt) | PC.TBreak(clt) | PC.TContinue(clt) | PC.TGoto(clt)
   | PC.TIdent(_,clt)
   | PC.TTypeId(_,clt) | PC.TDeclarerId(_,clt) | PC.TIteratorId(_,clt)
@@ -1187,6 +1193,8 @@ let detect_attr l =
     | [x] -> [x]
     | ((PC.Tstruct _,_) as t1)::x::rest ->
 	t1::x::loop rest
+    | ((PC.Tclass _,_) as t1)::x::rest ->
+	t1::x::loop rest 
     | ((PC.Tunion _,_) as t1)::x::rest ->
 	t1::x::loop rest
     | ((PC.TIdent(nm,clt),info) as t1)::id::rest when is_id id ->
@@ -1334,7 +1342,7 @@ let token2line (tok,_) =
     PC.Tchar(clt) | PC.Tshort(clt) | PC.Tint(clt) | PC.Tdouble(clt)
   | PC.Tfloat(clt) | PC.Tcomplex(clt) | PC.Tlong(clt) | PC.Tvoid(clt)
   | PC.Tsize_t(clt) | PC.Tssize_t(clt) | PC.Tptrdiff_t(clt)
-  | PC.Tstruct(clt)
+  | PC.Tstruct(clt) | PC.Tclass(clt)
   | PC.Tunion(clt) | PC.Tenum(clt) | PC.Tdecimal(clt) | PC.Texec(clt)
   | PC.Tunsigned(clt) | PC.Tsigned(clt) | PC.TautoType(clt)
   | PC.Tstatic(clt) | PC.Tauto(clt) | PC.Tregister(clt) | PC.Textern(clt)
@@ -1345,7 +1353,7 @@ let token2line (tok,_) =
 
   | PC.TIf(clt) | PC.TElse(clt) | PC.TWhile(clt) | PC.TFor(clt) | PC.TDo(clt)
   | PC.TSwitch (clt) | PC.TCase (clt) | PC.TDefault (clt)
-  | PC.TSizeof (clt) | PC.TTypeof (clt)
+  | PC.TSizeof (clt) | PC.TNew(clt) | PC.Tdelete(clt) | PC.TTypeof (clt)
   | PC.TReturn(clt) | PC.TBreak(clt) | PC.TContinue(clt) | PC.TGoto(clt)
   | PC.TIdent(_,clt)
   | PC.TTypeId(_,clt) | PC.TDeclarerId(_,clt) | PC.TIteratorId(_,clt)

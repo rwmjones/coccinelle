@@ -441,6 +441,28 @@ let rec expression e =
       let rp = normal_mcode rp in
       mkres e (Ast0.SizeOfType(szf,lp,typeC ty,rp))
         (promote_mcode szf)  (promote_mcode rp)
+  | Ast0.Delete(dlt,exp) ->
+      let dlt = normal_mcode dlt in
+      let exp = expression exp in
+      mkres e (Ast0.Delete(dlt,exp)) (promote_mcode dlt) exp
+  | Ast0.DeleteArr(dlt,lb,rb,exp) ->
+      let dlt = normal_mcode dlt in
+      let lb = normal_mcode lb in
+      let rb = normal_mcode rb in
+      let exp = expression exp in
+      mkres e (Ast0.DeleteArr(dlt,lb,rb, exp)) (promote_mcode dlt) exp
+  | Ast0.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt) -> (* HIGH doubts in this one *)
+      let nw = normal_mcode nw in
+      let pp_opt = get_option normal_args pp_opt in
+      let lp_opt = get_option normal_mcode lp_opt in
+      let ty = typeC ty in
+      let rp_opt = get_option normal_mcode rp_opt in
+      let args_opt = get_option normal_args args_opt in
+      let tmp = Ast0.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt) in
+      (match (args_opt,rp_opt) with
+      | (None,None) -> mkres e tmp (promote_mcode nw) ty
+      | (None,Some x) -> mkres e tmp (promote_mcode nw) (promote_mcode x)
+      | (Some (lp,args,rp),_) -> mkres e tmp (promote_mcode nw) (promote_mcode rp))
   | Ast0.TypeExp(ty) ->
       let ty = typeC ty in mkres e (Ast0.TypeExp(ty)) ty ty
   | Ast0.Constructor(lp,ty,rp,init) ->
@@ -499,6 +521,12 @@ let rec expression e =
   | Ast0.AsSExpr(exp,asexp) ->
       let exp = expression exp in
       mkres e (Ast0.AsSExpr(exp,asexp)) exp exp
+
+and normal_args (lp,args,rp) =
+  let lp = normal_mcode lp in
+  let args = dots is_exp_dots (Some(promote_mcode lp)) expression args in
+  let rp = normal_mcode rp in
+  (lp,args,rp)
 
 and expression_dots x = dots is_exp_dots None expression x
 
@@ -591,21 +619,25 @@ and typeC t =
       let rp = normal_mcode rp in
       mkres t (Ast0.Decimal(dec,lp,length,comma,precision_opt,rp))
 	(promote_mcode dec) (promote_mcode rp)
-  | Ast0.EnumName(kind,Some name) ->
+  | Ast0.EnumName(kind, key, Some name) ->
       let kind = normal_mcode kind in
+      let key = get_option normal_mcode key in
       let name = ident name in
-      mkres t (Ast0.EnumName(kind,Some name)) (promote_mcode kind) name
-  | Ast0.EnumName(kind,None) ->
+      mkres t (Ast0.EnumName(kind,key,Some name)) (promote_mcode kind) name
+  | Ast0.EnumName(kind,key,None) ->(* Never needed, but removing will cause warnings *)
       let kind = normal_mcode kind in
       let mc = promote_mcode kind in
-      mkres t (Ast0.EnumName(kind,None)) mc mc
-  | Ast0.EnumDef(ty,lb,ids,rb) ->
+      mkres t (Ast0.EnumName(kind,key,None)) mc mc
+  | Ast0.EnumDef(ty,base,lb,ids,rb) ->
       let ty = typeC ty in
+      let base = get_option (function (td, ty) -> (normal_mcode td, typeC ty)) base in
       let lb = normal_mcode lb in
       let ids =
-        dots is_enum_decl_dots (Some(promote_mcode lb)) enum_decl ids in
+        (dots is_enum_decl_dots
+	  (Some (Common.default (promote_mcode lb) (function (td,ty) -> promote_mcode td) base))
+	  enum_decl) ids in
       let rb = normal_mcode rb in
-      mkres t (Ast0.EnumDef(ty,lb,ids,rb)) ty (promote_mcode rb)
+      mkres t (Ast0.EnumDef(ty,base,lb,ids,rb)) ty (promote_mcode rb)
   | Ast0.StructUnionName(kind,Some name) ->
       let kind = normal_mcode kind in
       let name = ident name in
@@ -952,15 +984,7 @@ and is_param_dots p =
 
 and parameterTypeDef p =
   match Ast0.unwrap p with
-    Ast0.VoidParam(ty,attr) ->
-      let attr = List.map attribute attr in
-      let ty = typeC ty in
-      (match attr with
-        [] -> mkres p (Ast0.VoidParam(ty,attr)) ty ty
-      | l ->
-          let lattr = List.hd (List.rev l) in
-          mkres p (Ast0.VoidParam(ty,attr)) ty lattr)
-  | Ast0.Param(ty,midattr,Some id,attr) ->
+    Ast0.Param(ty,midattr,Some id,attr) ->
       let id = ident id in
       let midattr = List.map attribute midattr in
       let ty = typeC ty in

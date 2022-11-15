@@ -67,9 +67,9 @@ let end_block = function [] -> () | _ -> (*unindent true;*) force_newline () in
 let print_string_box s = print_string s in
 
 let print_option = Common.do_option in
-let print_option_space fn = function
+(*let print_option_space fn = function
     None -> ()
-  | Some x -> fn x; pr_space() in
+  | Some x -> fn x; pr_space() in*)
 let print_option_prespace fn = function
     None -> ()
   | Some x -> pr_space(); fn x in
@@ -88,8 +88,8 @@ let rec param_print_before_and_after before fn = function
 let outdent _ = () (* should go to leftmost col, does nothing now *) in
 
 let pretty_print_c =
-  Pretty_print_c.mk_pretty_printers pr_celem pr_cspace
-    force_newline (fun _ -> ()) outdent (function _ -> ()) in
+  Pretty_print_c.mk_pretty_printers ~pr_elem:pr_celem ~pr_space:pr_cspace
+    ~pr_nl:force_newline ~pr_indent:(fun _ -> ()) ~pr_outdent:outdent ~pr_unindent:(function _ -> ()) in
 
 (* --------------------------------------------------------------------- *)
 (* Only for make_hrule, print plus code, unbound metavariables *)
@@ -459,7 +459,7 @@ let rec expression e =
     | Ast_c.StatementExpr (statxs, _) -> top
     | Ast_c.Constructor (t, init) -> unary
     | Ast_c.ParenExpr (e) -> primary
-    | Ast_c.New (_, t) -> unary
+    | Ast_c.New (_, t, _) -> unary
     | Ast_c.Delete(_,t) -> unary
     | Ast_c.Defined _ -> primary
   in
@@ -513,6 +513,17 @@ let rec expression e =
       mcode print_string sizeof;
       mcode print_string_box lp; fullType ty; close_box();
       mcode print_string rp
+  | Ast.Delete(dlt,exp) ->
+    mcode print_string dlt; expression exp
+  | Ast.DeleteArr(dlt,lb,rb,exp) ->
+      mcode print_string dlt; mcode print_string lb; mcode print_string rb; expression exp
+  | Ast.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt) ->
+      mcode print_string nw;
+      print_option print_args pp_opt;
+      print_option (function e -> mcode print_string e) lp_opt;
+      fullType ty;
+      print_option (function e -> mcode print_string e) rp_opt;
+      print_option print_args args_opt;
   | Ast.TypeExp(ty) -> fullType ty
   | Ast.Constructor(lp,ty,rp,init) ->
       mcode print_string_box lp; fullType ty; close_box();
@@ -580,6 +591,11 @@ let rec expression e =
 
   | Ast.OptExp(exp) -> raise CantBeInPlus in
   loop e top
+
+and print_args (lp,args,rp) =
+  mcode print_string lp;
+  dots (function _ -> ()) expression args;
+  mcode print_string rp
 
 and arg_expression e =
   match Ast.unwrap e with
@@ -764,14 +780,16 @@ and typeC ty =
       print_option (mcode print_string) comma;
       print_option expression precision_opt;
       mcode print_string rp
-  | Ast.EnumName(kind,name) ->
+  | Ast.EnumName(kind,key,name) ->
       mcode print_string kind;
-      print_option_prespace ident name
-  | Ast.EnumDef(ty,lb,ids,rb) ->
-      fullType ty; ft_space ty;
-      mcode print_string lb;
-      dots force_newline enum_decl ids;
-      mcode print_string rb
+      print_option (mcode structUnion) key;
+      print_option (function x -> ident x) name
+  | Ast.EnumDef(ty,base,lb,ids,rb) ->
+    fullType ty;
+    print_option enum_base base;
+    mcode print_string lb;
+    (dots (function _ -> ()) enum_decl) ids;
+    mcode print_string rb
   | Ast.StructUnionName(kind,name) ->
       mcode structUnion kind; print_option_prespace ident name
   | Ast.StructUnionDef(ty,lb,decls,rb) ->
@@ -797,9 +815,15 @@ and typeC ty =
 
 and baseType ty = print_string (Ast.string_of_baseType ty ^ " ")
 
+and enum_base (td, ty) =
+  mcode print_string td;
+  pr_space();
+  fullType ty
+
 and structUnion = function
     Ast.Struct -> print_string "struct"
   | Ast.Union -> print_string "union"
+  | Ast.Class -> print_string "class"
 
 and sign = function
     Ast.Signed -> print_string "signed"
@@ -1086,6 +1110,16 @@ and enum_decl d =
 (* --------------------------------------------------------------------- *)
 (* Initialiser *)
 
+and oneline i =
+  match Ast.unwrap i with
+    Ast.MetaInitList(name,_,_,_,_) ->
+      let (res,name_string,line,lcol,rcol) = lookup_metavar name in
+      (match res with
+	Some (Ast_c.MetaInitListVal (newlines,ini)) ->
+	  newlines = Ast_c.Compress
+      | _ -> false)
+  | _ -> true
+
 and initialiser nlcomma i =
   match Ast.unwrap i with
     Ast.MetaInit(name,_,_,_) ->
@@ -1095,14 +1129,18 @@ and initialiser nlcomma i =
         | _ -> error name i "initialiser value expected")
   | Ast.MetaInitList(name,_,_,_,_) ->
       handle_metavar name  (function
-          Ast_c.MetaInitListVal ini ->
-	    pretty_print_c.Pretty_print_c.init_list ini
+          Ast_c.MetaInitListVal (newlines,ini) ->
+	    pretty_print_c.Pretty_print_c.init_list (newlines,ini)
         | _ -> error name i "initialiser list value expected")
   | Ast.AsInit(init,asinit) -> initialiser nlcomma init
   | Ast.InitExpr(exp) -> expression exp
   | Ast.ArInitList(lb,initlist,rb) ->
       (match Ast.unwrap initlist with
 	[] -> mcode print_string lb; mcode print_string rb
+      | ([x] as lst) when oneline x -> (* { 0 } is a common idiom *)
+	  mcode print_string lb; pr_space();
+	  initialiser_list nlcomma lst;
+	  pr_space(); mcode print_string rb
       |	lst ->
 	  mcode print_string lb; start_block();
 	  initialiser_list nlcomma lst;
@@ -1155,10 +1193,7 @@ and designator = function
 
 and parameterTypeDef p =
   match Ast.unwrap p with
-    Ast.VoidParam(ty,attr) ->
-      fullType ty;
-      print_attribute_list attr;
-  | Ast.Param(ty,midattr,Some id,attr) ->
+    Ast.Param(ty,midattr,Some id,attr) ->
       print_named_type ty midattr (fun _ -> ident id);
       print_attribute_list attr;
   | Ast.Param(ty,midattr,None,attr) ->

@@ -141,6 +141,9 @@ let rec left_expression e =
   | Ast0.Cast(lp,ty,attr,rp,exp) -> modif_before_mcode lp
   | Ast0.SizeOfExpr(szf,exp) -> modif_before_mcode szf
   | Ast0.SizeOfType(szf,lp,ty,rp) -> modif_before_mcode szf
+  | Ast0.Delete(dlt,exp) -> modif_before_mcode dlt
+  | Ast0.DeleteArr(dlt,lb,rb,exp) -> modif_before_mcode dlt
+  | Ast0.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt) -> modif_before_mcode nw
   | Ast0.TypeExp(ty) -> left_typeC ty
   | Ast0.Constructor(lp,ty,rp,init) -> modif_before_mcode lp
   | Ast0.MetaErr(name,_,_) -> modif_before_mcode name
@@ -170,8 +173,8 @@ and left_typeC t =
   | Ast0.Array(ty,lb,size,rb) -> left_typeC ty
   | Ast0.Decimal(dec,lp,length,comma,precision_opt,rp) ->
       modif_before_mcode dec
-  | Ast0.EnumName(kind,name) -> modif_before_mcode kind
-  | Ast0.EnumDef(ty,lb,ids,rb) -> left_typeC ty
+  | Ast0.EnumName(kind,key,name) -> modif_before_mcode kind
+  | Ast0.EnumDef(ty,base,lb,ids,rb) -> left_typeC ty
   | Ast0.StructUnionName(kind,name) -> modif_before_mcode kind
   | Ast0.StructUnionDef(ty,lb,decls,rb) -> left_typeC ty
   | Ast0.TypeOfExpr(tf,_,_,_) -> modif_before_mcode tf

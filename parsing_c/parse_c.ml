@@ -215,9 +215,12 @@ let print_commentized xs =
 	    if newline = !line
 	    then pr2_no_nl (s ^ " ")
 	    else begin
+	      let str =
+		Printf.sprintf "%s:%d: passed:"
+		  pinfo.Common.file newline in
               if !line = -1
-              then pr2_no_nl "passed:"
-              else pr2_no_nl "\npassed:";
+              then pr2_no_nl str
+              else pr2_no_nl ("\n"^str);
               line := newline;
               pr2_no_nl (s ^ " ");
 	    end
@@ -677,7 +680,7 @@ let get_one_elem ~pass tr =
       let current = tr.current in
       (*  error recovery, go to next synchro point *)
       let (passed', rest') =
-	Parsing_recovery_c.find_next_synchro tr.rest tr.passed in
+	Parsing_recovery_c.find_next_synchro ~next:tr.rest ~already_passed:tr.passed in
       tr.rest <- rest';
       tr.passed <- passed';
 
@@ -965,6 +968,8 @@ let tree_stack = ref []
 let seen_files = ref []
 
 let normalize file =
+  let file =
+    String.concat "/" (Str.split (Str.regexp_string "/./") file) in
   let pieces = Str.split_delim (Str.regexp "/") file in
   let rec loop prev = function
       [] -> String.concat "/" (List.rev prev)
@@ -1037,7 +1042,8 @@ and handle_include file wrapped_incl k =
     then
       match f with
       | Some header_filename when Common.lfile_exists header_filename ->
-          if not (IC.has_been_parsed header_filename)
+          if not (!Includes.include_headers_for_types) ||
+	     not (IC.has_been_parsed header_filename)
           then
             begin
               IC.add_to_parsed_files header_filename;
@@ -1104,18 +1110,16 @@ and _parse_print_error_heuristic2bis saved_typedefs saved_macros
     else toks in
   let toks =
     if !Flag.c_plus_plus <> Flag.Off
-    then
-      let toks = Parsing_hacks.drop_template toks in
-      Parsing_hacks.c_plus_plus_operator toks
+    then Parsing_hacks.convert_templates toks
     else toks in
-  let toks =
-    if !Flag.c_plus_plus <> Flag.Off
-    then Parsing_hacks.c_plus_plus_operator toks
-    else toks in
+
+  (* List.iter
+       (fun t -> Printf.eprintf "tok: %s --- %s\n" (TH.str_of_tok t) (TH.string_of_token t))
+       toks; *)
 
   let tr = mk_tokens_state toks in
 
-  let rec loop tr =
+  let rec loop acc tr =
 
     (* todo?: I am not sure that it represents current_line, cos maybe
      * tr.current partipated in the previous parsing phase, so maybe tr.current
@@ -1300,11 +1304,11 @@ and _parse_print_error_heuristic2bis saved_typedefs saved_macros
     in
 
     (match elem with
-    | Ast_c.FinalDef x -> [(Ast_c.FinalDef x, info)]
-    | xs -> (xs, info):: loop tr (* recurse *)
+    | Ast_c.FinalDef x -> List.rev ((Ast_c.FinalDef x, info)::acc)
+    | xs -> loop ((xs, info) :: acc) tr (* recurse *)
     )
   in
-  let v = loop tr in
+  let v = loop [] tr in
   let v = with_program2 Parsing_consistency_c.consistency_checking v in
   with_program2_unit Danger.add_danger v;
   let v =
@@ -1435,7 +1439,7 @@ let no_format s =
 let (cstatement_of_string: string -> Ast_c.statement) = fun s ->
   assert (no_format s);
   let tmpfile = Common.new_temp_file "cocci_stmt_of_s" "c" in
-  Common.write_file tmpfile ("void main() { \n" ^ s ^ "\n}");
+  Common.write_file ~file:tmpfile ("void main() { \n" ^ s ^ "\n}");
   let program = fst (parse_c_and_cpp false false tmpfile) in
   program +> Common.find_some (fun (e,_) ->
     match e with
@@ -1446,7 +1450,7 @@ let (cstatement_of_string: string -> Ast_c.statement) = fun s ->
 let (cexpression_of_string: string -> Ast_c.expression) = fun s ->
   assert (no_format s);
   let tmpfile = Common.new_temp_file "cocci_expr_of_s" "c" in
-  Common.write_file tmpfile ("void main() { \n" ^ s ^ ";\n}");
+  Common.write_file ~file:tmpfile ("void main() { \n" ^ s ^ ";\n}");
   let program = fst (parse_c_and_cpp false false tmpfile) in
   program +> Common.find_some (fun (e,_) ->
     match e with

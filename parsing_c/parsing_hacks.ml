@@ -1992,11 +1992,13 @@ let pointer ?(followed_by=fun _ -> true)
     match ts with
     | TMul _ :: rest -> loop rest
     | TAnd _ :: rest when !Flag.c_plus_plus <> Flag.Off -> loop rest
+    | TAndLog _ :: rest when !Flag.c_plus_plus <> Flag.Off -> loop rest
     | t :: ts' -> followed_by t && followed_by_more ts'
     | [] -> failwith "unexpected end of token stream" in
   match ts with
   | TMul _ :: rest -> loop rest
   | TAnd _ :: rest when !Flag.c_plus_plus <> Flag.Off -> loop rest
+  | TAndLog _ :: rest when !Flag.c_plus_plus <> Flag.Off -> loop rest
   | _ -> false
 
 let ident = function
@@ -2093,6 +2095,10 @@ let lookahead2 ~pass next before =
       t
 
   (* c++ hacks *)
+  | TIdent(s,i1)::TTemplateStart i2::_,_
+      when !Flag.c_plus_plus <> Flag.Off && (List.mem (LP.current_context()) [LP.InParameter;LP.InStruct]) ->
+	msg_typedef s i1 1; LP.add_typedef_root s i1;
+	TypedefIdent (s,i1)
   (* yy xx(   and in function *)
   | TOPar i1::_,              TIdent(s,i2)::TypedefIdent _::_
       when !Flag.c_plus_plus <> Flag.Off && (LP.current_context () = (LP.InFunction)) ->
@@ -2141,15 +2147,6 @@ let lookahead2 ~pass next before =
   | (TypedefIdent (s1, i1) :: _ , ptr)
     when pointer ~followed_by:(function TypedefIdent _ -> true | _ -> false)  ptr  ->
       TIdent (s1, i1)
-
-	(* delete[] *)
-  | (TOCro i1 :: _, Tdelete _ :: _)
-    when !Flag.c_plus_plus <> Flag.Off ->
-      TCommentCpp (Token_c.CppDirective, i1)
-	(* delete[] *)
-  | (TCCro i1 :: _, Tdelete _ :: _)
-    when !Flag.c_plus_plus <> Flag.Off ->
-      TCommentCpp (Token_c.CppDirective, i1)
 
 	(* extern "_" tt *)
   | ((TString ((s, _), i1) | TMacroString (s, i1)) :: _ , Textern _ :: _)
@@ -2730,8 +2727,10 @@ let lookahead2 ~pass next before =
 
   (* (xx){ ... }  constructor *)
   | (TIdent (s, i1)::TCPar _::TOBrace _::_ , TOPar _::x::_)
-      when (*s ==~ regexp_typedef && *) not (TH.is_stuff_taking_parenthized x)
-      && ok_typedef s
+      when (*s ==~ regexp_typedef && *)
+	!Flag.c_plus_plus = Flag.Off (* in C++ can be an initializer list *)
+	&& not (TH.is_stuff_taking_parenthized x)
+        && ok_typedef s
         ->
 
       msg_typedef s i1 33; LP.add_typedef_root s i1;
@@ -3011,121 +3010,37 @@ let cpp_ifdef_statementize (ast :toplevel list) :toplevel list =
 (* ----------------------------------------------------------------------- *)
 (* Changes specific to C++ *)
 
-(* The following needs to be a separate pass because we convert two tokens into one *)
-(* Can't hack the lexer because we don't want "operator" to become unusable by C code *)
-exception No_operator
-let c_plus_plus_operator toks =
-  let opinfo start = function
-      TPlus i | TMinus i | TMul i | TDiv i | TShl i | TShr i
-    | TOrLog i | TAndLog i | TOr i | TXor i | TAnd i | TEqEq i | TNotEq i
-    | TInf i | TSup i | TInfEq i | TSupEq i ->
-	let opstart = Ast_c.pos_of_info i in
-	if start + (String.length "operator") = opstart
-	then Some (Ast_c.str_of_info i,i) (* no space allowed *)
-	else None
-    | _ -> None in
-  let mergei i1 i2 =
-    let pinfo1 = i1.pinfo in
-    let cocci_tag1 = i1.cocci_tag in
-    let comments_tag1 = i1.comments_tag in
-    let annots_tag1 = i1.annots_tag in
-    let danger1 = i1.danger in
-    let pinfo2 = i2.pinfo in
-    let comments_tag2 = i2.comments_tag in
-    let annots_tag2 = i2.annots_tag in
-    if !comments_tag1.mafter = [] && !comments_tag2.mbefore = []
-    then
-    let merged_pinfo =
-      match (pinfo1,pinfo2) with
-	(OriginTok pi1,OriginTok pi2) ->
-	  Some (OriginTok { pi1 with str = pi1.str ^ pi2.str })
-      | (ExpandedTok(pi1,v1),ExpandedTok(pi2,v2)) ->
-	  let (vpi1,o1) = v1 in
-	  let (vpi2, _) = v2 in
-	  Some (ExpandedTok ({ pi1 with str = pi1.str ^ pi2.str },
-			     ({ vpi1 with str = vpi1.str ^ vpi2.str }, o1)))
-      | _ -> None in
-    match merged_pinfo with
-      None -> None
-    | Some merged_pinfo ->
-	let merged_cocci_tag = cocci_tag1 in
-	let merged_comments_tag =
-	  ref
-	    { mbefore = !comments_tag1.mbefore;
-	      mafter = !comments_tag2.mafter;
-	      mbefore2 = !comments_tag1.mbefore2;
-	      mafter2 = !comments_tag2.mafter2 } in
-	let merged_annots_tag =
-	  Token_annot.append_annots annots_tag1 annots_tag2 in
-	let merged_danger = danger1 in
-	Some { pinfo = merged_pinfo; cocci_tag = merged_cocci_tag;
-	       comments_tag = merged_comments_tag; annots_tag = merged_annots_tag;
-	       danger = merged_danger }
-    else None in
-  let rec loop changed acc = function
-      [] -> if changed then List.rev acc else raise No_operator
-    | ((TIdent("operator",i1)) as a) :: op :: rest ->
-       (match opinfo (Ast_c.pos_of_info i1) op with
-         Some (ops,i2) ->
-           let news = Printf.sprintf "operator%s" ops in
-           (match mergei i1 i2 with
-             Some newi ->
-               loop true ((TIdent(news,newi)) :: acc) rest
-           | None -> loop changed (a :: acc) (op::rest))
-       | _ -> loop changed (a :: acc) (op::rest))
-    | x :: xs -> loop changed (x :: acc) xs in
-  try loop false [] toks
-  with No_operator -> toks
-
-(* Just ignore template declarations, but parse the declared thing *)
-let drop_template toks =
+let convert_templates toks =
   let tokens2 = toks +> Common.acc_map TV.mk_token_extended in
   let rec loop = function
-      (({TV.tok = TIdent("template",i1)}) as a) :: rest ->
-	let (_spaces,rest) = span (fun x -> TH.is_just_comment_or_space x.TV.tok) rest in
-	(match rest with
-	  ({TV.tok = (TInf i)} as b) :: rest ->
-	    let (inside,rest) = in_template i 0 [] rest in
-	    (a :: b :: inside) +> List.iter
-	      (TV.set_as_comment Token_c.CppPassingCosWouldGetError);
-	    loop rest
-	| _ -> loop rest)
-    | x :: xs -> loop xs
-    | [] -> ()
-  and in_template starti n acc = function
-      ({TV.tok = (TSup _)} as a) :: rest ->
-	if n = 0
-	then (List.rev(a::acc),rest)
-	else in_template starti (n-1) (a::acc) rest
-    | ({TV.tok = (TInf _)} as a) :: rest ->
-	in_template starti (n+1) (a::acc) rest
-    | ({TV.tok = (TShr _)} as a) :: rest ->
-	if n = 0
-	then failwith "have to split >>..."
-	else if n = 1
-	then (List.rev(a::acc),rest)
-	else in_template starti (n-2) (a::acc) rest
-    | ({TV.tok = (TShl _)} as a) :: rest ->
-	in_template starti (n+2) (a::acc) rest
-    | ({TV.tok = (TOPar _)} as a) :: rest ->
-	let (acc,rest) = in_par starti 0 (a::acc) rest in
-	in_par starti n acc rest
-    | x::xs -> in_template starti n (x::acc) xs
-    | [] ->
-	failwith
-	  (Printf.sprintf "%s:%d: template with no end"
-	     (Ast_c.file_of_info starti) (Ast_c.line_of_info starti))
-  and in_par starti n acc = function (* skip (), which may contain < or > *)
-      ({TV.tok = (TOPar _)} as a) :: rest ->
-	in_par starti (n+1) (a::acc) rest
-    | ({TV.tok = (TCPar _)} as a) :: rest ->
-	if n = 0
-	then (acc,rest)
-	else in_par starti (n-1) (a::acc) rest
-    | x::xs -> in_par starti n (x::acc) xs
-    | [] ->
-	failwith
-	  (Printf.sprintf "%s:%d: template with no end"
-	     (Ast_c.file_of_info starti) (Ast_c.line_of_info starti)) in
+      (({TV.tok = (TIdent(s,i1)|TypedefIdent(s,i1))}) as a) :: (* no space *)
+      (({TV.tok = TInf i2}) as b) :: rest ->
+	let rec to_right depth = function
+	    (({TV.tok = TSup i3}) as c) :: xs when depth = 0 ->
+	      b.TV.tok <- TTemplateStart i2;
+	      c.TV.tok <- TTemplateEnd i3;
+	      let (_,tmp) = span (fun x -> TH.is_just_comment_or_space x.TV.tok) xs in
+	      (match tmp with
+		{TV.tok = TIdent(_,_)} :: xs ->
+		  a.TV.tok <- TypedefIdent(s,i1)
+	      | _ -> ());
+	      loop xs
+	  | {TV.tok = TShr _} :: _ when depth = 0 ->
+	      loop rest
+	  | {TV.tok = TOPar _} :: xs
+	  | {TV.tok = TOCro _} :: xs
+	  | {TV.tok = TOBrace _} :: xs ->
+	      to_right (depth+1) xs
+	  | {TV.tok = TCPar _} :: xs
+	  | {TV.tok = TCCro _} :: xs
+	  | {TV.tok = TCBrace _} :: xs ->
+	      if depth = 0
+	      then loop rest
+	      else to_right (depth-1) xs
+	  | x :: xs -> to_right depth xs
+	  | [] -> loop rest in
+	to_right 0 rest
+    | x :: rest -> loop rest
+    | [] -> () in
   loop tokens2;
   Common.acc_map (fun x -> x.TV.tok) tokens2

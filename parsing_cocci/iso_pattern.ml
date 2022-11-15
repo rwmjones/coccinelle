@@ -590,6 +590,8 @@ let match_maker checks_needed context_required whencode_allowed =
 		| Ast0.Cast(lp,ty,attr,rp,e) -> matches e
 		| Ast0.SizeOfExpr(se,exp) -> true
 		| Ast0.SizeOfType(se,lp,ty,rp) -> true
+		| Ast0.Delete(dlt,exp) -> true
+		| Ast0.DeleteArr(dlt,lb,rb,exp) -> true
 		| Ast0.MetaExpr(nm,_,_,Ast.CONST,p,_bitfield) ->
 		    (Ast0.lub_pure p pure) = pure
 		| _ -> false in
@@ -782,6 +784,18 @@ let match_maker checks_needed context_required whencode_allowed =
 	       conjunct_many_bindings
 		 [check_mcode lp1 lp; check_mcode rp1 rp;
 		   check_mcode szf1 szf; match_typeC tya tyb]
+	  | (Ast0.Delete(dlt1,expa),Ast0.Delete(dlt,expb)) ->
+	      conjunct_bindings (check_mcode dlt1 dlt) (match_expr expa expb)
+	  | (Ast0.DeleteArr(dlt1,lb1,rb1,expa),
+	     Ast0.DeleteArr(dlt,lb,rb,expb)) ->
+	       conjunct_many_bindings
+		 [check_mcode lb1 lb; check_mcode rb1 rb;
+		   check_mcode dlt1 dlt; match_expr expa expb]
+          | (Ast0.New(nw1,pp1_opt,lp1_opt,ty1,rp1_opt,args1_opt),
+	     Ast0.New(nw2,pp2_opt,lp2_opt,ty2,rp2_opt,args2_opt)) ->
+		 conjunct_many_bindings
+                 [check_mcode nw1 nw2; match_option check_args pp1_opt pp2_opt; match_option check_mcode lp1_opt lp2_opt;
+		  match_typeC ty1 ty2; match_option check_mcode rp1_opt rp2_opt; match_option check_args args1_opt args2_opt]
 	  | (Ast0.Constructor(lp1,tya,rp1,inita),
 	     Ast0.Constructor(lp,tyb,rp,initb)) ->
 	       conjunct_many_bindings
@@ -841,6 +855,14 @@ let match_maker checks_needed context_required whencode_allowed =
 (* the special case for function types prevents the eg T X; -> T X = E; iso
    from applying, which doesn't seem very relevant, but it also avoids a
    mysterious bug that is obtained with eg int attach(...); *)
+
+  (* For checking if arguments sorrounded by braces/brackets/paranthesis match *)
+  and check_args args1 args2 =
+    let (lp1,args1,rp1) = args1 in
+    let (lp2,args2,rp2) = args2 in
+    conjunct_many_bindings
+    [ check_mcode lp1 lp2; match_dots match_expr is_elist_matcher do_elist_match args1 args2; check_mcode rp1 rp2 ]
+
   and varargs_equal (comma1, ellipsis1) (comma2, ellipsis2) =
     let c1 = Ast0_cocci.unwrap_mcode comma1
     and e1 = Ast0_cocci.unwrap_mcode ellipsis1
@@ -892,16 +914,22 @@ let match_maker checks_needed context_required whencode_allowed =
 		   match_option check_mcode comma1 comma2;
 		   match_option match_expr prec_opt1 prec_opt2;
 		   check_mcode rp1 rp2]
-	  | (Ast0.EnumName(kinda,Some namea),
-	     Ast0.EnumName(kindb,Some nameb)) ->
-	       conjunct_bindings (check_mcode kinda kindb)
-		 (match_ident namea nameb)
-	  | (Ast0.EnumDef(tya,lb1,idsa,rb1),
-	     Ast0.EnumDef(tyb,lb,idsb,rb)) ->
+	  | (Ast0.EnumName(kinda,keya,Some namea),
+	     Ast0.EnumName(kindb,keyb,Some nameb)) ->
+	       conjunct_many_bindings [check_mcode kinda kindb;
+				       match_option check_mcode keya keyb;
+				       match_ident namea nameb]
+	  | (Ast0.EnumDef(tya,base1,lb1,idsa,rb1),
+	     Ast0.EnumDef(tyb,base2,lb,idsb,rb)) ->
 	       conjunct_many_bindings
 		 [check_mcode lb1 lb; check_mcode rb1 rb;
+		   match_option
+		    (fun (td1, ty1) (td2, ty2) ->
+		      conjunct_bindings
+			(check_mcode td1 td2) (match_typeC ty1 ty2))
+		    base1 base2;
 		   match_typeC tya tyb;
-		   match_dots match_enum_decl no_list do_nolist_match idsa idsb]
+		   (match_dots match_enum_decl no_list do_nolist_match) idsa idsb]
 	  | (Ast0.StructUnionName(kinda,Some namea),
 	     Ast0.StructUnionName(kindb,Some nameb)) ->
 	       if mcode_equal kinda kindb
@@ -1185,10 +1213,7 @@ let match_maker checks_needed context_required whencode_allowed =
 	if not(checks_needed) || not(context_required) || is_context p
 	then
 	  match (up,Ast0.unwrap p) with
-	    (Ast0.VoidParam(tya,attra),Ast0.VoidParam(tyb,attrb)) ->
-               conjunct_bindings (match_typeC tya tyb)
-                   (match_attributes attra attrb)
-	  | (Ast0.Param(tya,midattra,ida,attra),Ast0.Param(tyb,midattrb,idb,attrb)) ->
+	    (Ast0.Param(tya,midattra,ida,attra),Ast0.Param(tyb,midattrb,idb,attrb)) ->
 	      conjunct_bindings (match_typeC tya tyb)
 		  (match_option match_ident ida idb)
 	  | (Ast0.PComma(c1),Ast0.PComma(c)) -> check_mcode c1 c
@@ -1914,8 +1939,8 @@ let instantiate bindings mv_bindings model =
                       | Ast0.Signed(s, ty') ->
                           let ty'' = Common.map_option renamer ty' in
                           Ast0.rewrap ty (Ast0.Signed (s, ty''))
-                      | Ast0.EnumDef(ty', s0, e, s1) ->
-                          Ast0.rewrap ty (Ast0.EnumDef (renamer ty', s0, e, s1))
+                      | Ast0.EnumDef(ty', base, s0, e, s1) -> (* do I need to unwrap base *)
+                          Ast0.rewrap ty (Ast0.EnumDef (renamer ty', base, s0, e, s1))
                       | Ast0.StructUnionDef(ty', s0, d, s1) ->
                           let ty'' = renamer ty' in
                           Ast0.rewrap ty (Ast0.StructUnionDef (ty'', s0, d, s1))
@@ -1934,7 +1959,7 @@ let instantiate bindings mv_bindings model =
                           Ast0.rewrap ty (Ast0.OptType (renamer ty'))
                       | Ast0.BaseType(_, _)
                       | Ast0.Decimal(_, _, _, _, _, _)
-                      | Ast0.EnumName(_, _)
+                      | Ast0.EnumName(_, _, _)
                       | Ast0.StructUnionName (_, _)
                       | Ast0.TypeOfExpr(_, _, _, _)
                       | Ast0.TypeName _

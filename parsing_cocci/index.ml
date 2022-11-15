@@ -5,8 +5,8 @@
  *)
 
 (* create an index for each constructor *)
-(* current max is 193, also unused: 8-9, 15, 42, 46, 57, 65, 85-86,
- 113-115 *)
+(* current max is 193, also unused: 8-9, 15, 42, 46, 59, 65
+*)
 
 (* doesn't really work - requires that identical terms with no token
 subterms (eg dots) not appear on the same line *)
@@ -64,6 +64,9 @@ let expression e =
   | Ast0.Cast(lp,ty,attr,rp,exp) -> [30]
   | Ast0.SizeOfExpr(szf,exp) -> [98] (* added after *)
   | Ast0.SizeOfType(szf,lp,ty,rp) -> [99] (* added after *)
+  | Ast0.Delete(dlt,exp) -> [85]
+  | Ast0.DeleteArr(dlt,lb,rb,exp) -> [86]
+  | Ast0.New(nw,pp_opt,lp_opt,ty,rp_opt,args) -> [57]
   | Ast0.TypeExp(ty) -> [123] (* added after *)
   | Ast0.Constructor(lp,ty,rp,init) -> [155]
   | Ast0.MetaErr(name,_,_) -> [32]
@@ -97,8 +100,8 @@ let typeC t =
   | Ast0.FunctionType(ty,lp,params,rp) -> [139]
   | Ast0.Array(ty,lb,size,rb) -> [50]
   | Ast0.Decimal(dec,lp,length,comma,precision_opt,rp) -> [160]
-  | Ast0.EnumName(kind,name) -> [146]
-  | Ast0.EnumDef(ty,lb,decls,rb) -> [150]
+  | Ast0.EnumName(kind,key,name) -> [146]
+  | Ast0.EnumDef(ty,base,lb,decls,rb) -> [150]
   | Ast0.StructUnionName(kind,name) -> [51]
   | Ast0.StructUnionDef(ty,lb,decls,rb) -> [117]
   | Ast0.TypeOfExpr(tf,lp,exp,rp) -> [135]
@@ -157,8 +160,7 @@ let initialiser i =
 
 let parameterTypeDef p =
   match Ast0.unwrap p with
-    Ast0.VoidParam(ty,attr) -> [59]
-  | Ast0.Param(ty,midattr,id,attr) -> [60]
+    Ast0.Param(ty,midattr,id,attr) -> [60]
   | Ast0.MetaParam(name,_,_) -> [61]
   | Ast0.MetaParamList(name,_,_,_) -> [62]
   | Ast0.PComma(cm) -> [63]

@@ -186,7 +186,7 @@ let (iter_expr:((expression -> unit) -> expression -> unit) -> expression -> uni
   let rec k e =
     match e with
     | Constant c -> ()
-    | FunCall  (e, es)         ->  f k e; List.iter (f k) es
+    | FunCall  (e, es)         -> f k e; List.iter (f k) es
     | CondExpr (e1, e2, e3)    -> f k e1; f k e2; f k e3
     | Sequence (e1, e2)        -> f k e1; f k e2;
     | Assignment (e1, op, e2)  -> f k e1; vk_asignOp k op; f k e2;
@@ -307,16 +307,16 @@ let rec vk_expr = fun bigf expr ->
     | StringConstant(s,os,w) -> vk_string_fragments bigf s
     | FunCall  (e, es)         ->
         exprf e;
-        vk_argument_list bigf es;
+        vk_argument_list bigf es
     | CondExpr (e1, e2, e3)    ->
         exprf e1; do_option (exprf) e2; exprf e3
-    | Sequence (e1, e2)        -> exprf e1; exprf e2;
-    | Assignment (e1, op, e2)  -> exprf e1; vk_assignOp bigf op; exprf e2;
+    | Sequence (e1, e2)        -> exprf e1; exprf e2
+    | Assignment (e1, op, e2)  -> exprf e1; vk_assignOp bigf op; exprf e2
 
     | Postfix  (e, op) -> exprf e
     | Infix    (e, op) -> exprf e
     | Unary    (e, op) -> exprf e
-    | Binary   (e1, op, e2) -> exprf e1; vk_binaryOp bigf op; exprf  e2;
+    | Binary   (e1, op, e2) -> exprf e1; vk_binaryOp bigf op; exprf  e2
 
     | ArrayAccess    (e1, e2) -> exprf e1; exprf e2;
     | RecordAccess   (e, name) -> exprf e; vk_name bigf name
@@ -341,10 +341,10 @@ let rec vk_expr = fun bigf expr ->
 
     | ParenExpr (e) -> exprf e
 
-    | New  (None, t)   -> vk_argument bigf t
-    | New  (Some ts, t)   ->
-        vk_argument_list bigf ts;
-	vk_argument bigf t
+    | New  (pp, t, init)   ->
+        do_option (vk_argument_list bigf) pp;
+	vk_type bigf t;
+	do_option (vk_argument_list bigf) init
     | Delete (_,e) -> vk_expr bigf e
     | Defined name -> vk_name bigf name
 
@@ -367,6 +367,7 @@ and vk_name = fun bigf ident ->
   and k id =
     match id with
     | RegularName (s, ii) -> iif ii
+    | Operator(space_needed,ii) -> iif ii
     | CppConcatenatedName xs ->
         xs +> List.iter (fun ((x,ii1), ii2) ->
           iif ii2;
@@ -502,15 +503,17 @@ and vk_type = fun bigf t ->
             vk_param_list bigf ts
         )
 
-    | Enum  (sopt, enumt) ->
-        vk_enum_fields bigf enumt
+    | EnumDef  (sen, baset, enumt) ->
+	(vk_type bigf) sen;
+	do_option (vk_type bigf) baset;
+	vk_enum_fields bigf enumt
 
     | StructUnion (sopt, _su, base_classes, fields) ->
 	vk_base_class_list bigf base_classes;
         vk_struct_fields bigf fields
 
     | StructUnionName (s, structunion) -> ()
-    | EnumName  s -> ()
+    | EnumName  (s,structUnion) -> ()
 
     (* don't go in _typ *)
     | TypeName (name,_typ) ->
@@ -521,6 +524,9 @@ and vk_type = fun bigf t ->
     | TypeOfExpr e -> vk_expr bigf e
     | TypeOfType t -> typef t
     | AutoType -> ()
+    | TemplateType(name,es) ->
+        vk_name bigf name;
+	vk_argument_list bigf es
 
   in typef t
 
@@ -758,10 +764,20 @@ and vk_base_class = fun bigf bc -> (* not parametrizable *)
   let (unwrap_bc, ii) = bc in
   iif ii;
   match unwrap_bc with
-    ClassName name -> vk_name bigf name
-  | CPublic name -> vk_name bigf name
-  | CProtected name -> vk_name bigf name
-  | CPrivate name -> vk_name bigf name
+    ClassName name -> vk_base_class_name bigf name
+  | CPublic name -> vk_base_class_name bigf name
+  | CProtected name -> vk_base_class_name bigf name
+  | CPrivate name -> vk_base_class_name bigf name
+
+and vk_base_class_name = fun bigf bc -> (* not parametrizable *)
+  let iif ii = vk_ii bigf ii in
+  let (unwrap_bc, ii) = bc in
+  iif ii;
+  match unwrap_bc with
+    BaseClassName name -> vk_name bigf name
+  | TemplateClassName(name,es) ->
+      vk_name bigf name;
+      vk_argument_list bigf es
 
 and vk_base_class_list = fun bigf ts ->
   let iif ii = vk_ii bigf ii in
@@ -789,6 +805,12 @@ and vk_toplevel = fun bigf p ->
     | FinalDef info -> vk_info bigf info
 
     | Namespace (tls, ii) -> List.iter (vk_toplevel bigf) tls
+    | TemplateDefinition(params,defn,ii) ->
+	iif ii;
+	params +> List.iter (fun (param,iicomma) ->
+          vk_param bigf param;
+          iif iicomma);
+	vk_toplevel bigf defn
   in f (k, bigf) p
 
 and vk_program = fun bigf xs ->
@@ -836,7 +858,9 @@ and vk_cpp_directive bigf directive =
         vk_define_kind bigf defkind;
         vk_define_val bigf defval
     | Pragma ((id,rest),ii) ->
-        vk_name bigf id; iif ii
+	vk_name bigf id;
+	rest +> List.iter (fun (str,ii) -> iif ii);
+	iif ii
     | OtherDirective (ii) ->
         iif ii
   in f (k, bigf) directive
@@ -882,7 +906,7 @@ and vk_define_val bigf defval =
 
 and vk_string_fragment = fun bigf x ->
   let rec fragf x = bigf.kfragment (k, bigf) x
-  and k st =
+  and k x =
     let (unwrap_x, ii) = x in
     vk_ii bigf ii;
     match unwrap_x with
@@ -895,7 +919,7 @@ and vk_string_fragments = fun bigf ts ->
 
 and vk_string_format = fun bigf x ->
   let rec fmtf x = bigf.kformat (k, bigf) x
-  and k st =
+  and k x =
     let (unwrap_x, ii) = x in
     vk_ii bigf ii;
     match unwrap_x with (* probably not very useful... *)
@@ -979,7 +1003,9 @@ and vk_node = fun bigf node ->
         ()
 
     | F.PragmaHeader ((id,rest),ii) ->
-        vk_name bigf id; iif ii
+	vk_name bigf id;
+	rest +> List.iter (fun (str,ii) -> iif ii);
+	iif ii
 
     | F.Include {i_include = (s, ii);} -> iif ii;
 
@@ -1004,6 +1030,7 @@ and vk_node = fun bigf node ->
 
     | F.Else info -> infof info
     | F.EndStatement iopt -> do_option infof iopt
+    | F.PreExit iopt -> infof iopt
 
     | F.SeqEnd (i, info) -> infof info
     | F.SeqStart (st, i, info) -> infof info
@@ -1248,10 +1275,13 @@ let rec vk_expr_s = fun bigf expr ->
 
       | ParenExpr (e)    -> ParenExpr (exprf e)
 
-      | New (None, t)    -> New (None, vk_argument_s bigf t)
-      | New (Some ts, t) ->
-	  New (Some (ts +> List.map (fun (e,ii) ->
-	    vk_argument_s bigf e, iif ii)), vk_argument_s bigf t)
+      | New (pp, t, init) ->
+	  New (
+	    fmap (function pp -> pp +> List.map (fun (e,ii) ->
+              vk_argument_s bigf e, iif ii)) pp,
+	    vk_type_s bigf t,
+	    fmap (function init -> init +> List.map (fun (e,ii) ->
+              vk_argument_s bigf e, iif ii)) init)
       | Delete (box,e) -> Delete (box,vk_expr_s bigf e)
       | Defined name  -> Defined (vk_name_s bigf name)
 
@@ -1285,6 +1315,7 @@ and vk_name_s = fun bigf ident ->
   and k id =
     (match id with
     | RegularName (s,ii) -> RegularName (s, iif ii)
+    | Operator(space_needed,ii) -> Operator(space_needed,iif ii)
     | CppConcatenatedName xs ->
         CppConcatenatedName (xs +> List.map (fun ((x,ii1), ii2) ->
           (x, iif ii1), iif ii2
@@ -1470,8 +1501,10 @@ and vk_type_s = fun bigf t ->
                 (b, iif iihas3dots))
             ))
 
-      | Enum  (sopt, enumt) ->
-          Enum (sopt, vk_enum_fields_s bigf enumt)
+      | EnumDef  (sen, baset, enumt) ->
+          EnumDef (sen,
+		   fmap (function baset -> baset) baset,
+		   vk_enum_fields_s bigf enumt)
       | StructUnion (sopt, su, base_classes, fields) ->
           StructUnion (sopt, su,
 		       vk_base_class_list_s bigf base_classes,
@@ -1479,7 +1512,7 @@ and vk_type_s = fun bigf t ->
 
 
       | StructUnionName (s, structunion) -> StructUnionName (s, structunion)
-      | EnumName  s -> EnumName  s
+      | EnumName  (s, key) -> EnumName  (s, key)
       | TypeName (name, typ) -> TypeName (vk_name_s bigf name, typ)
       | FieldType (t, a, b) -> FieldType (typef t, a, b)
 
@@ -1487,6 +1520,10 @@ and vk_type_s = fun bigf t ->
       | TypeOfExpr e -> TypeOfExpr (vk_expr_s bigf e)
       | TypeOfType t -> TypeOfType (typef t)
       | AutoType -> AutoType
+      | TemplateType(name,es) ->
+          TemplateType(vk_name_s bigf name,
+		       es +> List.map (fun (e,ii) ->
+			 vk_argument_s bigf e, iif ii))
     in
     (q', iif_iiq),
     (t', iif iit)
@@ -1723,10 +1760,23 @@ and vk_base_class_s = fun bigf bc -> (* not parametrizable *)
   let (unwrap_bc, ii) = bc in
   let bc' =
     match unwrap_bc with
-      ClassName name -> ClassName(vk_name_s bigf name)
-    | CPublic name -> CPublic(vk_name_s bigf name)
-    | CProtected name -> CProtected(vk_name_s bigf name)
-    | CPrivate name -> CPrivate(vk_name_s bigf name) in
+      ClassName name -> ClassName(vk_base_class_name_s bigf name)
+    | CPublic name -> CPublic(vk_base_class_name_s bigf name)
+    | CProtected name -> CProtected(vk_base_class_name_s bigf name)
+    | CPrivate name -> CPrivate(vk_base_class_name_s bigf name) in
+  bc', iif ii
+
+and vk_base_class_name_s = fun bigf bc -> (* not parametrizable *)
+  let iif ii = vk_ii_s bigf ii in
+  let (unwrap_bc, ii) = bc in
+  let bc' =
+    match unwrap_bc with
+      BaseClassName name -> BaseClassName(vk_name_s bigf name)
+    | TemplateClassName(name,es) ->
+	TemplateClassName
+	  (vk_name_s bigf name,
+           es +> List.map (fun (e,ii) ->
+             vk_argument_s bigf e, iif ii)) in
   bc', iif ii
 
 and vk_base_class_list_s = fun bigf ts ->
@@ -1758,6 +1808,12 @@ and vk_toplevel_s = fun bigf p ->
     | NotParsedCorrectly ii -> NotParsedCorrectly (iif ii)
     | FinalDef info -> FinalDef (vk_info_s bigf info)
     | Namespace (tls, ii) -> Namespace (List.map (vk_toplevel_s bigf) tls, ii)
+    | TemplateDefinition(params,defn,ii) ->
+	TemplateDefinition
+	  (params +> List.map (fun (param, iicomma) ->
+            (vk_param_s bigf param, iif iicomma)),
+	   vk_toplevel_s bigf defn,
+	   iif ii)
   in f (k, bigf) p
 
 and vk_program_s : visitor_c_s -> toplevel list -> toplevel list =
@@ -1788,7 +1844,9 @@ and vk_cpp_directive_s = fun bigf top ->
         Define ((s, iif ii),
                (vk_define_kind_s bigf defkind, vk_define_val_s bigf defval))
     | Pragma((id,rest),ii) ->
-	Pragma((vk_name_s bigf id,rest),iif ii)
+	Pragma((vk_name_s bigf id,
+		rest +> List.map (fun (str,ii) -> (str,iif ii))),
+	       iif ii)
     | OtherDirective (ii) -> OtherDirective (iif ii)
 
   in f (k, bigf) top
@@ -1855,7 +1913,7 @@ and vk_define_val_s = fun bigf x ->
 
 and vk_string_fragment_s = fun bigf x ->
   let rec fragf x = bigf.kfragment_s (k, bigf) x
-  and k st =
+  and k x =
     let (unwrap_x, ii) = x in
     let x' =
       match unwrap_x with
@@ -1871,7 +1929,7 @@ and vk_string_fragments_s = fun bigf frags ->
 
 and vk_string_format_s = fun bigf x ->
   let rec fmtf x = bigf.kformat_s (k, bigf) x
-  and k st =
+  and k x =
     let (unwrap_x, ii) = x in
     let x' =
       match unwrap_x with
@@ -1960,7 +2018,9 @@ and vk_node_s = fun bigf node ->
     | F.DefineTodo -> F.DefineTodo
 
     | F.PragmaHeader ((id,rest),ii) ->
-        F.PragmaHeader((vk_name_s bigf id,rest),iif ii)
+	F.PragmaHeader((vk_name_s bigf id,
+			rest +> List.map (fun (str,ii) -> (str,iif ii))),
+		       iif ii)
 
     | F.Include {i_include = (s, ii);
                  i_rel_pos = h_rel_pos;
@@ -2000,6 +2060,7 @@ and vk_node_s = fun bigf node ->
     | F.Label (st, name, ((),ii)) ->
         F.Label (st, vk_name_s bigf name, ((),iif ii))
     | F.EndStatement iopt -> F.EndStatement (map_option infof iopt)
+    | F.PreExit iopt -> F.PreExit (infof iopt)
     | F.DoHeader (st, info) -> F.DoHeader (st, infof info)
     | F.Else info -> F.Else (infof info)
     | F.SeqEnd (i, info) -> F.SeqEnd (i, infof info)

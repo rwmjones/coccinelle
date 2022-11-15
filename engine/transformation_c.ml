@@ -126,8 +126,8 @@ module XTRANS = struct
 	    (v,Ast_c.MetaTypeVal(Lib_parsing_c.real_al_type ty))
 	| Ast_c.MetaInitVal(i) ->
 	    (v,Ast_c.MetaInitVal(Lib_parsing_c.real_al_init i))
-	| Ast_c.MetaInitListVal(is) ->
-	    (v,Ast_c.MetaInitListVal(Lib_parsing_c.real_al_inits is))
+	| Ast_c.MetaInitListVal(newlines,is) ->
+	    (v,Ast_c.MetaInitListVal(newlines,Lib_parsing_c.real_al_inits is))
 	| Ast_c.MetaDeclVal(d,original) ->
 	    (v,
 	     Ast_c.MetaDeclVal
@@ -868,7 +868,7 @@ let (transform2: string (* rule name *) -> string list (* dropped_isos *) ->
       (* assert that have done something. But with metaruleElem sometimes
          don't modify fake nodes. So special case before on Fake nodes. *)
       (match F.unwrap node with
-      | F.Enter | F.Exit | F.ErrorExit
+      | F.Enter | F.PreExit _ | F.Exit | F.ErrorExit
       | F.EndStatement _ | F.CaseNode _
       | F.Fake
       | F.TrueNode _ | F.FalseNode | F.AfterNode _ | F.FallThroughNode

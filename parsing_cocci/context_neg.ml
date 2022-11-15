@@ -604,6 +604,15 @@ let equal_option e1 e2 =
   | (None, None) -> true
   | _ -> false
 
+let equal_args args1 args2=
+  match (args1, args2) with
+  | (Some args1, Some args2) ->
+    let (lp1,_,rp1) = args1 in
+    let (lp2,_,rp2) = args2 in
+    equal_mcode lp1 lp2 && equal_mcode rp1 rp2
+  | (None, None) -> true
+  | _ -> false
+
 let dots fn d1 d2 =
   List.length (Ast0.unwrap d1) = List.length (Ast0.unwrap d2)
 
@@ -682,6 +691,13 @@ let rec equal_expression e1 e2 =
       equal_mcode szf1 szf2
   | (Ast0.SizeOfType(szf1,lp1,_,rp1),Ast0.SizeOfType(szf2,lp2,_,rp2)) ->
       equal_mcode szf1 szf2 && equal_mcode lp1 lp2 && equal_mcode rp1 rp2
+  | (Ast0.Delete(dlt1,_),Ast0.Delete(dlt2,_)) ->
+      equal_mcode dlt1 dlt2
+  | (Ast0.DeleteArr(dlt1,lb1,rb1,_),Ast0.DeleteArr(dlt2,lb2,rb2,_)) ->
+      equal_mcode dlt1 dlt2 && equal_mcode lb1 lb2 && equal_mcode rb1 rb2
+  | (Ast0.New(new1,pp1_opt,lp1,_,rp1,args1_opt), Ast0.New(new2,pp2_opt,lp2,_,rp2,args2_opt)) ->
+      equal_mcode new1 new2 && equal_args pp1_opt pp2_opt &&
+      equal_option lp1 lp2 && equal_option rp1 rp2 && equal_args args1_opt args2_opt
   | (Ast0.TypeExp(_),Ast0.TypeExp(_)) -> true
   | (Ast0.Constructor(lp1,_,rp1,_),Ast0.Constructor(lp2,_,rp2,_)) ->
       equal_mcode lp1 lp2 && equal_mcode rp1 rp2
@@ -738,12 +754,16 @@ let equal_typeC t1 t2 =
      Ast0.Decimal(dec2,lp2,_,comma2,_,rp2)) ->
        equal_mcode dec1 dec2 && equal_mcode lp1 lp2 &&
        equal_option comma1 comma2 && equal_mcode rp1 rp2
-  | (Ast0.EnumName(kind1,_),Ast0.EnumName(kind2,_)) ->
-      equal_mcode kind1 kind2
-  | (Ast0.EnumDef(_,lb1,_,rb1),Ast0.EnumDef(_,lb2,_,rb2)) ->
+  | (Ast0.EnumName(kind1,key1,_),Ast0.EnumName(kind2,key2,_)) ->
+      equal_mcode kind1 kind2 && equal_option key1 key2
+  | (Ast0.EnumDef(_,base1,lb1,_,rb1),Ast0.EnumDef(_,base2,lb2,_,rb2)) ->
        let tru1 = equal_mcode lb1 lb2 in
-       let tru2 = equal_mcode rb1 rb2 in
-       tru1 && tru2
+       let tru2 = (match (base1,base2) with
+           (None, None) -> true
+         | (Some (td1, _), Some (td2, _)) -> equal_mcode td1 td2
+         | _ -> false) in
+       let tru3 = equal_mcode rb1 rb2 in
+       tru1 && tru2 && tru3
   | (Ast0.StructUnionName(kind1,_),Ast0.StructUnionName(kind2,_)) ->
       equal_mcode kind1 kind2
   | (Ast0.StructUnionDef(_,lb1,_,rb1),
@@ -901,10 +921,7 @@ let equal_initialiser i1 i2 =
 
 let equal_parameterTypeDef p1 p2 =
   match (Ast0.unwrap p1,Ast0.unwrap p2) with
-    (Ast0.VoidParam(_,ar1),Ast0.VoidParam(_,ar2)) ->
-      (List.length ar1) = (List.length ar2) &&
-      List.for_all2 equal_attribute ar1 ar2
-  | (Ast0.Param(_,mar1,_,ar1),Ast0.Param(_,mar2,_,ar2)) ->
+    (Ast0.Param(_,mar1,_,ar1),Ast0.Param(_,mar2,_,ar2)) ->
       (List.length ar1) = (List.length ar2) &&
       List.for_all2 equal_attribute ar1 ar2 &&
       (List.length mar1) = (List.length mar2) &&

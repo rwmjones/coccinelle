@@ -155,7 +155,7 @@ let pr2, pr2_once = Common.mk_pr2_wrappers Flag_parsing_c.verbose_type
  *)
 type namedef =
   | VarOrFunc of string * Ast_c.exp_type
-  | EnumConstant of string * string option
+  | EnumConstant of string * fullType
 
   (* also used for macro type aliases *)
   | TypeDef   of string * fullType
@@ -179,7 +179,7 @@ type typedefs = { defs : (fullType * typedefs * int) StringMap.t }
 type nameenv = {
     level : int;
     var_or_func : Ast_c.exp_type StringMap.t;
-    enum_constant : string option StringMap.t;
+    enum_constant : Ast_c.fullType StringMap.t;
     typedef : typedefs;
     struct_union_name_def : ((structUnion * structType) wrap) StringMap.t;
     macro : (define_kind * define_val) StringMap.t
@@ -410,9 +410,9 @@ let rec type_unfold_one_step ty env =
   | StructUnion (sopt, su, base_classes, fields) -> ty
 
   | FunctionType t   -> ty
-  | Enum  (s, enumt) -> ty
+  | EnumDef  (ename, base, enumt) -> ty
 
-  | EnumName s       -> ty (* todo: look in env when will have EnumDef *)
+  | EnumName (key, id)       -> ty (* todo: look in env when will have EnumDef *)
 
   | ParenType t      -> ty
 
@@ -453,7 +453,8 @@ let rec type_unfold_one_step ty env =
       pr2_once ("Type_annoter: not handling typeof");
       ty
   | TypeOfType t -> type_unfold_one_step t env
-  | AutoType -> ty in
+  | AutoType -> ty
+  | TemplateType _ -> ty in
   loop [] ty env
 
 
@@ -488,10 +489,10 @@ let rec typedef_fix ty env =
 	Type_c.structdef_to_struct_name ty
     | FunctionType ft ->
 	(FunctionType ft) (* todo ? *) +> Ast_c.rewrap_typeC ty
-    | Enum  (s, enumt) ->
-	(Enum  (s, enumt)) (* todo? *) +> Ast_c.rewrap_typeC ty
-    | EnumName s ->
-	(EnumName s) (* todo? *) +> Ast_c.rewrap_typeC ty
+    | EnumDef  (ename, base, enumt) ->
+	(EnumDef  (ename, base, enumt)) (* todo? *) +> Ast_c.rewrap_typeC ty
+    | EnumName (key, id) ->
+	(EnumName (key, id)) (* todo? *) +> Ast_c.rewrap_typeC ty
     | Decimal(l,p) ->
 	(Decimal(l,p)) (* todo? *) +> Ast_c.rewrap_typeC ty
 
@@ -547,7 +548,8 @@ let rec typedef_fix ty env =
 	typedef_fix t env
     | AutoType ->
 	pr2_once ("Type_annoter: not handling unresolved auto");
-	ty in
+	ty
+    | TemplateType _ -> ty in
   loop [] ty env
 
 
@@ -769,9 +771,17 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
 	  | Si(UnSigned,CLongLong) -> type_of_s "unsigned long long"
 	  | _ -> failwith "unexpected kind for constant")
     | Constant (Float (s,kind)) ->
+	let names =
+	  match kind with
+	    Ast_c.CFloat -> ["float"]
+	  | Ast_c.CDouble -> ["double"]
+	  | Ast_c.CFloatComplex -> ["float";"complex"]
+	  | Ast_c.CDoubleComplex -> ["double";"complex"]
+	  | Ast_c.CLongDouble -> ["long";"double"]
+	  | Ast_c.CLongDoubleComplex -> ["long";"double";"complex"]
+	  | Ast_c.CUnknownComplex -> ["complex"] in
         let fake = Ast_c.fakeInfo (Common.fake_parse_info) in
-        let fake = Ast_c.rewrap_str "float" fake in
-        let iinull = [fake] in
+        let iinull = List.map (fun s -> Ast_c.rewrap_str s fake) names in
         make_info_def (Ast_c.mk_ty (BaseType (FloatType kind)) iinull)
     | Constant (DecimalConst(s,n,p)) ->
         let fake = Ast_c.fakeInfo (Common.fake_parse_info) in
@@ -961,7 +971,8 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
 	let inherited_fn tq1 ((tq2,ii),ty) =
 	  let cst = tq1.Ast_c.const || tq2.Ast_c.const in
 	  let vol = tq1.Ast_c.volatile || tq2.Ast_c.volatile in
-	  (({Ast_c.const=cst;Ast_c.volatile=vol},ii),ty) in
+	  let res = tq1.Ast_c.restrict || tq2.Ast_c.restrict in
+	  (({Ast_c.const=cst;Ast_c.volatile=vol;Ast_c.restrict=res},ii),ty) in
 	let rec inherited e =
 	  match Ast_c.unwrap_expr e with
 	    RecordAccess (e, _) ->
@@ -1151,7 +1162,7 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
             | _ -> k expr; Type_c.noTypeHere
           *)
 
-    | New (_, ty) ->
+    | New (_, ty, _) ->
 	k expr;
 	pr2_once "Type annotater:not handling New";
 	Type_c.noTypeHere (* TODO *)
@@ -1364,7 +1375,7 @@ let rec visit_toplevel ~just_add_in_env ~depth elem =
           if need_annotate_body
           then k typ (* todo: restrict ? new scope so use do_in_scope ? *)
 
-      | Enum (sopt, enums) ->
+      | EnumDef (sopt, base, enums) ->
 
           enums +> List.iter (fun ((name, eopt), iicomma) ->
 
@@ -1476,6 +1487,7 @@ let rec visit_toplevel ~just_add_in_env ~depth elem =
       | NotParsedCorrectly _
       | FinalDef _
       | Namespace _
+      | TemplateDefinition _
           ->
           k elem
     );

@@ -202,6 +202,12 @@ and expression context old_metas table minus e =
       expression ID old_metas table minus exp
   | Ast0.SizeOfExpr(szf,exp) -> expression ID old_metas table minus exp
   | Ast0.SizeOfType(szf,lp,ty,rp) -> typeC old_metas table minus ty
+  | Ast0.Delete(dlt, exp) -> expression ID old_metas table minus exp
+  | Ast0.DeleteArr(dlt,lb,rb,exp) -> expression ID old_metas table minus exp
+  | Ast0.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt) ->
+      typeC old_metas table minus ty;
+      get_opt (check_args (expression ID old_metas table minus)) pp_opt;
+      get_opt (check_args (expression ID old_metas table minus)) args_opt;
   | Ast0.TypeExp(ty) -> typeC old_metas table minus ty
   | Ast0.Constructor(lp,ty,rp,init) ->
       typeC old_metas table minus ty; initialiser old_metas table minus init
@@ -243,6 +249,8 @@ and check_len table minus len =
       constraints table minus cstr
   | _ -> ()
 
+and check_args fn (_,args,_) =
+    dots fn args
 (* --------------------------------------------------------------------- *)
 (* Types *)
 
@@ -272,10 +280,11 @@ and typeC old_metas table minus t =
   | Ast0.DisjType(_,types,_,_)
   | Ast0.ConjType(_,types,_,_) ->
       List.iter (typeC old_metas table minus) types
-  | Ast0.EnumName(en,Some id) -> ident GLOBAL old_metas table minus id
-  | Ast0.EnumDef(ty,lb,ids,rb) ->
+  | Ast0.EnumName(en, key, Some id) -> ident GLOBAL old_metas table minus id
+  | Ast0.EnumDef(ty,base,lb,ids,rb) ->
       typeC old_metas table minus ty;
-      dots (enum_decl GLOBAL old_metas table minus) ids
+      Common.do_option (function (td,ty) -> typeC old_metas table minus ty) base;
+      (dots (enum_decl GLOBAL old_metas table minus)) ids
   | Ast0.StructUnionName(su,Some id) -> ident GLOBAL old_metas table minus id
   | Ast0.StructUnionDef(ty,lb,decls,rb) ->
       typeC old_metas table minus ty;
@@ -615,6 +624,7 @@ and exec_code context old_metas table minus e =
 and constraints table minus = function
     Ast.CstrFalse -> ()
   | Ast.CstrTrue -> ()
+  | Ast.CstrExit -> ()
   | Ast.CstrAnd l -> List.iter (constraints table minus) l
   | Ast.CstrOr l -> List.iter (constraints table minus) l
   | Ast.CstrNot c -> constraints table minus c

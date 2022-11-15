@@ -46,6 +46,7 @@ module Ast_c :
     and name =
       Ast_c.name =
         RegularName of string wrap
+      | Operator of bool wrap
       | CppConcatenatedName of string wrap wrap2 list
       | CppVariadicName of string wrap
       | CppIdentBuilder of string wrap * string wrap wrap2 list
@@ -59,9 +60,9 @@ module Ast_c :
       | Array of constExpression option * fullType
       | Decimal of constExpression * constExpression option
       | FunctionType of functionType
-      | Enum of string option * enumType
+      | EnumDef of fullType * fullType option * enumType
       | StructUnion of structUnion * string option * base_class wrap2 list * structType
-      | EnumName of string
+      | EnumName of structUnion option * string option
       | StructUnionName of structUnion * string
       | TypeName of name * fullType option
       | FieldType of fullType * name * constExpression option
@@ -69,6 +70,7 @@ module Ast_c :
       | TypeOfExpr of expression
       | TypeOfType of fullType
       | AutoType (* c++ >= 11 *)
+      | TemplateType of name * argument wrap2 (* , *) list (* C++ *)
     and baseType =
       Ast_c.baseType =
         Void
@@ -122,6 +124,7 @@ module Ast_c :
       Ast_c.typeQualifierbis = {
       const : bool;
       volatile : bool;
+      restrict : bool;
     }
     and attribute = attributebis wrap
     and attributebis = Ast_c.attributebis =
@@ -162,7 +165,7 @@ module Ast_c :
       | StatementExpr of compound wrap
       | Constructor of fullType * initialiser
       | ParenExpr of expression
-      | New of argument wrap2 list option * argument
+      | New of argument wrap2 list option * fullType * argument wrap2 list option
       | Delete of bool * expression
       | Defined of name
     and argument = (expression, weird_argument) Common.either
@@ -355,13 +358,21 @@ module Ast_c :
       f_endattr : attribute list;
       f_old_c_style : declaration list option;
     }
+
     and base_class = base_class_bis wrap
     and base_class_bis =
 	Ast_c.base_class_bis =
-	ClassName of name
-      | CPublic of name
-      | CProtected of name
-      | CPrivate of name
+	ClassName of base_class_name
+      | CPublic of base_class_name
+      | CProtected of base_class_name
+      | CPrivate of base_class_name
+
+    and base_class_name = base_class_name_bis wrap
+    and base_class_name_bis =
+	Ast_c.base_class_name_bis =
+	BaseClassName of name
+      | TemplateClassName of name * argument wrap2 (* , *) list
+
     and cpp_directive =
       Ast_c.cpp_directive =
         Define of define
@@ -434,9 +445,13 @@ module Ast_c :
       | NotParsedCorrectly of il
       | FinalDef of info
       | Namespace of toplevel list * il
+      | TemplateDefinition of parameterType wrap2 list * toplevel * il
     and program = toplevel list
     and metavars_binding =
         (Ast_cocci.meta_name, metavar_binding_kind) Common.assoc
+    and newlines =
+      Ast_c.newlines =
+	Keep | Compress
     and metavar_binding_kind =
       Ast_c.metavar_binding_kind =
         MetaIdVal of string
@@ -448,7 +463,7 @@ module Ast_c :
       | MetaParamListVal of parameterType wrap2 list
       | MetaTypeVal of fullType
       | MetaInitVal of initialiser
-      | MetaInitListVal of initialiser wrap2 list
+      | MetaInitListVal of newlines * initialiser wrap2 list
       | MetaDeclVal of declaration * declaration
       | MetaFieldVal of field
       | MetaFieldListVal of field list
@@ -742,6 +757,7 @@ module Parser_c :
       | Tenum of Ast_c.info
       | Tdecimal of Ast_c.info
       | Texec of Ast_c.info
+      | Ttemplate of Ast_c.info
       | Tbreak of Ast_c.info
       | Telse of Ast_c.info
       | Tswitch of Ast_c.info
@@ -766,6 +782,9 @@ module Parser_c :
       | Tprivate of Ast_c.info
       | Tpublic of Ast_c.info
       | Tprotected of Ast_c.info
+      | Toperator of Ast_c.info
+      | TTemplateStart of Ast_c.info
+      | TTemplateEnd of Ast_c.info
       | Trestrict of Ast_c.info
       | Tasm of Ast_c.info
       | Tattribute of Ast_c.info
@@ -875,7 +894,7 @@ module Pretty_print_c :
       field : Ast_c.field printer;
       field_list : Ast_c.field list printer;
       init : Ast_c.initialiser printer;
-      init_list : Ast_c.initialiser Ast_c.wrap2 list printer;
+      init_list : (Ast_c.newlines * Ast_c.initialiser Ast_c.wrap2 list) printer;
       param : Ast_c.parameterType printer;
       paramlist : Ast_c.parameterType Ast_c.wrap2 list printer;
       dparamlist : string Ast_c.wrap Ast_c.wrap2 list printer;
@@ -945,7 +964,8 @@ module Pretty_print_c :
       pr_space:unit printer -> Ast_c.initialiser printer
     val pp_init_list_gen :
       pr_elem:Ast_c.info printer ->
-      pr_space:unit printer -> Ast_c.initialiser Ast_c.wrap2 list printer
+      pr_space:unit printer ->
+	(Ast_c.newlines * Ast_c.initialiser Ast_c.wrap2 list) printer
     val pp_string_fragment_list_gen :
       pr_elem:Ast_c.info printer ->
       pr_space:unit printer -> Ast_c.string_fragment list printer
@@ -2613,6 +2633,10 @@ module Ast_cocci :
       | Cast of string mcode * fullType * attr list * string mcode * expression
       | SizeOfExpr of string mcode * expression
       | SizeOfType of string mcode * string mcode * fullType * string mcode
+      | Delete of string mcode * expression
+      | DeleteArr of string mcode * string mcode * string mcode * expression
+      | New of string mcode * arguments option * string mcode option * fullType * string mcode option *
+	    arguments option
       | TypeExp of fullType
       | Paren of string mcode * expression * string mcode
       | Constructor of string mcode * fullType * string mcode * initialiser
@@ -2630,10 +2654,12 @@ module Ast_cocci :
           expression option * multi
       | Edots of string mcode * expression option
       | OptExp of expression
+    and arguments = string mcode (* ( *) * expression dots * string mcode (* ) *)
     and 'a generic_constraints =
       'a Ast_cocci.generic_constraints =
         CstrFalse
       | CstrTrue
+      | CstrExit
       | CstrAnd of 'a generic_constraints list
       | CstrOr of 'a generic_constraints list
       | CstrNot of 'a generic_constraints
@@ -2759,8 +2785,8 @@ module Ast_cocci :
       | Array of fullType * string mcode * expression option * string mcode
       | Decimal of string mcode * string mcode * expression *
           string mcode option * expression option * string mcode
-      | EnumName of string mcode * ident option
-      | EnumDef of fullType * string mcode * enum_decl dots * string mcode
+      | EnumName of string mcode * structUnion mcode option * ident option
+      | EnumDef of fullType * enum_base option * string mcode * enum_decl dots * string mcode
       | StructUnionName of structUnion mcode * ident option
       | StructUnionDef of fullType * string mcode * annotated_field dots *
           string mcode
@@ -2793,7 +2819,8 @@ module Ast_cocci :
       | PtrDiffType
       | BoolType
       | Unknown
-    and structUnion = Ast_cocci.structUnion = Struct | Union
+    and structUnion = Ast_cocci.structUnion = Struct | Union | Class
+    and enum_base = string mcode (* : *) * fullType
     and sign = Ast_cocci.sign = Signed | Unsigned
     and const_vol = Ast_cocci.const_vol = Const | Volatile
     and base_declaration =
@@ -2867,8 +2894,7 @@ module Ast_cocci :
     and initialiser = base_initialiser wrap
     and base_parameterTypeDef =
       Ast_cocci.base_parameterTypeDef =
-        VoidParam of fullType * attr list
-      | Param of fullType * attr list * ident option * attr list
+        Param of fullType * attr list * ident option * attr list
       | MetaParam of meta_name mcode * constraints * keep_binding * inherited
       | MetaParamList of meta_name mcode * listlen * constraints *
           keep_binding * inherited
@@ -3217,7 +3243,7 @@ module Ast_cocci :
          expression ->
          string mcode option -> expression option -> string mcode -> 'a)
         option;
-      enumName : (string mcode -> ident option -> 'a) option;
+      enumName : (string mcode -> structUnion mcode option -> ident option -> 'a) option;
       structUnionName : (structUnion mcode -> ident option -> 'a) option;
       typeName : (string mcode -> 'a) option;
       metaType :
@@ -3363,6 +3389,10 @@ module Ast0_cocci :
       | Cast of string mcode * typeC * attr list * string mcode * expression
       | SizeOfExpr of string mcode * expression
       | SizeOfType of string mcode * string mcode * typeC * string mcode
+      | Delete of string mcode * expression
+      | DeleteArr of string mcode * string mcode * string mcode * expression
+      | New of string mcode * arguments option * string mcode option * typeC * string mcode option *
+	    arguments option
       | TypeExp of typeC
       | Constructor of string mcode * typeC * string mcode * initialiser
       | MetaErr of Ast_cocci.meta_name mcode * constraints * pure
@@ -3383,6 +3413,7 @@ module Ast0_cocci :
           (string mcode * string mcode * expression) option
       | OptExp of expression
     and expression = base_expression wrap
+    and arguments = string mcode (* ( *) * expression dots * string mcode (* ) *)
     and constraints = expression Ast_cocci.generic_constraints
     and listlen =
       Ast0_cocci.listlen =
@@ -3427,8 +3458,8 @@ module Ast0_cocci :
       | Array of typeC * string mcode * expression option * string mcode
       | Decimal of string mcode * string mcode * expression *
           string mcode option * expression option * string mcode
-      | EnumName of string mcode * ident option
-      | EnumDef of typeC * string mcode * enum_decl dots * string mcode
+      | EnumName of string mcode * Ast_cocci.structUnion mcode option * ident option
+      | EnumDef of typeC * enum_base option * string mcode * enum_decl dots * string mcode
       | StructUnionName of Ast_cocci.structUnion mcode * ident option
       | StructUnionDef of typeC * string mcode * field dots * string mcode
       | TypeOfExpr of string mcode * string mcode * expression * string mcode
@@ -3443,6 +3474,7 @@ module Ast0_cocci :
           string mcode
       | OptType of typeC
     and typeC = base_typeC wrap
+    and enum_base = string mcode (* : *) * typeC
     and base_declaration =
       Ast0_cocci.base_declaration =
         MetaDecl of Ast_cocci.meta_name mcode * constraints * pure
@@ -3511,8 +3543,7 @@ module Ast0_cocci :
     and initialiser_list = initialiser dots
     and base_parameterTypeDef =
       Ast0_cocci.base_parameterTypeDef =
-        VoidParam of typeC * attr list
-      | Param of typeC * attr list * ident option * attr list
+        Param of typeC * attr list * ident option * attr list
       | MetaParam of Ast_cocci.meta_name mcode * constraints * pure
       | MetaParamList of Ast_cocci.meta_name mcode * listlen * constraints *
           pure

@@ -118,7 +118,13 @@ and base_expression =
                       string mcode (* ) *) * expression
   | SizeOfExpr     of string mcode (* sizeof *) * expression
   | SizeOfType     of string mcode (* sizeof *) * string mcode (* ( *) *
-                      typeC * string mcode (* ) *)
+                   typeC * string mcode (* ) *)
+  | Delete         of string mcode (* delete *) * expression
+  | DeleteArr      of string mcode (* delete *) * string mcode (* [ *) * string mcode (* ] *) *
+	           expression
+  | New            of string mcode (* new *) * arguments option *
+	           string mcode (* ( *) option * typeC *
+	           string mcode (* ) *) option * arguments option
   | TypeExp        of typeC
   | Constructor    of string mcode (* ( *) * typeC * string mcode (* ) *) *
  	              initialiser
@@ -143,6 +149,8 @@ and base_expression =
   | OptExp         of expression
 
 and expression = base_expression wrap
+
+and arguments = string mcode (* ( *) * expression dots * string mcode (* ) *)
 
 and constraints = expression Ast_cocci.generic_constraints
 
@@ -200,9 +208,9 @@ and base_typeC =
 	               expression *
 	               string mcode option (* , *) * expression option *
 	               string mcode (* ) *) (* IBM C only *)
-  | EnumName        of string mcode (*enum*) * ident option (* name *)
-  | EnumDef  of typeC (* either StructUnionName or metavar *) *
-	string mcode (* { *) * enum_decl dots * string mcode (* } *)
+  | EnumName        of string mcode (*enum*) * Ast_cocci.structUnion mcode option (* struct/class/None *) * ident option (* name *)
+  | EnumDef         of typeC (* EnumName *) *
+	            enum_base option * string mcode (* { *) * enum_decl dots * string mcode (* } *)
   | StructUnionName of Ast_cocci.structUnion mcode * ident option (* name *)
   | StructUnionDef  of typeC (* either StructUnionName or metavar *) *
 	string mcode (* { *) * field dots * string mcode (* } *)
@@ -222,6 +230,8 @@ and base_typeC =
   | OptType         of typeC
 
 and typeC = base_typeC wrap
+
+and enum_base = string mcode (* : *) * typeC
 
 (* --------------------------------------------------------------------- *)
 (* Variable declaration *)
@@ -321,8 +331,7 @@ and initialiser_list = initialiser dots
 (* Parameter *)
 
 and base_parameterTypeDef =
-    VoidParam     of typeC * attr list
-  | Param         of typeC * attr list * ident option * attr list
+    Param         of typeC * attr list * ident option * attr list
   | MetaParam     of Ast_cocci.meta_name mcode * constraints * pure
   | MetaParamList of Ast_cocci.meta_name mcode * listlen * constraints * pure
   | AsParam       of parameterTypeDef * expression (* expr, always metavar *)

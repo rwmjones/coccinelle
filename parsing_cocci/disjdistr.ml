@@ -85,18 +85,24 @@ and disjtypeC bty =
       disjmult2 (disjexp length) (disjoption disjexp precision_opt)
 	(function length -> function precision_opt ->
 	  Ast.rewrap bty (Ast.Decimal(dec,lp,length,comma,precision_opt,rp)))
-  | Ast.EnumName(enum,name) ->
+  | Ast.EnumName(enum,key,name) ->
       let name = disjoption disjident name in
-      List.map (function name -> Ast.rewrap bty (Ast.EnumName(enum,name))) name
+      List.map (function name -> Ast.rewrap bty (Ast.EnumName(enum,key,name))) name
   | Ast.StructUnionName(su,name) ->
       let name = disjoption disjident name in
       List.map
 	(function name -> Ast.rewrap bty (Ast.StructUnionName(su,name)))
 	name
-  | Ast.EnumDef(ty,lb,ids,rb) ->
-      disjmult2 (disjty ty) (disjdots disjenumdecl ids)
-	(function ty -> function ids ->
-	  Ast.rewrap bty (Ast.EnumDef(ty,lb,ids,rb)))
+  | Ast.EnumDef(ty,base,lb,ids,rb) ->
+      disjmult3 (disjty ty)
+	(disjoption
+	   (function (td, ty1) ->
+	      let ty1 = disjty ty1 in
+	      List.map (function ty1 -> (td, ty1)) ty1)
+	   base)
+	((disjdots disjenumdecl) ids)
+	(fun ty base ids ->
+	  Ast.rewrap bty (Ast.EnumDef(ty,base,lb,ids,rb)))
   | Ast.StructUnionDef(ty,lb,decls,rb) ->
       disjmult2 (disjty ty) (disjdots anndisjfield decls)
 	(function ty -> function decls ->
@@ -230,6 +236,16 @@ and disjexp e =
       let ty = disjty ty in
       List.map
 	(function ty -> Ast.rewrap e (Ast.SizeOfType(szf,lp,ty,rp))) ty
+  | Ast.Delete(dlt, exp) ->
+      let exp = disjexp exp in
+      List.map (function exp -> Ast.rewrap e (Ast.Delete(dlt, exp))) exp
+  | Ast.DeleteArr(dlt,lb,rb,exp) ->
+      let exp = disjexp exp in
+      List.map (function exp -> Ast.rewrap e (Ast.DeleteArr(dlt,lb,rb,exp))) exp
+  | Ast.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt) ->
+      disjmult3 (disjoption disjargs pp_opt) (disjty ty) (disjoption disjargs args_opt)
+	(fun pp_opt ty args_opt ->
+	  Ast.rewrap e (Ast.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt)))
   | Ast.TypeExp(ty) ->
       let ty = disjty ty in
       List.map (function ty -> Ast.rewrap e (Ast.TypeExp(ty))) ty
@@ -258,10 +274,13 @@ and disjexp e =
       let exp = disjexp exp in
       List.map (function exp -> Ast.rewrap e (Ast.OptExp(exp))) exp
 
+and disjargs (lp,args,rp) =
+  let args = disjdots disjexp args in
+  List.map (function args -> (lp,args,rp)) args
+
 and disjparam p =
   match Ast.unwrap p with
-    Ast.VoidParam(ty,attr) -> [p] (* void is the only possible value *)
-  | Ast.Param(ty,midattr,id,attr) ->
+    Ast.Param(ty,midattr,id,attr) ->
       disjmult2 (disjty ty) (disjoption disjident id)
 	(fun ty id -> Ast.rewrap p (Ast.Param(ty,midattr,id,attr)))
   | Ast.AsParam(pm,asexp) -> (* as exp doesn't contain disj *)

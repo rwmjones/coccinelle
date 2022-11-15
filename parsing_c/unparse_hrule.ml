@@ -182,7 +182,7 @@ let rewrap_prefix_name prefix name =
       let iis' = rewrap_str (prefix^s) iis in
       Ast_c.RegularName (prefix ^ s, [iis'])
   | Ast_c.CppConcatenatedName _ | Ast_c.CppVariadicName _
-  | Ast_c.CppIdentBuilder _
+  | Ast_c.CppIdentBuilder _ | Ast_c.Operator _
       -> raise Common.Todo
 
 
@@ -200,14 +200,16 @@ let print_metavar pr = function
       print_typedef pr ty;
 
       Pretty_print_c.pp_param_gen
-	(function x ->
+	~pr_elem:(function x ->
 	  let str = Ast_c.str_of_info x in
-	  if not (List.mem str ["const";"volatile"])
+	  if not (List.mem str ["const";"volatile";"__restrict"])
 	  then pr str)
-	(function _ -> pr " ")
+	~pr_space:(function _ -> pr " ")
         {Ast_c.p_register = (false,[]);
          p_namei = Some name';
-         p_type = (({Ast_c.const = false; Ast_c.volatile = false},[]),ty);
+         p_type =
+	  (({Ast_c.const = false; Ast_c.volatile = false; Ast_c.restrict = false},[]),
+	   ty);
          p_attr = [];
          p_midattr = [];
          p_endattr = [];
@@ -247,7 +249,7 @@ let print_extra_typedefs pr env =
 
       | Ast_c.MetaTypeVal(ty) -> Visitor_c.vk_type bigf ty
       | Ast_c.MetaInitVal(ty) -> Visitor_c.vk_ini bigf ty
-      | Ast_c.MetaInitListVal(ty) -> Visitor_c.vk_ini_list bigf ty
+      | Ast_c.MetaInitListVal(_,ty) -> Visitor_c.vk_ini_list bigf ty
       | Ast_c.MetaDeclVal(decl,_) -> Visitor_c.vk_decl bigf decl
       | Ast_c.MetaFieldVal(field) -> Visitor_c.vk_struct_field bigf field
       | Ast_c.MetaFieldListVal(fields) ->
@@ -305,8 +307,8 @@ let rename argids env =
 	   Ast_c.MetaTypeVal(Visitor_c.vk_type_s bigf ty)
        | Ast_c.MetaInitVal(ini) ->
 	   Ast_c.MetaInitVal(Visitor_c.vk_ini_s bigf ini)
-       | Ast_c.MetaInitListVal(ini) ->
-	   Ast_c.MetaInitListVal(Visitor_c.vk_inis_s bigf ini)
+       | Ast_c.MetaInitListVal(newlines,ini) ->
+	   Ast_c.MetaInitListVal(newlines,Visitor_c.vk_inis_s bigf ini)
        | Ast_c.MetaDeclVal(stm,original) ->
 	   Ast_c.MetaDeclVal(Visitor_c.vk_decl_s bigf stm,
 			     Visitor_c.vk_decl_s bigf original)
@@ -338,8 +340,8 @@ let print_one_type pr env ty =
 	match List.assoc name env with
 	  Ast_c.MetaTypeVal ty ->
 	    Pretty_print_c.pp_type_gen
-	      (function x -> pr (Ast_c.str_of_info x))
-	      (function _ -> pr " ")
+	      ~pr_elem:(function x -> pr (Ast_c.str_of_info x))
+	      ~pr_space:(function _ -> pr " ")
 	      ty
         | _ -> failwith "impossible"
       with Not_found -> pr (Ast_cocci.string_of_fullType ty))

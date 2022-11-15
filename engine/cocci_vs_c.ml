@@ -114,8 +114,6 @@ let generalize_mcode ia =
   in
   (s1, i, new_mck, pos)
 
-
-
 (*---------------------------------------------------------------------------*)
 
 (* 0x0 is equivalent to 0,  value format isomorphism *)
@@ -185,6 +183,7 @@ let equal_structUnion a b =
   match a, b with
   | A.Struct, B.Struct -> true
   | A.Union,  B.Union -> true
+  | A.Class, B.Class -> true
   | _, (B.Struct|B.Union|B.Class) -> false
 
 let equal_sign a b =
@@ -248,7 +247,9 @@ let equal_metavarval valu valu' =
       Lib_parsing_c.al_statement_seq_list b
   | Ast_c.MetaInitVal a, Ast_c.MetaInitVal b ->
       Lib_parsing_c.al_init a = Lib_parsing_c.al_init b
-  | Ast_c.MetaInitListVal a, Ast_c.MetaInitListVal b ->
+  | Ast_c.MetaInitListVal (_,a), Ast_c.MetaInitListVal (_,b) ->
+      (* hope that the newline hints are the same, because no way
+	 to change the existing binding *)
       Lib_parsing_c.al_inits a = Lib_parsing_c.al_inits b
   | Ast_c.MetaTypeVal a, Ast_c.MetaTypeVal b ->
       (* old: Lib_parsing_c.al_type a = Lib_parsing_c.al_type b *)
@@ -351,7 +352,9 @@ let equal_inh_metavarval valu valu'=
 	Lib_parsing_c.al_inh_statement_seq_list b
   | Ast_c.MetaInitVal a, Ast_c.MetaInitVal b ->
       Lib_parsing_c.al_inh_init a = Lib_parsing_c.al_inh_init b
-  | Ast_c.MetaInitListVal a, Ast_c.MetaInitListVal b ->
+  | Ast_c.MetaInitListVal (_,a), Ast_c.MetaInitListVal (_,b) ->
+      (* hope that the newline hints are the same, because no way
+	 to change the existing binding *)
       Lib_parsing_c.al_inh_inits a = Lib_parsing_c.al_inh_inits b
   | Ast_c.MetaTypeVal a, Ast_c.MetaTypeVal b ->
       (* old: Lib_parsing_c.al_inh_type a = Lib_parsing_c.al_inh_type b *)
@@ -784,6 +787,33 @@ module type PARAM =
 
   end
 
+
+let extract_one = function
+    a::ii -> (a, ii)
+  | _ -> failwith "impossible"
+
+let token_option y ii =
+  match y, ii with
+    None, _ -> None
+  | Some y, ib::ii -> Some (y, ib, ii)
+  | _ -> failwith "impossible"
+
+let token_option2 y ii =
+  match y, ii with
+    None, _ -> None
+  | Some y, ib1::ib2::ii -> Some (y, ib1, ib2, ii)
+  | _ -> failwith "impossible"
+
+let option_ret_unwrap y ii =
+  match y with
+    None -> (None, [], ii)
+  | Some (y, ib, ii) -> (Some y, [ib], ii)
+
+let option_ret_unwrap2 y ii =
+  match y with
+    None -> (None, [], ii)
+  | Some (y, ib1, ib2, ii) -> (Some y, [ib1;ib2], ii)
+
 let satisfies_script_constraint (name, lang, params, pos, body) ida idb env =
   let values =
     try Some ((ida, idb) :: List.map (fun (p,_) -> (p, env p)) params)
@@ -814,6 +844,9 @@ let string_of_expression exp =
     Ast_c.Ident (name) ->
       (match name with
 	Ast_c.RegularName     rname -> Ast_c.unwrap_st rname
+      | Ast_c.Operator _ ->
+	  warning
+	    "Unable to apply a constraint on an Operator identifier!"
       | Ast_c.CppConcatenatedName _ ->
 	  warning
 	    "Unable to apply a constraint on a CppConcatenatedName identifier!"
@@ -871,6 +904,7 @@ let (option: ('a,'b) matcher -> ('a option,'b option) matcher)= fun f t1 t2 ->
       )
   | (None, None) -> return (None, None)
   | _ -> fail
+
 
 (* Dots are sometimes used as metavariables, since like metavariables they
 can match other things.  But they no longer have the same type.  Perhaps these
@@ -1587,6 +1621,81 @@ let rec (expression: (A.expression, Ast_c.expression) matcher) =
           ((B.SizeOfType (typb),typ),[ib1;ib2;ib3])
       )))))
 
+  | A.New (ia1,pp_opta,ia4_opt,typa,ia5_opt,init_opta), ((B.New (pp_optb,typb,init_optb), typ), ib1::ii) ->
+      tokenf ia1 ib1 >>= (fun ia1 ib1 ->
+	(* for checking pp_opt *)
+	option (fun (ia2, x, ia3) (y,ib2,ib3,ii) ->
+	  arguments (seqstyle x) (A.unwrap x) y >>= (fun xunwrap y ->
+          let x = A.rewrap x xunwrap in
+	      tokenf ia2 ib2 >>= (fun ia2 ib2 ->
+	      tokenf ia3 ib3 >>= (fun ia3 ib3 ->
+		return ((ia2, x, ia3), (y, ib2, ib3, ii))
+	      ))
+	    ))
+	  pp_opta
+	  (token_option2 pp_optb ii)
+	  >>= (fun pp_opta pp_optb ->
+	       let (pp_optb, ib23, ii) =
+		 option_ret_unwrap2 pp_optb ii in
+	       (* next two options for matchings paranthesis around type *)
+	       option (fun ia4 (ignoredtoken,ib4,ii) -> 
+	         tokenf ia4 ib4 >>= (fun ia4 ib4->
+	           return (ia4, (ignoredtoken, ib4, ii))))
+		 ia4_opt
+		 (token_option ia4_opt ii)
+		 >>= (fun ia4_opt ib4_opt ->
+		     let (_, ib4, ii) =
+		       option_ret_unwrap ib4_opt ii in
+		     fullType typa typb >>= (fun typa typb ->
+		       option ( fun ia5 (ignoredtoken, ib5, ii) ->
+			 tokenf ia5 ib5 >>= (fun ia5 ib5 ->
+			   return (ia5, (ignoredtoken, ib5, ii))))
+		       ia5_opt
+		       (token_option ia5_opt ii)
+		       >>= (fun ia5_opt ib5_opt ->
+			 let (_, ib5, ii) =
+			   option_ret_unwrap ib5_opt ii in
+			 (* for matching init_opt *)
+			 option (fun (ia6, x, ia7) (y, ib6, ib7, ii) ->
+			   arguments (seqstyle x) (A.unwrap x) y >>= (fun xunwrap y ->
+			     let x = A.rewrap x xunwrap in
+				 tokenf ia6 ib6 >>= (fun ia6 ib6 ->
+				 tokenf ia7 ib7 >>= (fun ia7 ib7 ->
+				   return ((ia6, x, ia7), (y, ib6, ib7, ii))))
+			     )) 
+			   init_opta
+			   (token_option2 init_optb ii)
+			   >>= (fun init_opta init_optb ->
+			     let (init_optb, ib67, ii) =
+			       option_ret_unwrap2 init_optb ii in
+			     if ii != [] (* ALL TOKENS SHOULD HAVE BEEN MATCHED *)
+			     then fail
+			     else
+			       return (
+			       ((A.New(ia1, pp_opta, ia4_opt, typa, ia5_opt ,init_opta))) +> wa,
+			       ((B.New(pp_optb, typb, init_optb), typ), ib1::ib23@ib4@ib5@ib67)
+                              )))))))
+		
+
+  | A.Delete (dlta,expa), ((B.Delete (false,expb),typ),ii) ->
+      let dltb = tuple_of_list1 ii in
+      expression expa expb >>= (fun expa expb ->
+      tokenf dlta dltb >>= (fun dlta dltb ->
+        return (
+          ((A.Delete (dlta, expa))) +> wa,
+          ((B.Delete (false, expb),typ),[dltb])
+      )))
+
+  | A.DeleteArr (dlta,lba,rba,expa), ((B.Delete (true,expb),typ),ii) ->
+      let (dltb,lbb,rbb) = tuple_of_list3 ii in
+      expression expa expb >>= (fun expa expb ->
+      tokenf dlta dltb >>= (fun dlta dltb ->
+      tokenf lba lbb >>= (fun lba lbb ->
+      tokenf rba rbb >>= (fun rba rbb ->
+        return (
+          ((A.DeleteArr (dlta, lba, rba, expa))) +> wa,
+          ((B.Delete (true, expb),typ),[dltb;lbb;rbb])
+      )))))
 
   (* todo? iso ? allow all the combinations ? *)
   | A.Paren (ia1, ea, ia2), ((B.ParenExpr (eb), typ),ii) ->
@@ -1615,11 +1724,19 @@ let rec (expression: (A.expression, Ast_c.expression) matcher) =
             )
 	  ))
       |	_ ->
+	  let ln = A.get_line ea in
 	  failwith
-	    "for nestexpr, only handling the case with dots and only one exp")
+	    (Printf.sprintf "%sfor nestexpr %s, only handling the case with dots and only one exp"
+	       (if ln > 0 then Printf.sprintf "line %d: " ln else "")
+	       (Pretty_print_cocci.expression_to_string ea)))
 
   | A.NestExpr _,     _ ->
-      failwith "only handling multi and no when code in a nest expr"
+      let ln = A.get_line ea in
+      failwith
+	(Printf.sprintf
+	   "%sfor nest expression %s: only handling multi, ie <+... ...+>, and no when code in a nest expr"
+	   (if ln > 0 then Printf.sprintf "line %d: " ln else "")
+	   (Pretty_print_cocci.expression_to_string ea))
 
   (* only in arg lists or in define body *)
   | A.TypeExp _,    _ -> fail
@@ -1892,7 +2009,7 @@ and (ident_cpp: info_ident -> (A.ident, B.name) matcher) =
            ida,
            (B.RegularName (s, [iis]))
          ))
-   | B.CppConcatenatedName _ | B.CppVariadicName _ |B.CppIdentBuilder _
+   | B.CppConcatenatedName _ | B.CppVariadicName _ |B.CppIdentBuilder _ |B.Operator _
        ->
 	 (* This should be moved to the Id case of ident.  Metavariables
 	 should be allowed to be bound to such variables.  But doing so
@@ -2143,42 +2260,7 @@ and parameters_bis eas ebs =
 		  e)
     | _ -> failwith "parameters: build metalist: not possible" in
   let mktermval v = Ast_c.MetaParamListVal v in
-  let special_cases ea eas ebs =
-    (* a case where one smpl parameter matches a list of C parameters *)
-    match A.unwrap ea,ebs with
-      A.VoidParam (ta, attrsa), ys ->
-	Some
-          (match eas, ebs with
-          | [], [Left eb] ->
-              let {B.p_register=(hasreg,iihasreg);
-                    p_namei = idbopt;
-                    p_type=tb;
-                    p_attr=attrsb;
-                    p_midattr=midattrsb;
-                    p_endattr=endattrsb; } = eb in
-
-              let attr_allminus =
-                check_allminus.Visitor_ast.combiner_parameter ea in
-              if idbopt = None && not hasreg
-              then
-                match tb with
-                | (qub, (B.BaseType B.Void,_)) ->
-                    fullType ta tb >>= (fun ta tb ->
-                    attribute_list attr_allminus attrsa attrsb >>=
-                    (fun attrsa attrsb ->
-                      return (
-                      [(A.VoidParam (ta, attrsa)) +> A.rewrap ea],
-                      [Left {B.p_register=(hasreg, iihasreg);
-                              p_namei = idbopt;
-                              p_type = tb;
-                              p_attr = attrsb;
-                              p_midattr = midattrsb;
-                              p_endattr = endattrsb;}]
-			)))
-                | _ -> fail
-              else fail
-          | _ -> fail)
-    | _ -> None in
+  let special_cases ea eas ebs = None in
   list_matcher match_dots build_dots match_comma build_comma
     match_metalist build_metalist mktermval
     special_cases parameter X.distrf_params
@@ -2715,7 +2797,7 @@ and onedecl = fun allminus decla (declb, iiptvirgb, iistob) ->
    | A.FunProto(fninfoa,attra,ida,lpa,paramsa,va,rpa,sema),
      ({B.v_namei = Some (idb, B.NoInit);
        B.v_type =
-	((({B.const = false; B.volatile = false},[]) as q),
+	((({B.const = false; B.volatile = false; B.restrict = false},[]) as q),
 	 (B.FunctionType(tyb, (paramsb, (isvaargs, iidotsb))), ii));
        B.v_storage = stob;
        B.v_local = local;
@@ -2878,6 +2960,7 @@ and onedecl = fun allminus decla (declb, iiptvirgb, iistob) ->
                    ))
                else fail
 
+	   | B.Operator _ -> failwith "unexpected type name"
            | B.CppConcatenatedName _ | B.CppVariadicName _ |B.CppIdentBuilder _
                -> raise Todo
            )
@@ -3222,7 +3305,24 @@ and initialisers_ordered2 = fun ias ibs ->
     | _ -> None in
   let build_metalist _ (ida,leninfo,cstr,keep,inherited) =
     A.MetaInitList(ida,leninfo,cstr,keep,inherited) in
-  let mktermval v = Ast_c.MetaInitListVal v in
+  let mktermval v =
+    let nocomma = List.map Ast_c.unwrap v in
+    let (first,last) =
+      match (nocomma,List.rev nocomma) with
+	(st::_,en::_) ->
+          let (stmax,stmin) =
+	    Lib_parsing_c.max_min_ii_by_pos
+	      (Lib_parsing_c.ii_of_ini st) in
+          let (enmax,enmin) =
+            Lib_parsing_c.max_min_ii_by_pos
+	      (Lib_parsing_c.ii_of_ini en) in
+	  (Ast_c.line_of_info stmin,Ast_c.line_of_info enmax)
+      | _ -> (0,0) in
+    let newlines =
+      if first + (List.length nocomma) - 1 <= last
+      then B.Keep
+      else B.Compress in
+    Ast_c.MetaInitListVal (newlines,v) in
   let special_cases ea eas ebs = None in
   let no_ii x = failwith "initialisers: no ii: not possible" in
   list_matcher match_dots build_dots match_comma build_comma
@@ -3516,7 +3616,7 @@ and (fullType: (A.fullType, Ast_c.fullType) matcher) =
                  ((qu,il), ty2)
                )))
            in
-           (match optional_qualifier, qu.B.const || qu.B.volatile with
+           (match optional_qualifier, qu.B.const || qu.B.volatile || qu.B.restrict with
            | false, false -> do_stuff ()
            | false, true -> fail
            | true, false -> do_stuff ()
@@ -3526,7 +3626,7 @@ and (fullType: (A.fullType, Ast_c.fullType) matcher) =
                do_stuff()
            )
 
-       | [x] ->
+       | [x] -> (* restrict not checked because not support by SmPL *)
            (match term x, il, qu.B.const, qu.B.volatile with
            | A.Const, [i1], true, _
            | A.Volatile, [i1], _, true ->
@@ -3712,7 +3812,7 @@ and simulate_signed ta basea stringsa signaopt tb baseb ii rebuilda =
 
       | A.ShortType, B.IntType (B.Si (_, B.CShort))
       | A.IntType,   B.IntType (B.Si (_, B.CInt))
-      | A.LongType,  B.IntType (B.Si (_, B.CLong))  ->
+      | A.LongType,  B.IntType (B.Si (_, B.CLong)) ->
 	  let stringa = tuple_of_list1 stringsa in
           (match iibaseb with
           | [] ->
@@ -4066,7 +4166,7 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
                   (B.TypeName (B.RegularName (sb, [iidb1]), typb), noii)
                    ))
                else fail
-
+	   | B.Operator _ -> failwith "unexpected type name"
            | B.CppConcatenatedName _ | B.CppVariadicName _ |B.CppIdentBuilder _
                -> raise Todo
         )
@@ -4078,87 +4178,67 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
     | _, (B.TypeOfType e, ii) -> fail
 
     | _, (B.ParenType e, ii) -> fail (* todo ?*)
-    | A.EnumName(en,Some namea), (B.EnumName nameb, ii) ->
-        let (ib1,ib2) = tuple_of_list2 ii in
-	ident DontKnow namea (nameb, ib2) >>= (fun namea (nameb, ib2) ->
-          tokenf en ib1 >>= (fun en ib1 ->
-          return (
-          (A.EnumName (en, Some namea)) +> A.rewrap ta,
-          (B.EnumName nameb, [ib1;ib2])
-          )))
+	  
+    | A.EnumName(ena, sta, idta),
+	(B.EnumName(stb, idtb), ii) ->
+	  let (enb, ii) = extract_one ii in
+	  tokenf ena enb >>= (fun ena enb ->
+	    option (fun x (y, ib, ii) ->
+	      if equal_structUnion (term x) y
+	      then
+		tokenf x ib >>= (fun x ib1 -> return (x, (y, ib1, ii)))
+	      else fail)
+	      sta
+	      (token_option stb ii) >>= (fun sta stb ->
+                   let (stb, ib1, ii) = option_ret_unwrap stb ii in
+		   option 
+		   (fun x (y, ib, ii) ->
+		     ident DontKnow x (y, ib) >>= (fun idta (idtb, ib) ->
+		       return (idta, (idtb, ib, ii))))
+		   idta
+		     (token_option idtb ii) >>= (fun idta idtb ->
+		       let (idtb, ib2, ii) = option_ret_unwrap idtb ii in
+		       return
+			 ((A.EnumName(ena, sta, idta)) +> A.rewrap ta,
+			  (B.EnumName(stb, idtb), enb::ib1@ib2)))))
+	    	  
+    | A.EnumDef(tya, basea, lba, idsa, rba),
+	(B.EnumDef (tyb, baseb, idsb), ii) ->
+	  fullType tya tyb >>= (fun tya tyb ->
+	      option
+	      (fun (td, basea) (baseb, ib1, ii) ->
+		tokenf td ib1 >>= (fun td ib1 ->
+		  fullType basea baseb >>= (fun basea baseb ->
+		    return ((td, basea), (baseb, ib1, ii)))))
+	      basea
+	      (token_option baseb ii) >>= (fun basea baseb ->
+		let (baseb, ib1, ii) =
+		  option_ret_unwrap baseb ii in
+		match ii with
+		  ib2::ib3::comma_opt ->
+		    tokenf lba ib2 >>= (fun lba lbb ->
+		      tokenf rba ib3 >>= (fun rba rbb ->
+			let idsb = resplit_initialiser idsb comma_opt in
+			let idsb =
+			  List.concat
+			    (List.map
+			       (function (elem,comma) -> [Left elem; Right [comma]])
+			       idsb) in
+			enum_fields (A.unwrap idsa) idsb >>= (fun unidsa idsb ->
+			  let idsa = A.rewrap idsa unidsa in
+			  let idsb,iicomma =
+			    match List.rev idsb with
+			      (Right comma)::rest ->
+				(Ast_c.unsplit_comma (List.rev rest),comma)
+			    | (Left _)::_ -> (Ast_c.unsplit_comma idsb,[]) (* possible *)
+			    | [] -> ([],[]) in
+			  return
+			    (
+			     (A.EnumDef(tya, basea, lba, idsa, rba)) +> A.rewrap ta,
+			     (B.EnumDef(tyb, baseb, idsb), ib1@[lbb;rbb]@iicomma)))))
+		| _ -> failwith "impossible"))
 
-    | A.EnumDef(ty, lba, idsa, rba),
-	(B.Enum (sbopt, idsb), ii) ->
-
-       let (ii_sub_sb, lbb, rbb, comma_opt) =
-	 match ii with
-	   [iisub; lbb; rbb; comma_opt] ->
-	     (Common.Left iisub,lbb,rbb,comma_opt)
-	 | [iisub; iisb; lbb; rbb; comma_opt] ->
-	     (Common.Right (iisub,iisb),lbb,rbb,comma_opt)
-	 | _ -> error ii "list of length 4 or 5 expected" in
-
-       let process_type =
-         match (sbopt,ii_sub_sb) with
-           (None,Common.Left iisub) ->
-	     (* the following doesn't reconstruct the complete SP code, just
-		the part that matched *)
-	     let rec loop s =
-	       match A.unwrap s with
-                 A.Type(allminus,[],ty) ->
-		   (match A.unwrap ty with
-		     A.EnumName(sua, None) ->
-		       tokenf sua iisub >>= (fun sua iisub ->
-			 let ty =
-                           A.Type(allminus,[],A.EnumName(sua, None) +>
-				  A.rewrap ty)
-			     +> A.rewrap s in
-			 return (ty,[iisub]))
-		   | _ -> fail)
-	       | A.DisjType(disjs) -> (* do we need a conj type case here? *)
-		   disjs +>
-		   List.fold_left (fun acc disj -> acc >|+|> (loop disj)) fail
-	       | _ -> fail in
-	     loop ty
-
-         | (Some sb,Common.Right (iisub,iisb)) ->
-
-             (* build an EnumName from an Enum *)
-             let fake_su = B.nQ, (B.EnumName sb, [iisub;iisb]) in
-
-             fullType ty fake_su >>= (fun ty fake_su ->
-               match fake_su with
-               | _nQ, (B.EnumName sb, [iisub;iisb]) ->
-                   return (ty,  [iisub; iisb])
-               | _ -> raise (Impossible 47))
-	 | _ -> fail in
-
-       process_type
-	 >>= (fun ty ii_sub_sb ->
-
-            tokenf lba lbb >>= (fun lba lbb ->
-            tokenf rba rbb >>= (fun rba rbb ->
-	      let idsb = resplit_initialiser idsb [comma_opt] in
-	      let idsb =
-		List.concat
-		  (List.map
-		     (function (elem,comma) -> [Left elem; Right [comma]])
-		     idsb) in
-            enum_fields (A.unwrap idsa) idsb >>= (fun unidsa idsb ->
-              let idsa = A.rewrap idsa unidsa in
-	      let idsb,iicomma =
-		match List.rev idsb with
-		  (Right comma)::rest ->
-		    (Ast_c.unsplit_comma (List.rev rest),comma)
-		| (Left _)::_ -> (Ast_c.unsplit_comma idsb,[]) (* possible *)
-		| [] -> ([],[]) in
-              return (
-                (A.EnumDef(ty, lba, idsa, rba)) +> A.rewrap ta,
-                (B.Enum (sbopt, idsb),ii_sub_sb@[lbb;rbb]@iicomma)
-              ))
-		)))
-
-    | _, (B.Enum _, _) -> fail (* todo cocci ?*)
+    | _, (B.EnumDef _, _) -> fail (* todo cocci ?*)
 
     | A.AutoType autoa, (B.AutoType, ii) ->
         let autob = tuple_of_list1 ii in
@@ -4169,8 +4249,8 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
           ))
 
     | _,
-     ((B.AutoType | B.TypeName _ | B.StructUnionName (_, _) | B.EnumName _ |
-      B.StructUnion (_, _, _, _) |
+     ((B.AutoType | B.TemplateType _ | B.TypeName _ | B.StructUnionName (_, _) |
+      B.EnumName _ | B.StructUnion (_, _, _, _) |
       B.FunctionType _ | B.Array (_, _) | B.Decimal(_, _) |
       B.Pointer _ | B.BaseType _),
      _)
@@ -4572,8 +4652,18 @@ and compatible_typeC a (b,local) =
 	  if equal_structUnion_type_cocci sua sub
 	  then structure_type_name name sb ii
 	  else fail
-    | A.EnumName (_, name),
-	(qub, (B.EnumName (sb),ii)) -> structure_type_name name sb ii
+    | A.EnumName (_, sta, name),
+	(qub, (B.EnumName (stb, Some sb),ii)) ->
+	  let tmp =
+	    (match sta, stb with
+	    None, None -> true
+	  | Some x, Some y ->
+	      equal_structUnion_type_cocci x y
+	  | _ -> false) in
+	    if tmp then
+	      structure_type_name name sb ii
+	    else
+	      fail
     | A.TypeName sa, (qub, (B.TypeName (namesb, _typb),noii)) ->
         let sb = Ast_c.str_of_name namesb in
 	if A.unwrap_mcode sa = sb
@@ -4605,9 +4695,9 @@ and compatible_typeC a (b,local) =
     | (_,
       (_,
       ((
-       B.AutoType|
+       B.AutoType| B.TemplateType _|
        B.TypeOfType _|B.TypeOfExpr _|
-       B.EnumName _|B.StructUnion (_, _, _, _)|B.Enum (_, _)|
+       B.EnumName (_, _ )|B.StructUnion (_, _, _, _)|B.EnumDef (_, _, _)|
        B.StructUnionName (_, _)|
        B.FunctionType _|
        B.Array (_, _)|B.Decimal (_, _)|B.Pointer _|B.TypeName _|
@@ -4657,12 +4747,15 @@ and structure_type_name nm sb ii =
 and compatible_sign signa signb =
   let ok  = return ((),()) in
   match Common.map_option A.unwrap_mcode signa, signb with
-  | None, B.Signed
+  | None, B.Signed ->
+      X.optional_qualifier_flag (fun optional_qualifier ->
+	if optional_qualifier
+	then ok
+	else fail)
   | Some A.Signed, B.Signed
   | Some A.Unsigned, B.UnSigned
       -> ok
   | _ -> fail
-
 
 and equal_structUnion_type_cocci a b =
   match Ast_cocci.unwrap_mcode a, b with
@@ -4803,7 +4896,7 @@ and define_parameter = fun parama paramb ->
       if b then return ((), ())
       else fail in
     match c with
-      A.CstrFalse -> fail
+      A.CstrFalse | A.CstrExit -> fail
     | A.CstrTrue -> return ((), ())
     | A.CstrAnd list ->
 	let rec loop list =
@@ -4886,7 +4979,16 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
 
   (* note: the order of the clauses is important. *)
 
-  | _, F.Enter | _, F.Exit | _, F.ErrorExit -> fail2()
+  | A.MetaRuleElem(mcode,A.CstrExit,keep,inherited), F.PreExit i1 ->
+      tokenf mcode i1 >>= (fun mcode i1 ->
+        return (
+        A.MetaRuleElem (mcode,A.CstrExit,keep,inherited),
+        F.PreExit i1
+        ))
+
+  | A.MetaRuleElem(mcode,A.CstrExit,keep,inherited), _ -> fail2()
+
+  | _, F.Enter | _, F.PreExit _ | _, F.Exit | _, F.ErrorExit -> fail2()
 
   (* the metaRuleElem contains just '-' information. We don't need to add
    * stuff in the environment. If we need stuff in environment, because
