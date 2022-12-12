@@ -179,7 +179,7 @@ let is_start_of_something = function
   | Tunsigned _ | Tsigned _ | Tvoid _ | Tsize_t _ | Tssize_t _ | Tptrdiff_t _
   | TautoType _
   | Tauto _ | Tregister _ | Textern _ | Tstatic _
-  | Tconst _ | Tvolatile _
+  | Tconst _ | Tconstexpr _ | Tvolatile _
   | Ttypedef _
   | Tstruct _ | Tunion _ | Tcpp_struct _ | Tcpp_union _ | Tclass _ | Tenum _ | Tdecimal _
     -> true
@@ -432,6 +432,7 @@ let info_of_tok = function
   | Textern              (i) -> i
   | Tstatic              (i) -> i
   | Tconst               (i) -> i
+  | Tconstexpr           (i) -> i
   | Tvolatile            (i) -> i
 
   | Trestrict            (i) -> i
@@ -630,6 +631,7 @@ let visitor_info_of_tok f = function
   | Textern              (i) -> Textern              (f i)
   | Tstatic              (i) -> Tstatic              (f i)
   | Tconst               (i) -> Tconst               (f i)
+  | Tconstexpr           (i) -> Tconstexpr           (f i)
   | Tvolatile            (i) -> Tvolatile            (f i)
 
   | Trestrict            (i) -> Trestrict            (f i)
@@ -769,6 +771,7 @@ let string_of_token = function
   | Tstatic _ -> "Tstatic"
   | Ttypedef _ -> "Ttypedef"
   | Tconst _ -> "Tconst"
+  | Tconstexpr _ -> "Tconstexpr"
   | Tvolatile _ -> "Tvolatile"
   | Tstruct _ -> "Tstruct"
   | Tunion _ -> "Tunion"

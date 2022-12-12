@@ -766,6 +766,7 @@ module Parser_c :
       | Tstatic of Ast_c.info
       | Ttypedef of Ast_c.info
       | Tconst of Ast_c.info
+      | Tconstexpr of Ast_c.info
       | Tvolatile of Ast_c.info
       | Tstruct of Ast_c.info
       | Tunion of Ast_c.info

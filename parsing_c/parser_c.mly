@@ -543,7 +543,7 @@ let args_to_params l pb =
        Tvoid Tsize_t Tssize_t Tptrdiff_t TautoType
        Tauto Tregister Textern Tstatic
        Ttypedef
-       Tconst Tvolatile
+       Tconst Tconstexpr Tvolatile
        Tstruct Tunion Tenum Tdecimal Texec Ttemplate
        Tbreak Telse Tswitch Tcase Tcontinue Tfor Tdo Tif  Twhile Treturn
        Tgoto Tdefault
@@ -1400,6 +1400,7 @@ type_spec:
 
 type_qualif:
  | Tconst    { {const=true  ; volatile=false; restrict=false}, $1 }
+ | Tconstexpr{ {const=true  ; volatile=false; restrict=false}, $1 }
  | Tvolatile { {const=false ; volatile=true ; restrict=false},  $1 }
  /*(* C99 *)*/
  | Trestrict { {const=false; volatile=false; restrict=true},  $1 }
