@@ -408,7 +408,7 @@ and vk_statement = fun bigf (st: Ast_c.statement) ->
 	vk_statement_sequencable_list bigf statxs
     | ExprStatement (eopt) -> do_option (vk_expr bigf) eopt;
 
-    | Selection  (If (e, st1, st2)) ->
+    | Selection  (If (constexpr, e, st1, st2)) ->
         vk_expr bigf e; statf st1; statf st2;
     | Selection  (Ifdef_Ite (e, st1, st2)) ->
         vk_expr bigf e;
@@ -991,7 +991,7 @@ and vk_node = fun bigf node ->
         iif ii;
         eopt +> do_option (vk_expr bigf)
 
-    | F.IfHeader (_, (e,ii))
+    | F.IfHeader (_, ((_,e),ii))
     | F.SwitchHeader (_, (e,ii))
     | F.WhileHeader (_, (e,ii))
     | F.DoWhileTail (e,ii) ->
@@ -1391,8 +1391,8 @@ and vk_statement_s = fun bigf st ->
           Compound (vk_statement_sequencable_list_s bigf statxs)
       | ExprStatement (None) ->  ExprStatement (None)
       | ExprStatement (Some e) -> ExprStatement (Some ((vk_expr_s bigf) e))
-      | Selection (If (e, st1, st2)) ->
-          Selection  (If ((vk_expr_s bigf) e, statf st1, statf st2))
+      | Selection (If (constexpr, e, st1, st2)) ->
+          Selection  (If (constexpr, vk_expr_s bigf e, statf st1, statf st2))
       | Selection (Ifdef_Ite (e, st1, st2)) ->
           Selection  (Ifdef_Ite (vk_expr_s bigf e,statf st1,statf st2))
       | Selection (Ifdef_Ite2 (e, st1, st2, st3)) ->
@@ -2037,8 +2037,8 @@ and vk_node_s = fun bigf node ->
     | F.ExprStatement (st, (eopt, ii)) ->
         F.ExprStatement (st, (eopt +> map_option (vk_expr_s bigf), iif ii))
 
-    | F.IfHeader (st, (e,ii))     ->
-        F.IfHeader    (st, (vk_expr_s bigf e, iif ii))
+    | F.IfHeader (st, ((constexpr,e),ii))     ->
+        F.IfHeader    (st, ((constexpr, vk_expr_s bigf e), iif ii))
     | F.SwitchHeader (st, (e,ii)) ->
         F.SwitchHeader(st, (vk_expr_s bigf e, iif ii))
     | F.WhileHeader (st, (e,ii))  ->

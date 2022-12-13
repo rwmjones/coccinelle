@@ -5316,15 +5316,18 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
 	 match against this fails. *)
       fail
 
-  | A.IfHeader (ia1,ia2, ea, ia3), F.IfHeader (st, (eb,ii)) ->
-      let (ib1, ib2, ib3) = tuple_of_list3 ii in
+  | A.IfHeader (ia1,ia2, ea, ia3), F.IfHeader (st, ((constexpr,eb),ii)) ->
+      let (ce, (ib1, ib2, ib3)) =
+	match ii with
+	  [ib1;ce;ib2;ib3] -> ([ce],(ib1,ib2,ib3))
+	| _ -> ([],tuple_of_list3 ii) in
       expression ea eb >>= (fun ea eb ->
       tokenf ia1 ib1 >>= (fun ia1 ib1 ->
       tokenf ia2 ib2 >>= (fun ia2 ib2 ->
       tokenf ia3 ib3 >>= (fun ia3 ib3 ->
         return (
           A.IfHeader (ia1, ia2, ea, ia3),
-          F.IfHeader (st, (eb,[ib1;ib2;ib3]))
+          F.IfHeader (st, ((constexpr, eb),ib1::ce@[ib2;ib3]))
         )))))
 
   | A.Else ia, F.Else ib ->

@@ -273,7 +273,7 @@ module Ast_c :
       | ForRange of declaration * expression
     and selection =
       Ast_c.selection =
-        If of expression * statement * statement
+        If of bool (*constexpr, for C++*) * expression * statement * statement
       | Switch of expression * statement
       | Ifdef_Ite of expression * statement * statement
       | Ifdef_Ite2 of expression * statement * statement * statement

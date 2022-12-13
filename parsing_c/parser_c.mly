@@ -1139,10 +1139,11 @@ expr_statement:
  | expr TPtVirg                { Some $1, [$2] }
 
 selection:
- | Tif TOPar expr TCPar cpp_ifdef_statement              %prec SHIFTHERE
-     { If ($3, $5, (mk_st (ExprStatement None) Ast_c.noii)),   [$1;$2;$4] }
- | Tif TOPar expr TCPar cpp_ifdef_statement Telse cpp_ifdef_statement
-     { If ($3, $5, $7),  [$1;$2;$4;$6] }
+ | Tif constexpr TOPar expr TCPar cpp_ifdef_statement        %prec SHIFTHERE
+     { If (fst $2, $4, $6, (mk_st (ExprStatement None) Ast_c.noii)),
+       $1 :: (snd $2) @ [$3;$5] }
+ | Tif constexpr TOPar expr TCPar cpp_ifdef_statement Telse cpp_ifdef_statement
+     { If (fst $2, $4, $6, $8),  $1 :: (snd $2) @ [$3;$5;$7] }
  | Tswitch TOPar expr TCPar statement
      { Switch ($3,$5),   [$1;$2;$4]  }
  /* [Nasty Undisciplined Cpp] #ifdef A if e S1 else #endif S2 */
@@ -1151,6 +1152,10 @@ selection:
  /* [Nasty Undisciplined Cpp] #ifdef A if e S1 else #else S2 #endif S3 */
  | TUifdef Tif TOPar expr TCPar statement Telse TUelseif statement TUendif statement
      { Ifdef_Ite2 ($4,$6,$9,$11), [$1;$2;$3;$5;$7;$8;$10] }
+
+constexpr:
+   Tconstexpr { (true,[$1]) }
+ |            { (false,[]) }
 
 iteration:
  | Twhile TOPar expr TCPar cpp_ifdef_statement

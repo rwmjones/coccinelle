@@ -1004,7 +1004,7 @@ and mk_If (starti :nodei option) (labels :int list) (xi_lbl :xinfo)
           * nodei option =
   let ii = Ast_c.get_ii_st_take_care stmt in
   match Ast_c.unwrap_st stmt with
-  | Selection (Ast_c.If (e, st1, st2)) ->
+  | Selection (Ast_c.If (constexpr, e, st1, st2)) ->
     let iist2 = Ast_c.get_ii_st_take_care st2 in begin
     match Ast_c.unwrap_st st2 with
     | Ast_c.ExprStatement None when iist2=[] ->
@@ -1013,8 +1013,9 @@ and mk_If (starti :nodei option) (labels :int list) (xi_lbl :xinfo)
        * with ExprStatement.
        *)
 
-      let (i1,i2,i3, iifakeend) = tuple_of_list4 ii in
-      let ii' = [i1;i2;i3] in
+      let (ii',iifakeend) =
+	let revii = List.rev ii in
+	(List.rev(List.tl revii), List.hd revii) in
       (* starti -> newi --->   newfakethen -> ... -> finalthen --> lasti
        *                  |                                      |
        *                  |->   newfakeelse -> ... -> finalelse -|
@@ -1025,7 +1026,7 @@ and mk_If (starti :nodei option) (labels :int list) (xi_lbl :xinfo)
        *)
 
       (* starti -> newi *)
-      let newi = !g +> add_node (IfHeader (stmt, (e, ii'))) labels "if" in
+      let newi = !g +> add_node (IfHeader (stmt, ((constexpr,e), ii'))) labels "if" in
       !g +> add_arc_opt (starti, newi);
 
       (* newi ---> newfakethen -> ... -> lasti
@@ -1062,13 +1063,12 @@ and mk_If (starti :nodei option) (labels :int list) (xi_lbl :xinfo)
        * update: there is now also a link directly to lasti.
        *)
       let (iiheader, iielse, iifakeend) =
-        match ii with
-        | [i1;i2;i3;i4;i5] -> [i1;i2;i3], i4, i5
-        | _ -> raise (Impossible 62)
-        in
+	let revii = List.rev ii in
+	(List.rev(List.tl (List.tl revii)),
+	 List.hd(List.tl revii), List.hd revii) in
 
       (* starti -> "if" *)
-      let newi = !g +> add_node (IfHeader (stmt, (e, iiheader))) labels "if" in
+      let newi = !g +> add_node (IfHeader (stmt, ((constexpr,e), iiheader))) labels "if" in
       !g +> add_arc_opt (starti, newi);
 
       (* if ---> [then] -> ...
@@ -1161,7 +1161,7 @@ and mk_Ifdef_Ite (starti :nodei option) (labels :int list) (xi_lbl :xinfo)
   match Ast_c.get_ii_st_take_care stmt, Ast_c.unwrap_st stmt with
     [i1;i2;i3;i4;i5;i6;i7], Selection (Ast_c.Ifdef_Ite (e, st1, st2)) ->
 
-      let if_sel = Ast_c.If (e,st1,st2) in
+      let if_sel = Ast_c.If (false,e,st1,st2) in
       let if_stmtbis = Selection if_sel in
       let if_ii = [i2;i3;i4;i5;i7] in
       let if_stmt = if_stmtbis, if_ii in
@@ -1200,7 +1200,7 @@ and mk_Ifdef_Ite2 (starti :nodei option) (labels :int list) (xi_lbl :xinfo)
     [i1;i2;i3;i4;i5;i6;i7;i8],
     Selection (Ast_c.Ifdef_Ite2 (e, st1, st2, st3)) ->
 
-      let if_sel = Ast_c.If (e,st1,st3) in
+      let if_sel = Ast_c.If (false,e,st1,st3) in
       let if_stmtbis = Selection if_sel in
       let if_ii = [i2;i3;i4;i5;i8] in
       let if_stmt = if_stmtbis, if_ii in

@@ -340,16 +340,19 @@ and pp_string_format (e,ii) =
         (* the last ExprStatement of a for does not have a trailing
            ';' hence the [] for ii *)
     | ExprStatement (Some e), [] -> pp_expression e;
-    | Selection  (If (e, st1, st2)), i1::i2::i3::is ->
-        pp_ifthen e st1 i1 i2 i3;
+    | Selection  (If (false, e, st1, st2)), i1::i2::i3::is ->
+        pp_ifthen (fun _ -> ()) e st1 i1 i2 i3;
+        pp_else st2 is
+    | Selection  (If (true, e, st1, st2)), i1::constexpr::i2::i3::is ->
+        pp_ifthen (fun _ -> pr_elem constexpr; pr_space()) e st1 i1 i2 i3;
         pp_else st2 is
     | Selection  (Ifdef_Ite (e, st1, st2)), i1::i2::i3::i4::is ->
         pr_elem i1;
-        pp_ifthen e st1 i2 i3 i4;
+        pp_ifthen (fun _ -> ()) e st1 i2 i3 i4;
         pp_else st2 is
     | Selection (Ifdef_Ite2 (e, st1, st2, st3)), i1::i2::i3::i4::is ->
         pr_elem i1;
-        pp_ifthen e st1 i2 i3 i4;
+        pp_ifthen (fun _ -> ()) e st1 i2 i3 i4;
         (* else #else S #endif *)
 	(match is with
           [i4;i5;i6;iifakend] ->
@@ -456,7 +459,7 @@ and pp_string_format (e,ii) =
     | (Labeled (Case  (_,_))
     | Labeled (CaseRange  (_,_,_)) | Labeled (Default _)
     | Compound _ | ExprStatement _
-    | Selection  (If (_, _, _)) | Selection  (Switch (_, _))
+    | Selection  (If (_, _, _, _)) | Selection  (Switch (_, _))
     | Selection (Ifdef_Ite _) | Selection (Ifdef_Ite2 _)
     | Iteration  (While (_, _)) | Iteration  (DoWhile (_, _))
     | Iteration  (For (_, _))
@@ -472,9 +475,9 @@ and pp_string_format (e,ii) =
     | CppDirectiveStmt cpp -> pp_directive cpp
     | IfdefStmt2 (ifdef, xxs) -> pp_ifdef_tree_sequence ifdef xxs
 
-  and pp_ifthen e st1 i1 i2 i3 =
+  and pp_ifthen constexpr e st1 i1 i2 i3 =
         (* if (<e>) *)
-        pr_elem i1; pr_space(); pr_elem i2; pp_expression e; pr_elem i3;
+        pr_elem i1; pr_space(); constexpr(); pr_elem i2; pp_expression e; pr_elem i3;
         indent_if_needed st1 (function _ -> pp_statement st1);
   and pp_else st2 is =
         match (Ast_c.get_st_and_ii st2, is) with
@@ -1497,9 +1500,14 @@ and pp_init (init, iinit) =
     | F.ExprStatement (st, (eopt, ii)) ->
 	pp_statement (Ast_c.mk_st (ExprStatement eopt) ii)
 
-    | F.IfHeader (_, (e,ii)) ->
-	let (i1,i2,i3) = tuple_of_list3 ii in
-	pr_elem i1; pr_space(); pr_elem i2; pp_expression e; pr_elem i3
+    | F.IfHeader (_, ((constexpr,e),ii)) ->
+	let (ce, (i1, i2, i3)) =
+	  match ii with
+	    [i1;ce;i2;i3] ->
+	      let print_ce _ = pr_elem ce; pr_space() in
+	      (print_ce,(i1,i2,i3))
+	  | _ -> ((fun _ -> ()),tuple_of_list3 ii) in
+	pr_elem i1; pr_space(); ce(); pr_elem i2; pp_expression e; pr_elem i3
     | F.SwitchHeader (_, (e,ii)) ->
 	let (i1,i2,i3) = tuple_of_list3 ii in
 	pr_elem i1; pr_space(); pr_elem i2; pp_expression e; pr_elem i3

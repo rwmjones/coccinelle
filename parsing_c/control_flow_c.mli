@@ -20,7 +20,7 @@ type node = node1 * string (* For debugging. Used by print_graph *)
 
   | ExprStatement of statement * (expression option) wrap
 
-  | IfHeader      of statement * expression wrap
+  | IfHeader      of statement * (bool (* constexpr *) * expression) wrap
   | Else          of info
   | WhileHeader   of statement * expression wrap
   | DoHeader      of statement * info

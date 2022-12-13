@@ -526,7 +526,7 @@ and statement = statementbis wrap3
   * with a case:, otherwise unreachable code.
   *)
   and selection     =
-   | If     of expression * statement * statement
+   | If     of bool (*constexpr, for C++*) * expression * statement * statement
    | Switch of expression * statement
    (* #ifdef A if e S1 else #endif S2 *)
    | Ifdef_Ite of expression * statement * statement

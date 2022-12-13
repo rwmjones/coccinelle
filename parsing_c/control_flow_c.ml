@@ -149,7 +149,7 @@ type node = node1 * string
   | ExprStatement of fullstatement * (expression option) wrap
 
 
-  | IfHeader  of fullstatement * expression wrap
+  | IfHeader  of fullstatement * (bool * expression) wrap
   | Else of info
   | WhileHeader of fullstatement * expression wrap
   | DoHeader of fullstatement * info

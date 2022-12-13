@@ -1568,7 +1568,7 @@ let annotate_test_expressions prog =
     Visitor_c.kstatement = (fun (k, bigf) st ->
       match unwrap_st st with
 	Selection(s) ->
-	  (match s with If(e1,s1,s2) -> propagate_test e1 | _ -> ());
+	  (match s with If(_constexpr,e1,s1,s2) -> propagate_test e1 | _ -> ());
 	  k st;
       |	Iteration(i) ->
 	  (match i with
