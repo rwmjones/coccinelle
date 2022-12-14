@@ -384,11 +384,11 @@ and base_statement =
   | Seq           of string mcode (* { *) * statement dots *
  	             string mcode (* } *)
   | ExprStatement of expression option * string mcode (*;*)
-  | IfThen        of string mcode (* if *) * string mcode (* ( *) *
-	             expression * string mcode (* ) *) *
+  | IfThen        of string mcode (* if *) * string mcode option (* constexpr *) *
+	             string mcode (* ( *) * expression * string mcode (* ) *) *
 	             statement * fake_mcode (* after info *)
-  | IfThenElse    of string mcode (* if *) * string mcode (* ( *) *
-	             expression * string mcode (* ) *) *
+  | IfThenElse    of string mcode (* if *) * string mcode option (* constexpr *) *
+	             string mcode (* ( *) * expression * string mcode (* ) *) *
 	             statement * string mcode (* else *) * statement *
 	             fake_mcode (* after info *)
   | While         of string mcode (* while *) * string mcode (* ( *) *

@@ -930,19 +930,21 @@ and statement tgt stm =
       let exp = get_option (expression arity) exp in
       let sem = mcode sem in
       make_rule_elem stm tgt arity (Ast0.ExprStatement(exp,sem))
-  | Ast0.IfThen(iff,lp,exp,rp,branch,aft) ->
+  | Ast0.IfThen(iff,ce,lp,exp,rp,branch,aft) ->
       let arity =
 	stm_same (mcode2line iff) (List.map mcode2arity [iff;lp;rp]) in
       let iff = mcode iff in
+      let ce = Common.fmap mcode ce in
       let lp = mcode lp in
       let exp = expression arity exp in
       let rp = mcode rp in
       let branch = statement arity branch in
-      make_rule_elem stm tgt arity (Ast0.IfThen(iff,lp,exp,rp,branch,aft))
-  | Ast0.IfThenElse(iff,lp,exp,rp,branch1,els,branch2,aft) ->
+      make_rule_elem stm tgt arity (Ast0.IfThen(iff,ce,lp,exp,rp,branch,aft))
+  | Ast0.IfThenElse(iff,ce,lp,exp,rp,branch1,els,branch2,aft) ->
       let arity =
 	stm_same (mcode2line iff) (List.map mcode2arity [iff;lp;rp;els]) in
       let iff = mcode iff in
+      let ce = Common.fmap mcode ce in
       let lp = mcode lp in
       let exp = expression arity exp in
       let rp = mcode rp in
@@ -950,7 +952,7 @@ and statement tgt stm =
       let els = mcode els in
       let branch2 = statement arity branch2 in
       make_rule_elem stm tgt arity
-	(Ast0.IfThenElse(iff,lp,exp,rp,branch1,els,branch2,aft))
+	(Ast0.IfThenElse(iff,ce,lp,exp,rp,branch1,els,branch2,aft))
   | Ast0.While(wh,lp,exp,rp,body,aft) ->
       let arity =
 	stm_same (mcode2line wh)

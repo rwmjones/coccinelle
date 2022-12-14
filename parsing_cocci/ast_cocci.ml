@@ -568,8 +568,8 @@ and base_rule_elem =
   | SeqEnd        of string mcode (* } *)
 
   | ExprStatement of expression option * string mcode (*;*)
-  | IfHeader      of string mcode (* if *) * string mcode (* ( *) *
-	             expression * string mcode (* ) *)
+  | IfHeader      of string mcode (* if *) * string mcode option (* constexpr *) *
+	             string mcode (* ( *) * expression * string mcode (* ) *)
   | Else          of string mcode (* else *)
   | WhileHeader   of string mcode (* while *) * string mcode (* ( *) *
 	             expression * string mcode (* ) *)

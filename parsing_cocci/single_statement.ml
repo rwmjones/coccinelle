@@ -64,7 +64,7 @@ let modif_before x =
 	(* do better for the common case of replacing a stmt by another one *)
 	((Ast.REPLACEMENT([[Ast.StatementTag(s)]],c)) as old,ti) ->
 	  (match Ast.unwrap s with
-	    Ast.IfThen(_,_,_) -> true (* potentially dangerous *)
+	    Ast.IfThen(_,_,_,_) -> true (* potentially dangerous *)
 	  | _ -> mc := (old,ti); false)
       |	(_,_) -> true)
   | Ast0.CONTEXT mc | Ast0.MIXED mc ->
@@ -81,7 +81,7 @@ let modif_after x =
 	(* do better for the common case of replacing a stmt by another one *)
 	((Ast.REPLACEMENT([[Ast.StatementTag(s)]],count)) as old,ti) ->
 	  (match Ast.unwrap s with
-	    Ast.IfThen(_,_,_) -> true (* potentially dangerous *)
+	    Ast.IfThen(_,_,_,_) -> true (* potentially dangerous *)
 	  | _ -> mc := (old,ti); false)
       |	(Ast.REPLACEMENT(l,_),_) when any_statements l -> true
       |	(l,ti) -> mc := (l,ti); false)
@@ -270,8 +270,8 @@ and left_statement s =
   | Ast0.Seq(lbrace,body,rbrace) -> modif_before_mcode lbrace
   | Ast0.ExprStatement(Some exp,sem) -> left_expression exp
   | Ast0.ExprStatement(None,sem) -> modif_before_mcode sem
-  | Ast0.IfThen(iff,lp,exp,rp,branch1,aft) -> modif_before_mcode iff
-  | Ast0.IfThenElse(iff,lp,exp,rp,branch1,els,branch2,aft) ->
+  | Ast0.IfThen(iff,ce,lp,exp,rp,branch1,aft) -> modif_before_mcode iff
+  | Ast0.IfThenElse(iff,ce,lp,exp,rp,branch1,els,branch2,aft) ->
       modif_before_mcode iff
   | Ast0.While(whl,lp,exp,rp,body,aft) -> modif_before_mcode whl
   | Ast0.Do(d,body,whl,lp,exp,rp,sem) -> modif_before_mcode d
@@ -315,8 +315,8 @@ and right_statement s =
   | Ast0.Decl(_,decl) -> right_declaration decl
   | Ast0.Seq(lbrace,body,rbrace) -> modif_after_mcode rbrace
   | Ast0.ExprStatement(exp,sem) -> modif_after_mcode sem
-  | Ast0.IfThen(iff,lp,exp,rp,branch1,(_,aft,_)) -> modif_after_mcodekind aft
-  | Ast0.IfThenElse(iff,lp,exp,rp,branch1,els,branch2,(_,aft,_)) ->
+  | Ast0.IfThen(iff,ce,lp,exp,rp,branch1,(_,aft,_)) -> modif_after_mcodekind aft
+  | Ast0.IfThenElse(iff,ce,lp,exp,rp,branch1,els,branch2,(_,aft,_)) ->
       modif_after_mcodekind aft
   | Ast0.While(whl,lp,exp,rp,body,(_,aft,_)) -> modif_after_mcodekind aft
   | Ast0.Do(d,body,whl,lp,exp,rp,sem) -> modif_after_mcode sem
@@ -368,7 +368,7 @@ let rec adding_something s =
 	(* do better for the common case of replacing a stmt by another one *)
 	((Ast.REPLACEMENT([[Ast.StatementTag(s)]],c)) as old,ti) ->
 	  (match Ast.unwrap s with
-	    Ast.IfThen(_,_,_) -> true (* potentially dangerous *)
+	    Ast.IfThen(_,_,_,_) -> true (* potentially dangerous *)
 	  | _ -> mc := (old,ti); false)
       |	(_,_) -> true)
   | Ast0.CONTEXT(mc) ->
@@ -607,15 +607,15 @@ let rec statement dots_before dots_after s =
       Ast0.rewrap s
 	(Ast0.Seq(lbrace,statement_dots false false body,rbrace))
   | Ast0.ExprStatement(exp,sem) -> do_one s
-  | Ast0.IfThen(iff,lp,exp,rp,branch1,x) ->
+  | Ast0.IfThen(iff,ce,lp,exp,rp,branch1,x) ->
       do_one
 	(Ast0.rewrap s
-	   (Ast0.IfThen(iff,lp,exp,rp,statement false false branch1,x)))
-  | Ast0.IfThenElse(iff,lp,exp,rp,branch1,els,branch2,x) ->
+	   (Ast0.IfThen(iff,ce,lp,exp,rp,statement false false branch1,x)))
+  | Ast0.IfThenElse(iff,ce,lp,exp,rp,branch1,els,branch2,x) ->
       do_one
 	(Ast0.rewrap s
 	   (Ast0.IfThenElse
-	      (iff,lp,exp,rp,
+	      (iff,ce,lp,exp,rp,
 		statement false false branch1,els,
 		statement false false branch2,x)))
   | Ast0.While(whl,lp,exp,rp,body,x) ->

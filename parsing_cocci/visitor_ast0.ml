@@ -943,24 +943,32 @@ let visitor mode bind option_default
 	    let (exp_n,exp) = get_option expression exp in
 	    let (sem_n,sem) = string_mcode sem in
 	    (bind exp_n sem_n, Ast0.ExprStatement(exp,sem))
-	| Ast0.IfThen(iff,lp,exp,rp,branch1,aft) ->
+	| Ast0.IfThen(iff,ce,lp,exp,rp,branch1,aft) ->
 	    let (iff_n,iff) = string_mcode iff in
+	    let (ce_n,ce) =
+	      match ce with
+		None -> (option_default,None)
+	      | Some ce -> (string_mcode ce,Some ce) in
 	    let (lp_n,lp) = string_mcode lp in
 	    let (exp_n,exp) = expression exp in
 	    let (rp_n,rp) = string_mcode rp in
 	    let (branch1_n,branch1) = statement branch1 in
-	    (multibind [iff_n;lp_n;exp_n;rp_n;branch1_n],
-	     Ast0.IfThen(iff,lp,exp,rp,branch1,aft))
-	| Ast0.IfThenElse(iff,lp,exp,rp,branch1,els,branch2,aft) ->
+	    (multibind [iff_n;lp_n;lp_n;exp_n;rp_n;branch1_n],
+	     Ast0.IfThen(iff,ce,lp,exp,rp,branch1,aft))
+	| Ast0.IfThenElse(iff,ce,lp,exp,rp,branch1,els,branch2,aft) ->
 	    let (iff_n,iff) = string_mcode iff in
+	    let (ce_n,ce) =
+	      match ce with
+		None -> (option_default,None)
+	      | Some ce -> (string_mcode ce,Some ce) in
 	    let (lp_n,lp) = string_mcode lp in
 	    let (exp_n,exp) = expression exp in
 	    let (rp_n,rp) = string_mcode rp in
 	    let (branch1_n,branch1) = statement branch1 in
 	    let (els_n,els) = string_mcode els in
 	    let (branch2_n,branch2) = statement branch2 in
-	    (multibind [iff_n;lp_n;exp_n;rp_n;branch1_n;els_n;branch2_n],
-	     Ast0.IfThenElse(iff,lp,exp,rp,branch1,els,branch2,aft))
+	    (multibind [iff_n;lp_n;lp_n;exp_n;rp_n;branch1_n;els_n;branch2_n],
+	     Ast0.IfThenElse(iff,ce,lp,exp,rp,branch1,els,branch2,aft))
 	| Ast0.While(whl,lp,exp,rp,body,aft) ->
 	    let (whl_n,whl) = string_mcode whl in
 	    let (lp_n,lp) = string_mcode lp in

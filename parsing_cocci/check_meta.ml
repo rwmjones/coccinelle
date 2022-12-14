@@ -476,10 +476,10 @@ and statement old_metas table minus s =
   | Ast0.Seq(lbrace,body,rbrace) -> dots (statement old_metas table minus) body
   | Ast0.ExprStatement(exp,sem) ->
       get_opt (expression ID old_metas table minus) exp
-  | Ast0.IfThen(iff,lp,exp,rp,branch,_) ->
+  | Ast0.IfThen(iff,ce,lp,exp,rp,branch,_) ->
       expression ID old_metas table minus exp;
       statement old_metas table minus branch
-  | Ast0.IfThenElse(iff,lp,exp,rp,branch1,els,branch2,_) ->
+  | Ast0.IfThenElse(iff,ce,lp,exp,rp,branch1,els,branch2,_) ->
       expression ID old_metas table minus exp;
       statement old_metas table minus branch1;
       statement old_metas table minus branch2

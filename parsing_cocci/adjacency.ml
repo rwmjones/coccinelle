@@ -41,13 +41,13 @@ let compute_adjacency p =
     (* a case for each kind of term that has a fake node *)
     Ast0.rewrap s
       (match Ast0.unwrap s with
-	Ast0.IfThen(iff,lp,exp,rp,branch,(info,mc,_)) ->
+	Ast0.IfThen(iff,ce,lp,exp,rp,branch,(info,mc,_)) ->
 	  let branch = redo rp branch in
-	  Ast0.IfThen(iff,lp,exp,rp,branch,(info,mc,!counter))
-      | Ast0.IfThenElse(iff,lp,exp,rp,branch1,els,branch2,(info,mc,_)) ->
+	  Ast0.IfThen(iff,ce,lp,exp,rp,branch,(info,mc,!counter))
+      | Ast0.IfThenElse(iff,ce,lp,exp,rp,branch1,els,branch2,(info,mc,_)) ->
 	  let branch1 = redo rp branch1 in
 	  let branch2 = redo els branch2 in
-	  Ast0.IfThenElse(iff,lp,exp,rp,branch1,els,branch2,(info,mc,!counter))
+	  Ast0.IfThenElse(iff,ce,lp,exp,rp,branch1,els,branch2,(info,mc,!counter))
       | Ast0.While(wh,lp,exp,rp,body,(info,mc,_)) ->
 	  let body = redo rp body in
 	  Ast0.While(wh,lp,exp,rp,body,(info,mc,!counter))

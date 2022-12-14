@@ -174,8 +174,8 @@ let collect_plus_lines top =
 	  bind (mcode info bef) (k s)
       |	Ast0.FunDecl((info,bef),_,_,_,_,_,_,_,_,_,_,(ainfo,aft)) ->
 	  bind (mcode info bef) (bind (k s) (mcode ainfo aft))
-      | Ast0.IfThen(_,_,_,_,_,(info,aft,adj))
-      | Ast0.IfThenElse(_,_,_,_,_,_,_,(info,aft,adj))
+      | Ast0.IfThen(_,_,_,_,_,_,(info,aft,adj))
+      | Ast0.IfThenElse(_,_,_,_,_,_,_,_,(info,aft,adj))
       | Ast0.Iterator(_,_,_,_,_,(info,aft,adj))
       | Ast0.While(_,_,_,_,_,(info,aft,adj))
       | Ast0.For(_,_,_,_,_,(info,aft,adj)) ->
@@ -546,8 +546,8 @@ let classify is_minus all_marked table code =
 	 and it is only used as a key, so this is safe to do. For an
          iterator, we take the left parenthesis, which should have the
 	 same property. *)
-      | Ast0.IfThen(start,_,_,_,_,(info,aft,adj))
-      | Ast0.IfThenElse(start,_,_,_,_,_,_,(info,aft,adj))
+      | Ast0.IfThen(start,_,_,_,_,_,(info,aft,adj))
+      | Ast0.IfThenElse(start,_,_,_,_,_,_,_,(info,aft,adj))
       | Ast0.Iterator(_,start,_,_,_,(info,aft,adj))
       | Ast0.While(start,_,_,_,_,(info,aft,adj))
       | Ast0.For(start,_,_,_,_,(info,aft,adj)) ->
@@ -947,11 +947,18 @@ let equal_statement s1 s2 =
       equal_mcode lbrace1 lbrace2 && equal_mcode rbrace1 rbrace2
   | (Ast0.ExprStatement(_,sem1),Ast0.ExprStatement(_,sem2)) ->
       equal_mcode sem1 sem2
-  | (Ast0.IfThen(iff1,lp1,_,rp1,_,_),Ast0.IfThen(iff2,lp2,_,rp2,_,_)) ->
+  | (Ast0.IfThen(iff1,None,lp1,_,rp1,_,_),Ast0.IfThen(iff2,None,lp2,_,rp2,_,_)) ->
       equal_mcode iff1 iff2 && equal_mcode lp1 lp2 && equal_mcode rp1 rp2
-  | (Ast0.IfThenElse(iff1,lp1,_,rp1,_,els1,_,_),
-     Ast0.IfThenElse(iff2,lp2,_,rp2,_,els2,_,_)) ->
+  | (Ast0.IfThen(iff1,Some ce1,lp1,_,rp1,_,_),Ast0.IfThen(iff2,Some ce2,lp2,_,rp2,_,_)) ->
+      equal_mcode iff1 iff2 && equal_mcode ce1 ce2 &&
+	equal_mcode lp1 lp2 && equal_mcode rp1 rp2
+  | (Ast0.IfThenElse(iff1,None,lp1,_,rp1,_,els1,_,_),
+     Ast0.IfThenElse(iff2,None,lp2,_,rp2,_,els2,_,_)) ->
        equal_mcode iff1 iff2 &&
+	 equal_mcode lp1 lp2 && equal_mcode rp1 rp2 && equal_mcode els1 els2
+  | (Ast0.IfThenElse(iff1,Some ce1,lp1,_,rp1,_,els1,_,_),
+     Ast0.IfThenElse(iff2,Some ce2,lp2,_,rp2,_,els2,_,_)) ->
+       equal_mcode iff1 iff2 && equal_mcode ce1 ce2 &&
 	 equal_mcode lp1 lp2 && equal_mcode rp1 rp2 && equal_mcode els1 els2
   | (Ast0.While(whl1,lp1,_,rp1,_,_),Ast0.While(whl2,lp2,_,rp2,_,_)) ->
       equal_mcode whl1 whl2 && equal_mcode lp1 lp2 && equal_mcode rp1 rp2

@@ -1106,15 +1106,16 @@ let rec statement s =
 	let sem = normal_mcode sem in
 	let promoted_sem = promote_mcode sem in
 	mkres s (Ast0.ExprStatement(None,sem)) promoted_sem promoted_sem
-    | Ast0.IfThen(iff,lp,exp,rp,branch,(_,aft,adj)) ->
+    | Ast0.IfThen(iff,ce,lp,exp,rp,branch,(_,aft,adj)) ->
 	let iff = normal_mcode iff in
+	let ce = Common.fmap normal_mcode ce in
 	let lp = normal_mcode lp in
 	let exp = expression exp in
 	let rp = normal_mcode rp in
 	let branch = statement branch in
 	let (rightinfo,right,branch) = promote_to_statement_end branch aft in
 	mkres s
-	  (Ast0.IfThen(iff,lp,exp,rp,branch,(rightinfo,aft,adj)))
+	  (Ast0.IfThen(iff,ce,lp,exp,rp,branch,(rightinfo,aft,adj)))
 	  (promote_mcode iff) right
     | Ast0.IfThenElse(iff,lp,exp,rp,branch1,els,branch2,(_,aft,adj)) ->
 	let iff = normal_mcode iff in

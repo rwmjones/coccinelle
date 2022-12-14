@@ -702,12 +702,13 @@ let combiner bind option_default
 	  let lexp = get_option expression exp in
 	  let lsem = string_mcode sem in
 	  bind lexp lsem
-      | Ast.IfHeader(iff,lp,exp,rp) ->
+      | Ast.IfHeader(iff,ce,lp,exp,rp) ->
 	  let liff = string_mcode iff in
+	  let lce = Common.fmap string_mcode ce in
 	  let llp = string_mcode lp in
 	  let lexp = expression exp in
 	  let lrp = string_mcode rp in
-	  multibind [liff; llp; lexp; lrp]
+	  multibind [liff; lce; llp; lexp; lrp]
       | Ast.Else(els) -> string_mcode els
       | Ast.WhileHeader(whl,lp,exp,rp) ->
 	  let lwhl = string_mcode whl in
@@ -1747,12 +1748,13 @@ let rebuilder
 	    let lexp = get_option expression exp in
 	    let lsem = string_mcode sem in
 	    Ast.ExprStatement (lexp, lsem)
-	| Ast.IfHeader(iff,lp,exp,rp) ->
+	| Ast.IfHeader(iff,ce,lp,exp,rp) ->
 	    let liff = string_mcode iff in
+	    let lce = Common.fmap string_mcode ce in
 	    let llp = string_mcode lp in
 	    let lexp = expression exp in
 	    let lrp = string_mcode rp in
-	    Ast.IfHeader(liff, llp, lexp, lrp)
+	    Ast.IfHeader(liff, ce, llp, lexp, lrp)
 	| Ast.Else(els) -> Ast.Else(string_mcode els)
 	| Ast.WhileHeader(whl,lp,exp,rp) ->
 	    let lwhl = string_mcode whl in

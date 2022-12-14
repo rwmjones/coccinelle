@@ -937,17 +937,21 @@ and statement s =
 	  Ast.Atomic(rewrap_rule_elem s
 		       (Ast.ExprStatement
 			  (get_option expression exp,mcode sem)))
-      | Ast0.IfThen(iff,lp,exp,rp,branch,aft) ->
+      | Ast0.IfThen(iff,ce,lp,exp,rp,branch,aft) ->
 	  Ast.IfThen
 	    (rewrap_rule_elem s
-	       (Ast.IfHeader(mcode iff,mcode lp,expression exp,mcode rp)),
+	       (Ast.IfHeader
+		  (mcode iff,Commmon.fmap mcode ce,mcode lp,
+		    expression exp,mcode rp)),
 	     statement Ast.NotSequencible branch,
 	     ([],[],[],convert_fake_mcode aft))
-      | Ast0.IfThenElse(iff,lp,exp,rp,branch1,els,branch2,aft) ->
+      | Ast0.IfThenElse(iff,ce,lp,exp,rp,branch1,els,branch2,aft) ->
 	  let els = mcode els in
 	  Ast.IfThenElse
 	    (rewrap_rule_elem s
-	       (Ast.IfHeader(mcode iff,mcode lp,expression exp,mcode rp)),
+	       (Ast.IfHeader
+		  (mcode iff,Commmon.fmap mcode ce,
+		    mcode lp,expression exp,mcode rp)),
 	     statement Ast.NotSequencible branch1,
 	     tokenwrap els s (Ast.Else(els)),
 	     statement Ast.NotSequencible branch2,

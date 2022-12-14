@@ -627,15 +627,19 @@ and statement arity s =
       | Ast0.ExprStatement(exp,sem) ->
 	  print_string arity; print_option expression exp;
 	  mcode print_string sem
-      | Ast0.IfThen(iff,lp,exp,rp,branch1,(info,aft,adj)) ->
+      | Ast0.IfThen(iff,cs,lp,exp,rp,branch1,(info,aft,adj)) ->
 	  print_string arity;
-	  mcode print_string iff; print_string " "; mcode print_string_box lp;
+	  mcode print_string iff; print_string " ";
+	  Common.fmap (fun ce -> mcode print_string ce; print_string " ") ce;
+	  mcode print_string_box lp;
 	  expression exp; close_box(); mcode print_string rp; print_string " ";
 	  statement arity branch1;
 	  mcode (function _ -> ()) ((),(),info,aft,ref [],adj)
-      | Ast0.IfThenElse(iff,lp,exp,rp,branch1,els,branch2,(info,aft,adj)) ->
+      | Ast0.IfThenElse(iff,ce,lp,exp,rp,branch1,els,branch2,(info,aft,adj)) ->
 	  print_string arity;
-	  mcode print_string iff; print_string " "; mcode print_string_box lp;
+	  mcode print_string iff; print_string " ";
+	  Common.fmap (fun ce -> mcode print_string ce; print_string " ") ce;
+	  mcode print_string_box lp;
 	  expression exp; close_box(); mcode print_string rp; print_string " ";
 	  statement arity branch1;
 	  print_string arity; mcode print_string els; print_string " ";

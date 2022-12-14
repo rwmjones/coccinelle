@@ -235,7 +235,7 @@ let inline_id aft = function
 %token<Data.clt> TautoType
 
 %token<Data.clt> Tstatic Tauto Tregister Textern Tinline Ttypedef
-%token<Data.clt> Tconst Tvolatile
+%token<Data.clt> Tconst Tconstexpr Tvolatile
 %token<string * Data.clt> Tattr TAttrArg
 
 %token <Data.clt> TVAEllipsis
@@ -1756,10 +1756,10 @@ statement:
     { Parse_aux.meta_stm $1 }
 | option(expr) TPtVirg
     { Parse_aux.exp_stm $1 $2 }
-| TIf TOPar eexpr TCPar single_statement %prec TIf
-    { Parse_aux.ifthen $1 $2 $3 $4 $5 }
-| TIf TOPar eexpr TCPar single_statement TElse single_statement
-    { Parse_aux.ifthenelse $1 $2 $3 $4 $5 $6 $7 }
+| TIf option(Tconstexpr) TOPar eexpr TCPar single_statement %prec TIf
+    { Parse_aux.ifthen $1 $2 $3 $4 $5 $6 }
+| TIf option(Tconstexpr) TOPar eexpr TCPar single_statement TElse single_statement
+    { Parse_aux.ifthenelse $1 $2 $3 $4 $5 $6 $7 $8 }
 | TFor TOPar option(eexpr) TPtVirg option(eexpr) TPtVirg
     option(eexpr) TCPar single_statement
     { Parse_aux.forloop $1 $2 $3 $4 $5 $6 $7 $8 $9 }

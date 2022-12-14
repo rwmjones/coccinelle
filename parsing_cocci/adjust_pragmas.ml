@@ -83,8 +83,8 @@ let rec right_statement s =
   | Ast0.ExprStatement(exp,sem) ->
       call_right right_mcode sem s
 	(function sem -> Ast0.ExprStatement(exp,sem))
-  | Ast0.IfThen(iff,lp,exp,rp,branch1,aft) -> None
-  | Ast0.IfThenElse(iff,lp,exp,rp,branch1,els,branch2,aft) -> None
+  | Ast0.IfThen(iff,ce,lp,exp,rp,branch1,aft) -> None
+  | Ast0.IfThenElse(iff,ce,lp,exp,rp,branch1,els,branch2,aft) -> None
   | Ast0.While(whl,lp,exp,rp,body,aft) -> None
   | Ast0.Do(d,body,whl,lp,exp,rp,sem) ->
       call_right right_mcode sem s
@@ -345,18 +345,18 @@ let process =
 	    None -> Ast0.unwrap s
 	  | Some (pragmas,decl) ->
 	      Ast0.Decl(update_before2 pragmas bef,decl))
-      | Ast0.IfThen(iff,lp,exp,rp,branch1,aft) ->
+      | Ast0.IfThen(iff,ce,lp,exp,rp,branch1,aft) ->
 	  (match right_statement branch1 with
 	    None -> Ast0.unwrap s
 	  | Some (pragmas,branch1) ->
 	      Ast0.IfThen
-		(iff,lp,exp,rp,branch1,update_before pragmas aft))
-      | Ast0.IfThenElse(iff,lp,exp,rp,branch1,els,branch2,aft) ->
+		(iff,ce,lp,exp,rp,branch1,update_before pragmas aft))
+      | Ast0.IfThenElse(iff,ce,lp,exp,rp,branch1,els,branch2,aft) ->
 	  (match right_statement branch2 with
 	    None -> Ast0.unwrap s
 	  | Some (pragmas,branch2) ->
 	      Ast0.IfThenElse
-		(iff,lp,exp,rp,branch1,els,branch2,
+		(iff,ce,lp,exp,rp,branch1,els,branch2,
 		  update_before pragmas aft))
       | Ast0.While(whl,lp,exp,rp,body,aft) ->
 	  (match right_statement body with

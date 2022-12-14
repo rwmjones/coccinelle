@@ -517,12 +517,14 @@ let exp_stm exp pv =
 
 let make_fake_mcode _ = (Ast0.default_info(),Ast0.context_befaft(),-1)
 
-let ifthen iff lp tst rp thn =
+let ifthen iff constexpr lp tst rp thn =
   Ast0.wrap(Ast0.IfThen(clt2mcode "if" iff,
+    Common.fmap (clt2mcode "constexpr") constexpr,
     clt2mcode "(" lp,tst,clt2mcode ")" rp,thn,make_fake_mcode()))
 
-let ifthenelse iff lp tst rp thn e els =
+let ifthenelse iff constexpr lp tst rp thn e els =
   Ast0.wrap(Ast0.IfThenElse(clt2mcode "if" iff,
+    Common.fmap (clt2mcode "constexpr") constexpr,
     clt2mcode "(" lp,tst,clt2mcode ")" rp,thn,
     clt2mcode "else" e,els,make_fake_mcode()))
 

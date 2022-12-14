@@ -297,6 +297,10 @@ let id_tokens lexbuf =
 	if !Flag.c_plus_plus = Flag.Off
 	then check_var s linetype
 	else Tdelete linetype
+  | "constexpr"  ->
+	if !Flag.c_plus_plus = Flag.Off
+	then check_var s linetype
+	else Tconstexpr linetype
   | "auto"  ->
       begin match !Flag.c_plus_plus with
         Flag.On None ->

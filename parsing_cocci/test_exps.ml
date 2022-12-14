@@ -53,10 +53,10 @@ let set_test_poss =
   let statement r k s =
     let s = k s in
     match Ast0.unwrap s with
-      Ast0.IfThen(i,lp,e,rp,s1,aft) ->
-	Ast0.rewrap s (Ast0.IfThen(i,lp,process_exp e,rp,s1,aft))
-    | Ast0.IfThenElse(i,lp,e,rp,s1,e1,s2,aft) ->
-	Ast0.rewrap s (Ast0.IfThenElse(i,lp,process_exp e,rp,s1,e1,s2,aft))
+      Ast0.IfThen(i,ce,lp,e,rp,s1,aft) ->
+	Ast0.rewrap s (Ast0.IfThen(i,ce,lp,process_exp e,rp,s1,aft))
+    | Ast0.IfThenElse(i,ce,lp,e,rp,s1,e1,s2,aft) ->
+	Ast0.rewrap s (Ast0.IfThenElse(i,ce,lp,process_exp e,rp,s1,e1,s2,aft))
     | Ast0.While(i,lp,e,rp,s1,aft) ->
 	Ast0.rewrap s (Ast0.While(i,lp,process_exp e,rp,s1,aft))
     | Ast0.Do(d,s1,w,lp,e,rp,sc) ->

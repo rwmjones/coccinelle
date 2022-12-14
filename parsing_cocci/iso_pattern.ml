@@ -309,7 +309,7 @@ let rec is_pure_context s =
  	(* do better for the common case of replacing a stmt by another one *)
 	    (Ast.REPLACEMENT([[Ast.StatementTag(s)]],_),_) ->
 	      (match Ast.unwrap s with
-		Ast.IfThen(_,_,_) -> false (* potentially dangerous *)
+		Ast.IfThen(_,_,_,_) -> false (* potentially dangerous *)
 	      | _ -> true)
 	  | (_,_) -> false)
       | _ -> false))

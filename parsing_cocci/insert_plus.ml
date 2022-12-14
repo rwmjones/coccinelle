@@ -293,8 +293,8 @@ bind to that; not good for isomorphisms *)
 	  | _ -> res)
       | _ -> failwith "unexpected empty code" in *)
     match Ast0.unwrap s with
- (*     Ast0.IfThen(_,_,_,_,_,aft)
-    | Ast0.IfThenElse(_,_,_,_,_,_,_,aft)
+ (*     Ast0.IfThen(_,_,_,_,_,_,aft)
+    | Ast0.IfThenElse(_,_,_,_,_,_,_,_,aft)
     | Ast0.While(_,_,_,_,_,aft)
     | Ast0.For(_,_,_,_,_,aft)
     | Ast0.Iterator(_,_,_,_,_,aft) ->
@@ -645,9 +645,9 @@ let collect_plus_nodes root =
 	 do_nothing_extra (pre_info bef) [] mk_statement r k e
     | Ast0.FunDecl(bef,fi,name,lp,params,va,rp,attrs,lbrace,body,rbrace,aft) ->
 	do_nothing_extra (pre_info bef) (pre_info aft) mk_statement r k e
-    | Ast0.IfThen(iff,lp,exp,rp,branch1,aft) ->
+    | Ast0.IfThen(iff,ce,lp,exp,rp,branch1,aft) ->
 	do_nothing_extra [] (info aft) mk_statement r k e
-    | Ast0.IfThenElse(iff,lp,exp,rp,branch1,els,branch2,aft) ->
+    | Ast0.IfThenElse(iff,ce,lp,exp,rp,branch1,els,branch2,aft) ->
 	do_nothing_extra [] (info aft) mk_statement r k e
     | Ast0.While(whl,lp,exp,rp,body,aft) ->
 	do_nothing_extra [] (info aft) mk_statement r k e
@@ -1235,9 +1235,9 @@ let reevaluate_contextness =
 	 donothing_extra (pre_info bef) r k e
      | Ast0.FunDecl(bef,fi,name,lp,params,va,rp,attrs,lbrace,body,rbrace,aft) ->
 	 donothing_extra ((pre_info bef) @ (pre_info aft)) r k e
-     | Ast0.IfThen(iff,lp,exp,rp,branch1,aft) ->
+     | Ast0.IfThen(iff,ce,lp,exp,rp,branch1,aft) ->
 	 donothing_extra (info aft) r k e
-     | Ast0.IfThenElse(iff,lp,exp,rp,branch1,els,branch2,aft) ->
+     | Ast0.IfThenElse(iff,ce,lp,exp,rp,branch1,els,branch2,aft) ->
 	 donothing_extra (info aft) r k e
      | Ast0.While(whl,lp,exp,rp,body,aft) ->
 	 donothing_extra (info aft) r k e
