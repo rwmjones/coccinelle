@@ -31,14 +31,20 @@ module T = Token_c
 (*****************************************************************************)
 (* Wrappers *)
 (*****************************************************************************)
-let warning s v =
+let string_and_loc s = function
+    ii::_ ->
+      Printf.sprintf "PARSING: %s:%d: %s"
+	(file_of_info ii) (line_of_info ii) s
+  | [] -> Printf.sprintf "PARSING: %s" s
+
+let warning ii s v =
   if !Flag_parsing_c.verbose_parsing
-  then Common.warning ("PARSING: " ^ s) v
+  then Common.warning (string_and_loc s ii) v
   else v
 
-let computed_warning s v = (*do not construct string unless it will be shown*)
+let computed_warning ii s v = (*do not construct string unless it will be shown*)
   if !Flag_parsing_c.verbose_parsing
-  then Common.warning ("PARSING: " ^ (s())) v
+  then Common.warning (string_and_loc (s()) ii) v
   else v
 
 let pr2, pr2_once = Common.mk_pr2_wrappers Flag_parsing_c.verbose_parsing
@@ -74,34 +80,34 @@ let fake_pi = Common.fake_parse_info
 let addStorageD  = function
   | ((x,ii), ({storageD = (NoSto,[])} as v)) -> { v with storageD = (x, [ii]) }
   | ((x,ii), ({storageD = (y, ii2)} as v)) ->
-      if x = y then warning "duplicate storage classes" v
-      else warning "multiple storage classes, keeping the second" v
+      if x = y then warning [ii] "duplicate storage classes" v
+      else warning [ii] "multiple storage classes, keeping the second" v
 
 let addInlineD  = function
   | ((true,ii), ({inlineD = (false,[])} as v)) -> { v with inlineD=(true,[ii])}
-  | ((true,ii), ({inlineD = (true, ii2)} as v)) -> warning "duplicate inline" v
+  | ((true,ii), ({inlineD = (true, ii2)} as v)) -> warning [ii] "duplicate inline" v
   | _ -> raise (Impossible 86)
 
 
 let addTypeD     = function
   | ((Left3 Signed,ii)   ,({typeD = ((Some Signed,  b,c),ii2)} as v)) ->
-      warning "duplicate 'signed'"   v
+      warning ii "duplicate 'signed'"   v
   | ((Left3 UnSigned,ii) ,({typeD = ((Some UnSigned,b,c),ii2)} as v)) ->
-      warning "duplicate 'unsigned'" v
+      warning ii "duplicate 'unsigned'" v
   | ((Left3 _,ii),        ({typeD = ((Some _,b,c),ii2)} as _v)) ->
       raise (Semantic ("both signed and unsigned specified", fake_pi))
   | ((Left3 x,ii),        ({typeD = ((None,b,c),ii2)} as v))   ->
       {v with typeD = (Some x,b,c),ii @ ii2}
 
   | ((Middle3 Short,ii),  ({typeD = ((a,Some Short,c),ii2)} as v)) ->
-      warning "duplicate 'short'" v
+      warning ii "duplicate 'short'" v
 
 
   (* gccext: long long allowed *)
   | ((Middle3 Long,ii),   ({typeD = ((a,Some Long ,c),ii2)} as v)) ->
       { v with typeD = (a, Some LongLong, c),ii @ ii2 }
   | ((Middle3 Long,ii),   ({typeD = ((a,Some LongLong ,c),ii2)} as v)) ->
-      warning "triplicate 'long'" v
+      warning ii "triplicate 'long'" v
 
 
   | ((Middle3 _,ii),      ({typeD = ((a,Some _,c),ii2)} as _v)) ->
@@ -127,7 +133,7 @@ let addTypeD     = function
 
   | ((Right3 t,ii),       ({typeD = ((a,b,Some x),ii2)} as v)) ->
       let mktype t ii = (nQ,(t,ii)) in
-      computed_warning
+      computed_warning ii
 	(fun _ ->
 	  Printf.sprintf
 	    "two or more data types: dropping %s, keeping typeD %s\n"
@@ -139,9 +145,9 @@ let addTypeD     = function
 
 
 let addQualif = function
-  | (({const=true},ii),   ({const=true},ii2 as x)) ->   warning "duplicate 'const'" x
-  | (({volatile=true},ii),({volatile=true},ii2 as x))-> warning "duplicate 'volatile'" x
-  | (({restrict=true},ii),({restrict=true},ii2 as x))-> warning "duplicate 'restrict'" x
+  | (({const=true},ii),   ({const=true},ii2 as x)) ->   warning [ii] "duplicate 'const'" x
+  | (({volatile=true},ii),({volatile=true},ii2 as x))-> warning [ii] "duplicate 'volatile'" x
+  | (({restrict=true},ii),({restrict=true},ii2 as x))-> warning [ii] "duplicate 'restrict'" x
   | (({const=true},ii),   (v,ii2)) -> {v with const=true},ii::ii2
   | (({volatile=true},ii),(v,ii2)) -> {v with volatile=true},ii2@[ii]
   | (({restrict=true},ii),(v,ii2)) -> {v with restrict=true},ii2@[ii]
@@ -175,7 +181,8 @@ let (fixDeclSpecForDecl: decl -> (fullType * (storage wrap)))  = function
      (* generate fake_info, otherwise type_annotater can crash in
       * offset.
       *)
-     warning "type defaults to 'int'" (defaultInt, [fakeInfo fake_pi])
+     warning (iist@iiq@iit@iinl) "type defaults to 'int'"
+       (defaultInt, [fakeInfo fake_pi])
  | (None, None, Some t)   -> (t, iit)
 
  | (Some sign,   None, (None| Some (BaseType (IntType (Si (_,CInt))))))  ->
@@ -542,7 +549,7 @@ let args_to_params l pb =
        Tgoto Tdefault
        Tsizeof Tnew Tdelete Tdefined TOParCplusplusInit Tnamespace
        Tcpp_struct Tcpp_union Tclass Tprivate Tpublic Tprotected Toperator
-       TTemplateStart TTemplateEnd
+       TTemplateStart TTemplateEnd TTemplateEndSup TTemplateEndTemplateEnd Tfinal
 
 /*(* C99 *)*/
 %token <Ast_c.info>
@@ -855,7 +862,7 @@ cpp_type:
  | identifier_cpp
      { let st = (Right3 (TypeName ($1, Ast_c.noTypedefDef())),[]) in
        (fixSimpleTypeForCPPType st, []) }
- | identifier_cpp TTemplateStart argument_list_ne TTemplateEnd
+ | identifier_cpp TTemplateStart argument_list TTemplateEnd
      { let st = (Right3 (TemplateType($1,$3)), [$2;$4]) in
        (fixSimpleTypeForCPPType st, []) }
 
@@ -902,7 +909,7 @@ unary_expr:
      { let ret = mk_e(SizeOfType (snd $3)) [$1;$2;$4] in
        match (fst $3) with (* warn about dropped attributes *)
          [] -> ret
-       | _ -> warning "attributes found in sizeof(...), dropping" ret }
+       | _ -> warning [$1] "attributes found in sizeof(...), dropping" ret }
  | Tdelete cast_expr               { mk_e(Delete(false, $2))  [$1] }
  | Tdelete TOCro TCCro cast_expr   { mk_e(Delete(true, $4))   [$1;$2;$3] }
  | Tdefined identifier_cpp         { mk_e(Defined $2)         [$1] }
@@ -963,7 +970,7 @@ primary_expr_without_ident:
 
 primary_expr:
    identifier_cpp  { mk_e(Ident  ($1)) [] }
- | identifier_cpp TTemplateStart argument_list_ne TTemplateEnd
+ | identifier_cpp TTemplateStart argument_list TTemplateEnd
      { let fn = mk_e(Ident  ($1)) [] in
        mk_e(FunCall (fn, $3)) [$2;$4] }
  | primary_expr_without_ident { $1 }
@@ -1151,14 +1158,38 @@ iteration:
  | Tdo statement Twhile TOPar expr TCPar TPtVirg
      { DoWhile ($2,$5),              [$1;$3;$4;$6;$7] }
  | Tfor TOPar expr_statement expr_statement TCPar cpp_ifdef_statement
-     { For (ForExp $3,$4,(None, []),$6),    [$1;$2;$5]}
+     { For (ForExp ($3,$4,(None, [])),$6),    [$1;$2;$5]}
  | Tfor TOPar expr_statement expr_statement expr TCPar cpp_ifdef_statement
-     { For (ForExp $3,$4,(Some $5, []),$7), [$1;$2;$6] }
+     { For (ForExp ($3,$4,(Some $5, [])),$7), [$1;$2;$6] }
  /*(* C++ext: for(int i = 0; i < n; i++)*)*/
  | Tfor TOPar decl expr_statement TCPar cpp_ifdef_statement
-     { For (ForDecl ($3 Ast_c.LocalDecl),$4,(None, []),$6),    [$1;$2;$5]}
+     { For (ForDecl(($3 Ast_c.LocalDecl),$4,(None, [])),$6),    [$1;$2;$5]}
  | Tfor TOPar decl expr_statement expr TCPar cpp_ifdef_statement
-     { For (ForDecl ($3 Ast_c.LocalDecl),$4,(Some $5, []),$7), [$1;$2;$6] }
+     { For (ForDecl(($3 Ast_c.LocalDecl),$4,(Some $5, [])),$7), [$1;$2;$6] }
+ | Tfor TOPar decl_spec declaratori TDotDot expr TCPar cpp_ifdef_statement
+     { let decl = (* should share with code in decl2 *)
+       let (returnType,storage) = fixDeclSpecForDecl (snd $3) in
+       let iistart = Ast_c.fakeInfo () in
+       let di = ($4, NoInit) in
+       let id_list = [di,[]] in
+       DeclList (
+         (id_list +> List.map (fun ((((name,f),attrs,endattrs), ini), iivirg) ->
+           let s = str_of_name name in
+	   if fst (unwrap storage) = StoTypedef
+	   then LP.add_typedef s;
+           {v_namei = Some (name, ini);
+            v_type = f returnType;
+            v_storage = unwrap storage;
+            v_local = Ast_c.LocalDecl;
+            v_attr = (fst (fst $3));
+            v_midattr = (snd (fst $3))@attrs;
+            v_endattr = endattrs;
+            v_type_bis = ref None;
+           },
+           iivirg
+         )
+         ),  ($5::iistart::snd storage)) in
+       For (ForRange(decl,$6),$8), [$1;$2;$7] }
  /*(* cppext: *)*/
  | TMacroIterator TOPar argument_list TCPar cpp_ifdef_statement
      { MacroIteration (fst $1, $3, $5), [snd $1;$2;$4] }
@@ -1337,7 +1368,7 @@ simple_type:
      { let name = RegularName (mk_string_wrap $1) in
        Right3 (TypeName (name, Ast_c.noTypedefDef())),[] }
 
- | TypedefIdent TTemplateStart argument_list_ne TTemplateEnd
+ | TypedefIdent TTemplateStart argument_list TTemplateEnd
      { let name = RegularName (mk_string_wrap $1) in
        Right3 (TemplateType (name, $3)),[$2;$4] }
 
@@ -1346,7 +1377,7 @@ simple_type:
      { let ret = Right3 (TypeOfType (snd $3)), [$1;$2;$4] in
        match (fst $3) with (* warn about dropped attributes *)
          [] -> ret
-       | _ -> warning "attributes found in typeof(...), dropping" ret }
+       | _ -> warning [$1] "attributes found in typeof(...), dropping" ret }
 
 type_spec2_without_braces:
      simple_type { $1 }
@@ -1771,7 +1802,6 @@ decl2:
          ),  ($3::iistart::snd storage))
      }
  /*(* cppext: *)*/
-
  | storage_const_opt TMacroDecl TOPar macro_argument_list TCPar end_attributes_opt
    TPtVirg
      { function _ ->
@@ -1923,7 +1953,6 @@ declaratori:
      { let (attr,dec) = $1 in
        LP.add_ident (str_of_name (fst dec)); dec, attr, $2 (* TODO *) }
 
-
 gcc_asm_decl:
  | Tasm TOPar asmbody TCPar              {  }
  | Tasm Tvolatile TOPar asmbody TCPar   {  }
@@ -2061,15 +2090,15 @@ struct_decl2:
 with function definitions because the rule for matching the type
 is different, so a decision has to be made in an awkward place */
 cpp_struct_decl2:
- | simple_field_declaration { DeclarationField $1 }
-/* | decl { DeclarationField $1 }*/
+ | function_definition               { FunctionField $1 }
+ | decl                              { DeclField ($1 Ast_c.NotLocalDecl) }
  | TPtVirg { EmptyField $1  }
 
  /*(* no conflict ? no need for a TMacroStruct ? apparently not as at struct
     * the rule are slightly different.
     *)*/
- | identifier TOPar macro_argument_list TCPar TPtVirg
-     { MacroDeclField ((fst $1, $3), [snd $1;$2;$4;$5;fakeInfo()]) }
+
+ | c_plus_plus_constructor_decl { ConstructDestructField $1 }
 
  /*(* cppext: *)*/
  | cpp_directive
@@ -2078,12 +2107,26 @@ cpp_struct_decl2:
      { IfdefStruct $1 }
 
  /* C++ */
- | function_definition
-                      { FunctionField $1 }
  | Tpublic TDotDot    { PublicLabel [$1;$2] }
  | Tprotected TDotDot { ProtectedLabel [$1;$2] }
  | Tprivate TDotDot   { PrivateLabel [$1;$2] }
 
+c_plus_plus_constructor_decl:
+ | identifier TOPar parameter_type_list TCPar post_constructor TPtVirg
+     { (ConstructorDecl (fst $1, $3, $5)), [snd $1;$2;$4;$6;fakeInfo()] }
+ | TTilde identifier TOPar parameter_type_list TCPar post_constructor TPtVirg
+     { (DestructorDecl (fst $2, $4, $6)), [$1;snd $2;$3;$5;$7;fakeInfo()] }
+
+ | identifier TOPar parameter_type_list TCPar post_constructor compound
+     { (ConstructorDef (fst $1, $3, $5, fst $6)),
+       (snd $1) :: $2 :: $4 :: snd $6 @[fakeInfo()] }
+ | TTilde identifier TOPar parameter_type_list TCPar post_constructor compound
+     { (DestructorDef (fst $2, $4, $6, fst $7)),
+       $1 :: snd $2 :: $3 :: $5 :: snd $7 @[fakeInfo()] }
+
+post_constructor:
+  Tfinal      { (true, [$1]) }
+| /* empty */ { (false, []) }
 
 field_declaration:
  | decl_spec2 struct_declarator_list end_attributes_opt TPtVirg
@@ -2587,7 +2630,7 @@ cpp_other:
 	 let paramlist = (parameters, (false, [])) in (* no varargs *)
 	 let id = RegularName (mk_string_wrap $1) in
 	 let ret =
-	   warning "type defaults to 'int'"
+	   warning [$2] "type defaults to 'int'"
 	     (mk_ty defaultInt [fakeInfo fake_pi]) in
 	 let ty =
 	   fixOldCDecl (mk_ty (FunctionType (ret, paramlist)) [$2;$4]) in
@@ -2619,7 +2662,7 @@ cpp_other:
    let fninfo =
      let id = RegularName (mk_string_wrap $1) in
      let ret =
-       warning "type defaults to 'int'"
+       warning [$2] "type defaults to 'int'"
 	 (mk_ty defaultInt [fakeInfo fake_pi]) in
      let ty = mk_ty (FunctionType (ret, paramlist)) [$2;$4] in
      let attrs = Ast_c.noattr in
@@ -2691,8 +2734,8 @@ base_class:
  | Tprivate base_class_name     { CPrivate $2,  [$1] }
 
 base_class_name:
-   identifier_cpp              { BaseClassName $1, [] }
- | identifier_cpp TTemplateStart argument_list_ne TTemplateEnd
+   ident_cpp                    { BaseClassName $1, [] }
+ | ident_cpp TTemplateStart argument_list TTemplateEnd
    { TemplateClassName($1,$3), [$2;$4] }
 
 base_classes:

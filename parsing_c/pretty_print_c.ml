@@ -374,20 +374,30 @@ and pp_string_format (e,ii) =
         pr_elem iifakend
 
 
-    | Iteration  (For (first,(e2opt,il2),(e3opt, il3),st)),
+    | Iteration  (For (first,st)),
         [i1;i2;i3;iifakend] ->
 
           pr_elem i1; pr_space();
           pr_elem i2;
 	  (match first with
-	    ForExp (e1opt,il1) ->
-              pp_statement (Ast_c.mk_st (ExprStatement e1opt) il1)
-	  | ForDecl decl -> pp_decl decl);
-	  pr_space();
-          pp_statement (Ast_c.mk_st (ExprStatement e2opt) il2);
-          assert (il3 = []);
-	  pr_space();
-          pp_statement (Ast_c.mk_st (ExprStatement e3opt) il3);
+	    ForExp ((e1opt,il1),(e2opt,il2),(e3opt, il3)) ->
+              pp_statement (Ast_c.mk_st (ExprStatement e1opt) il1);
+	      pr_space();
+              pp_statement (Ast_c.mk_st (ExprStatement e2opt) il2);
+              assert (il3 = []);
+	      pr_space();
+              pp_statement (Ast_c.mk_st (ExprStatement e3opt) il3)
+	  | ForDecl (decl,(e2opt,il2),(e3opt, il3)) ->
+	      pp_decl decl;
+	      pr_space();
+              pp_statement (Ast_c.mk_st (ExprStatement e2opt) il2);
+              assert (il3 = []);
+	      pr_space();
+              pp_statement (Ast_c.mk_st (ExprStatement e3opt) il3)
+	  | ForRange(decl,exp) ->
+	      pp_decl decl;
+	      pr_space();
+	      pp_expression exp);
           pr_elem i3;
           indent_if_needed st (function _ -> pp_statement st);
           pr_elem iifakend
@@ -449,7 +459,7 @@ and pp_string_format (e,ii) =
     | Selection  (If (_, _, _)) | Selection  (Switch (_, _))
     | Selection (Ifdef_Ite _) | Selection (Ifdef_Ite2 _)
     | Iteration  (While (_, _)) | Iteration  (DoWhile (_, _))
-    | Iteration  (For (_, (_,_), (_, _), _))
+    | Iteration  (For (_, _))
     | Iteration  (MacroIteration (_,_,_))
     | Jump ((Continue|Break|Return)) | Jump (ReturnExpr _)
     | Jump (GotoComputed _)
@@ -822,6 +832,8 @@ and pp_string_format (e,ii) =
     | PublicLabel ii | ProtectedLabel ii | PrivateLabel ii ->
 	let (kwd,dotdot) = Common.tuple_of_list2 ii in
 	pr_elem kwd; pr_elem dotdot
+    | DeclField decl -> pp_decl decl
+    | ConstructDestructField cd -> pp_construct_destruct cd
 
 (* used because of DeclList, in    int i,*j[23];  we don't print anymore the
    int before *j *)
@@ -988,8 +1000,9 @@ and pp_string_format (e,ii) =
 	pp_type_with_ident (Some (function _ -> pp_name name))
 	  None t None Ast_c.noattr Ast_c.noattr
 
-
-
+  and pp_params (ts, (b, iib)) =
+    pp_param_list ts;
+    iib +> List.iter pr_elem
 
   and pp_type_right (((qu, iiqu), (ty, iity)) : fullType) =
     match ty, iity with
@@ -1004,17 +1017,7 @@ and pp_string_format (e,ii) =
 
     | (ParenType t, _) ->  failwith "parenType"
     | (FunctionType (returnt, paramst), [i1;i2]) ->
-        pr_elem i1;
-        (match paramst with
-        | (ts, (b, iib)) ->
-            ts +> List.iter (fun (param,iicomma) ->
-              assert ((List.length iicomma) <= 1);
-              iicomma +> List.iter (function x -> pr_elem x; pr_space());
-
-              pp_param param;
-	    );
-            iib +> List.iter pr_elem;
-        );
+        pr_elem i1; pp_params paramst;
         pr_elem i2
 
     | (BaseType _, iis)        -> ()
@@ -1322,6 +1325,43 @@ and pp_init (init, iinit) =
 
   and pp_param_list paramst = pp_list pp_param paramst
 
+  and pp_construct_destruct (cd,ii) =
+    let constructor_start iis lp paramst rp final =
+      pr_elem iis;
+      pr_elem lp; pp_params paramst; pr_elem rp;
+      snd final +> List.iter pr_elem in
+    match cd with
+    | ConstructorDecl (s, paramst, final)  ->
+	let (iis, lp, rp, iiend, ifakestart) = Common.tuple_of_list5 ii in
+                 (* iis::lp::rp::iiend::ifakestart::iisto
+	            iisto +> List.iter pr_elem; (* static and const *)
+                 *)
+	pr_elem ifakestart;
+	constructor_start iis lp paramst rp final;
+	pr_elem iiend
+    | DestructorDecl (s, paramst, final)  ->
+	let (itil, iis, lp, rp, iiend, ifakestart) = Common.tuple_of_list6 ii in
+                 (* itil::iis::lp::rp::iiend::ifakestart::iisto
+	            iisto +> List.iter pr_elem; (* static and const *)
+                 *)
+	pr_elem ifakestart;
+	pr_elem itil;
+	constructor_start iis lp paramst rp final;
+	pr_elem iiend
+    | ConstructorDef (s, paramst, final, body)  ->
+	let (iis, lp, rp, iilb, iirb, ifakestart) = Common.tuple_of_list6 ii in
+	pr_elem ifakestart;
+	constructor_start iis lp paramst rp final;
+	pr_elem iilb; start_block(); pp_statement_seq_list body;
+        end_block(); pr_elem iirb
+    | DestructorDef (s, paramst, final, body)  ->
+	let (itil, iis, lp, rp, iilb, iirb, ifakestart) = Common.tuple_of_list7 ii in
+	pr_elem ifakestart;
+	pr_elem itil;
+	constructor_start iis lp paramst rp final;
+	pr_elem iilb; start_block(); pp_statement_seq_list body;
+        end_block(); pr_elem iirb
+
 (* ---------------------- *)
 
   and pp_ifdef ifdef =
@@ -1472,19 +1512,27 @@ and pp_init (init, iinit) =
 	pr_elem i3; pr_elem i4
 
 
-    | F.ForHeader (_st, ((first, (e2opt,il2), (e3opt,il3)), ii)) ->
+    | F.ForHeader (_st, ((first), ii)) ->
 	let (i1,i2,i3) = tuple_of_list3 ii in
 	pr_elem i1; pr_space();
 	pr_elem i2;
 	(match first with
-	  ForExp (e1opt,il1) ->
-	    pp_statement (Ast_c.mk_st (ExprStatement e1opt) il1)
-	| ForDecl decl -> pp_decl decl);
-	pr_space();
-	pp_statement (Ast_c.mk_st (ExprStatement e2opt) il2);
-	assert (il3 = []);
-	pr_space();
-	pp_statement (Ast_c.mk_st (ExprStatement e3opt) il3);
+	  ForExp ((e1opt,il1), (e2opt,il2), (e3opt,il3)) ->
+	    pp_statement (Ast_c.mk_st (ExprStatement e1opt) il1);
+	    pr_space();
+	    pp_statement (Ast_c.mk_st (ExprStatement e2opt) il2);
+	    assert (il3 = []);
+	    pr_space();
+	    pp_statement (Ast_c.mk_st (ExprStatement e3opt) il3)
+	| ForDecl (decl, (e2opt,il2), (e3opt,il3)) ->
+	    pp_decl decl;
+	    pr_space();
+	    pp_statement (Ast_c.mk_st (ExprStatement e2opt) il2);
+	    assert (il3 = []);
+	    pr_space();
+	    pp_statement (Ast_c.mk_st (ExprStatement e3opt) il3)
+	| ForRange (decl, exp) ->
+	    pp_decl decl; pr_space(); pp_expression exp);
 	pr_elem i3
 
     | F.MacroIterHeader (_s, ((s,es), ii)) ->
@@ -1791,6 +1839,11 @@ let string_of_ifdef_guard = function
   | Gif_str (_,s) -> s
   | Gif e     -> string_of_expression e
   | Gnone     -> "0"
+
+let string_of_flow n =
+  Common.format_to_string (fun () ->
+    pp_flow_simple n
+  )
 
 let string_of_toplevel top =
   Common.format_to_string (fun () ->

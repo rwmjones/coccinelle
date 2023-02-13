@@ -454,7 +454,9 @@ let contains_modif =
       Ast.FunHeader(bef,_,fninfo,name,lp,params,va,rp,endattrs) ->
 	bind (mcode r ((),(),bef,[])) res
     | Ast.Decl decl -> bind (mcode r ((),(),annotated_decl decl,[])) res
-    | Ast.ForHeader(fr,lp,Ast.ForDecl(decl),e2,sem2,e3,rp) ->
+    | Ast.ForHeader(fr,lp,Ast.ForDecl(decl,e2,sem2,e3),rp) ->
+	bind (mcode r ((),(),annotated_decl decl,[])) res
+    | Ast.ForHeader(fr,lp,Ast.ForRange(decl,e2),rp) ->
 	bind (mcode r ((),(),annotated_decl decl,[])) res
     | _ -> res in
   let init r k i =
@@ -488,7 +490,9 @@ let contains_pos =
       Ast.FunHeader(bef,_,fninfo,name,lp,params,va,rp,endattrs) ->
 	bind (mcode r ((),(),bef,[])) res
     | Ast.Decl decl -> bind (mcode r ((),(),annotated_decl decl,[])) res
-    | Ast.ForHeader(fr,lp,Ast.ForDecl(decl),e2,sem2,e3,rp) ->
+    | Ast.ForHeader(fr,lp,Ast.ForDecl(decl,e2,sem2,e3),rp) ->
+	bind (mcode r ((),(),annotated_decl decl,[])) res
+    | Ast.ForHeader(fr,lp,Ast.ForRange(decl,e2),rp) ->
 	bind (mcode r ((),(),annotated_decl decl,[])) res
     | _ -> res in
   let recursor =
@@ -1716,8 +1720,9 @@ and make_whencond_headers e e1 label guard quantified =
       (Ast.rewrap e
 	 (Ast.ForHeader
 	    (Ast.make_mcode "for",Ast.make_mcode "(",
-	     Ast.ForExp(None,Ast.make_mcode ";"),
-	     Some e1,Ast.make_mcode ";",None,Ast.make_mcode ")"))) in
+	     Ast.ForExp(None,Ast.make_mcode ";",
+			Some e1,Ast.make_mcode ";",None),
+	     Ast.make_mcode ")"))) in
   let if_headers =
     List.fold_left ctl_or CTL.False (List.map if_header e1) in
   let while_headers =

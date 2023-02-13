@@ -495,7 +495,9 @@ let (type_field:
 
       | EmptyField info -> ()
       | FunctionField def -> ()
+      | DeclField decl -> ()
       | PublicLabel info | ProtectedLabel info | PrivateLabel info -> ()
+      | ConstructDestructField _ -> pr2_once "ConstructorDestructorTodo"; ()
       | MacroDeclField _ -> pr2_once "DeclTodo"; ()
 
       | CppDirectiveStruct _

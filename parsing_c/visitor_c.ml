@@ -244,6 +244,7 @@ type visitor_c =
    konedecl_opt: bool -> (onedecl -> unit) * visitor_c -> onedecl -> unit;
    kparam:  (parameterType -> unit)      * visitor_c -> parameterType -> unit;
    kdef:       (definition  -> unit) * visitor_c -> definition  -> unit;
+   kcondes:    (c_plus_plus_constructor -> unit) * visitor_c -> c_plus_plus_constructor -> unit;
    kname     : (name -> unit)        * visitor_c -> name       -> unit;
 
    kini:       (initialiser  -> unit) * visitor_c -> initialiser  -> unit;
@@ -276,6 +277,7 @@ let default_visitor_c =
     konedecl_opt    = (fun _ (k,_) d  -> k d);
     kparam          = (fun (k,_) d  -> k d);
     kdef            = (fun (k,_) d  -> k d);
+    kcondes         = (fun (k,_) d  -> k d);
     kini            = (fun (k,_) ie  -> k ie);
     kname           = (fun (k,_) x -> k x);
     kfragment       = (fun (k,_) f  -> k f);
@@ -422,12 +424,19 @@ and vk_statement = fun bigf (st: Ast_c.statement) ->
     | Iteration  (While (e, st)) ->
         vk_expr bigf e; statf st;
     | Iteration  (DoWhile (st, e)) -> statf st; vk_expr bigf e;
-    | Iteration  (For (first, (e2opt,i2), (e3opt,i3), st)) ->
+    | Iteration  (For (first, st)) ->
 	(match first with
-	  ForExp (e1opt,i1) -> statf (mk_st (ExprStatement (e1opt)) i1)
-	| ForDecl decl -> vk_decl bigf decl);
-        statf (mk_st (ExprStatement (e2opt)) i2);
-        statf (mk_st (ExprStatement (e3opt)) i3);
+	  ForExp((e1opt,i1), (e2opt,i2), (e3opt,i3)) ->
+	    statf (mk_st (ExprStatement (e1opt)) i1);
+            statf (mk_st (ExprStatement (e2opt)) i2);
+            statf (mk_st (ExprStatement (e3opt)) i3)
+	| ForDecl(decl, (e2opt,i2), (e3opt,i3)) ->
+	    vk_decl bigf decl;
+            statf (mk_st (ExprStatement (e2opt)) i2);
+            statf (mk_st (ExprStatement (e3opt)) i3)
+	| ForRange(decl,exp) ->
+	    vk_decl bigf decl;
+	    vk_expr bigf exp);
         statf st;
 
     | Iteration  (MacroIteration (s, es, st)) ->
@@ -678,7 +687,8 @@ and vk_struct_field = fun bigf field ->
       (* C++ *)
     | FunctionField def -> vk_def bigf def
     | PublicLabel ii | ProtectedLabel ii | PrivateLabel ii -> iif ii
-
+    | DeclField decl -> vk_decl bigf decl
+    | ConstructDestructField cd -> vk_constr_destr bigf cd
   in
   f (k, bigf) field
 
@@ -750,6 +760,29 @@ and vk_def = fun bigf d ->
 	vk_expression_list bigf constr_inh;
 
 	vk_statement_sequencable_list bigf statxs
+  in f (k, bigf) d
+
+and vk_constr_destr = fun bigf d ->
+  let iif ii = vk_ii bigf ii in
+
+  let f = bigf.kcondes in
+  let k (d,ii) =
+    let visit ii final paramst =
+        iif ii;
+	iif (snd final);
+	(match paramst with
+        | (ts, (b,iihas3dots)) ->
+            iif iihas3dots;
+            vk_param_list bigf ts
+        ) in
+    match d with
+    | ConstructorDecl (s, paramst, final)
+    | DestructorDecl (s, paramst, final) ->
+	visit ii final paramst
+    | ConstructorDef (s, paramst, final, body)
+    | DestructorDef (s, paramst, final, body) ->
+	visit ii final paramst;
+	vk_statement_sequencable_list bigf body
   in f (k, bigf) d
 
 and vk_expression_list = fun bigf es ->
@@ -965,18 +998,22 @@ and vk_node = fun bigf node ->
         iif ii;
         vk_expr bigf e
 
-    | F.ForHeader (_st, ((ForExp (e1opt,i1), (e2opt,i2), (e3opt,i3)), ii)) ->
+    | F.ForHeader (_st, ((ForExp((e1opt,i1), (e2opt,i2), (e3opt,i3))), ii)) ->
         iif i1; iif i2; iif i3;
         iif ii;
         e1opt +> do_option (vk_expr bigf);
         e2opt +> do_option (vk_expr bigf);
         e3opt +> do_option (vk_expr bigf);
-    | F.ForHeader (_st, ((ForDecl decl, (e2opt,i2), (e3opt,i3)), ii)) ->
+    | F.ForHeader (_st, ((ForDecl(decl, (e2opt,i2), (e3opt,i3))), ii)) ->
         iif i2; iif i3;
         iif ii;
         decl  +> (vk_decl bigf);
         e2opt +> do_option (vk_expr bigf);
         e3opt +> do_option (vk_expr bigf);
+    | F.ForHeader (_st, ((ForRange(decl, exp)), ii)) ->
+        iif ii;
+        decl  +> (vk_decl bigf);
+	vk_expr bigf exp
     | F.MacroIterHeader (_s, ((s,es), ii)) ->
         iif ii;
         vk_argument_list bigf es;
@@ -1177,6 +1214,7 @@ type visitor_c_s = {
 
   kdecl_s: (declaration  inout * visitor_c_s) -> declaration inout;
   kdef_s:  (definition   inout * visitor_c_s) -> definition  inout;
+  kcondes_s: (c_plus_plus_constructor inout * visitor_c_s) -> c_plus_plus_constructor inout;
   kname_s: (name         inout * visitor_c_s) -> name        inout;
 
   kini_s:  (initialiser  inout * visitor_c_s) -> initialiser inout;
@@ -1204,6 +1242,7 @@ let default_visitor_c_s =
     ktype_s      = (fun (k,_) t  -> k t);
     kdecl_s      = (fun (k,_) d  -> k d);
     kdef_s       = (fun (k,_) d  -> k d);
+    kcondes_s    = (fun (k,_) d  -> k d);
     kname_s      = (fun (k,_) x ->  k x);
     kini_s       = (fun (k,_) d  -> k d);
     ktoplevel_s  = (fun (k,_) p  -> k p);
@@ -1366,33 +1405,46 @@ and vk_statement_s = fun bigf st ->
           Iteration  (While ((vk_expr_s bigf) e, statf st))
       | Iteration (DoWhile (st, e))  ->
           Iteration  (DoWhile (statf st, (vk_expr_s bigf) e))
-      | Iteration (For (first, (e2opt,i2), (e3opt,i3), st)) ->
+      | Iteration (For (first, st)) ->
 	  let first =
 	    match first with
-	      ForExp (e1opt,i1) ->
+	      ForExp((e1opt,i1), (e2opt,i2), (e3opt,i3)) ->
 		let e1opt' = statf (mk_st (ExprStatement (e1opt)) i1) in
 		let e1' = Ast_c.unwrap_st e1opt' in
 		let i1' = Ast_c.get_ii_st_take_care e1opt' in
-		(match e1' with
-		  ExprStatement x1 -> ForExp (x1,i1')
+
+		let e2opt' = statf (mk_st (ExprStatement (e2opt)) i2) in
+		let e3opt' = statf (mk_st (ExprStatement (e3opt)) i3) in
+		let e2' = Ast_c.unwrap_st e2opt' in
+		let e3' = Ast_c.unwrap_st e3opt' in
+		let i2' = Ast_c.get_ii_st_take_care e2opt' in
+		let i3' = Ast_c.get_ii_st_take_care e3opt' in
+
+		(match (e1',e2',e3') with
+		  (ExprStatement x1,ExprStatement x2,ExprStatement x3) ->
+		    ForExp((x1,i1'),(x2,i2'),(x3,i3'))
 		| _ ->
 		    failwith
 		      "can't be here if iterator keep ExprStatement as is")
-	    | ForDecl decl -> ForDecl (vk_decl_s bigf decl) in
-          let e2opt' = statf (mk_st (ExprStatement (e2opt)) i2) in
-          let e3opt' = statf (mk_st (ExprStatement (e3opt)) i3) in
-
-          let e2' = Ast_c.unwrap_st e2opt' in
-          let e3' = Ast_c.unwrap_st e3opt' in
-          let i2' = Ast_c.get_ii_st_take_care e2opt' in
-          let i3' = Ast_c.get_ii_st_take_care e3opt' in
-
-          (match (e2', e3') with
-          | ((ExprStatement x2), ((ExprStatement x3))) ->
-              Iteration (For (first, (x2,i2'), (x3,i3'), statf st))
-
-          | x -> failwith "can't be here if iterator keep ExprStatement as is"
-         )
+	    | ForDecl(decl, (e2opt,i2), (e3opt,i3)) ->
+		let decl = vk_decl_s bigf decl in
+		let e2opt' = statf (mk_st (ExprStatement (e2opt)) i2) in
+		let e3opt' = statf (mk_st (ExprStatement (e3opt)) i3) in
+		let e2' = Ast_c.unwrap_st e2opt' in
+		let e3' = Ast_c.unwrap_st e3opt' in
+		let i2' = Ast_c.get_ii_st_take_care e2opt' in
+		let i3' = Ast_c.get_ii_st_take_care e3opt' in
+		(match (e2',e3') with
+		  (ExprStatement x2, ExprStatement x3) ->
+		    ForDecl (decl,(x2,i2'),(x3,i3'))
+		| _ ->
+		    failwith
+		      "can't be here if iterator keep ExprStatement as is")
+	    | ForRange(decl,exp) ->
+		let decl = vk_decl_s bigf decl in
+		let exp = vk_expr_s bigf exp in
+		ForRange(decl,exp) in
+	  Iteration (For (first, statf st))
 
       | Iteration  (MacroIteration (s, es, st)) ->
           Iteration
@@ -1492,14 +1544,7 @@ and vk_type_s = fun bigf t ->
       | Decimal (len,prec_opt) ->
 	  Decimal (vk_expr_s bigf len, fmap (vk_expr_s bigf) prec_opt)
       | FunctionType (returnt, paramst) ->
-          FunctionType
-            (typef returnt,
-            (match paramst with
-            | (ts, (b, iihas3dots)) ->
-                (ts +> List.map (fun (param,iicomma) ->
-                  (vk_param_s bigf param, iif iicomma)),
-                (b, iif iihas3dots))
-            ))
+          FunctionType(typef returnt,vk_paramst_s bigf paramst)
 
       | EnumDef  (sen, baset, enumt) ->
           EnumDef (sen,
@@ -1698,6 +1743,9 @@ and vk_struct_field_s = fun bigf field ->
   | PublicLabel ii -> PublicLabel(iif ii)
   | ProtectedLabel ii -> ProtectedLabel(iif ii)
   | PrivateLabel ii -> PrivateLabel(iif ii)
+  | DeclField decl -> DeclField(vk_decl_s bigf decl)
+  | ConstructDestructField cd ->
+      ConstructDestructField(vk_constr_destr_s bigf cd)
 
 and vk_struct_fields_s = fun bigf fields ->
   fields +> List.map (vk_struct_field_s bigf)
@@ -1721,7 +1769,7 @@ and vk_def_s = fun bigf d ->
   let k d =
     match d with
     | {f_name = name;
-       f_type = (returnt, (paramst, (b, iib)));
+       f_type = (returnt, paramst);
        f_storage = sto;
        f_constr_inherited = constr_inh;
        f_body = statxs;
@@ -1732,10 +1780,7 @@ and vk_def_s = fun bigf d ->
         ->
         {f_name = vk_name_s bigf name;
          f_type =
-            (vk_type_s bigf returnt,
-            (paramst +> List.map (fun (param, iicomma) ->
-              (vk_param_s bigf param, iif iicomma)
-            ), (b, iif iib)));
+            (vk_type_s bigf returnt,vk_paramst_s bigf paramst);
          f_storage = sto;
 	 f_constr_inherited =
             constr_inh +> List.map (fun (elem, iicomma) ->
@@ -1753,6 +1798,29 @@ and vk_def_s = fun bigf d ->
         },
         iif ii
 
+  in f (k, bigf) d
+
+and vk_constr_destr_s = fun bigf d ->
+  let iif ii = vk_ii_s bigf ii in
+
+  let f = bigf.kcondes_s in
+  let k (d,ii) =
+    let do_final (final,ii) = (final, iif ii) in
+    match d with
+    | ConstructorDecl (s, paramst, final) ->
+	(ConstructorDecl (s, vk_paramst_s bigf paramst, do_final final),iif ii)
+    | DestructorDecl (s, paramst, final) ->
+	(DestructorDecl (s, vk_paramst_s bigf paramst, do_final final),iif ii)
+    | ConstructorDef (s, paramst, final, body) ->
+	(ConstructorDef
+	   (s, vk_paramst_s bigf paramst, do_final final,
+	    vk_statement_sequencable_list_s bigf body),
+	   iif ii)
+    | DestructorDef (s, paramst, final, body) ->
+	(DestructorDef
+	   (s, vk_paramst_s bigf paramst, do_final final,
+	    vk_statement_sequencable_list_s bigf body),
+	   iif ii)
   in f (k, bigf) d
 
 and vk_base_class_s = fun bigf bc -> (* not parametrizable *)
@@ -1978,18 +2046,21 @@ and vk_node_s = fun bigf node ->
     | F.DoWhileTail (e,ii)  ->
         F.DoWhileTail (vk_expr_s bigf e, iif ii)
 
-    | F.ForHeader (st, ((first, (e2opt,i2), (e3opt,i3)), ii)) ->
+    | F.ForHeader (st, (first, ii)) ->
 	let first =
 	  match first with
-	    ForExp (e1opt,i1) ->
-	      ForExp (e1opt +> Common.map_option (vk_expr_s bigf), iif i1)
-	  | ForDecl decl -> ForDecl (vk_decl_s bigf decl) in
+	    ForExp ((e1opt,i1), (e2opt,i2), (e3opt,i3)) ->
+	      ForExp ((e1opt +> Common.map_option (vk_expr_s bigf), iif i1),
+                      (e2opt +> Common.map_option (vk_expr_s bigf), iif i2),
+                      (e3opt +> Common.map_option (vk_expr_s bigf), iif i3))
+	  | ForDecl (decl, (e2opt,i2), (e3opt,i3)) ->
+	      ForDecl (vk_decl_s bigf decl,
+                       (e2opt +> Common.map_option (vk_expr_s bigf), iif i2),
+                       (e3opt +> Common.map_option (vk_expr_s bigf), iif i3))
+	  | ForRange (decl, exp) ->
+	      ForRange (vk_decl_s bigf decl, vk_expr_s bigf exp) in
 
-        F.ForHeader (st,
-                    ((first,
-                     (e2opt +> Common.map_option (vk_expr_s bigf), iif i2),
-                     (e3opt +> Common.map_option (vk_expr_s bigf), iif i3)),
-                    iif ii))
+        F.ForHeader (st, (first, iif ii))
 
     | F.MacroIterHeader (st, ((s,es), ii)) ->
         F.MacroIterHeader
@@ -2102,6 +2173,12 @@ and vk_param_s = fun bigf param ->
     p_midattr = midattrs +> List.map (vk_attribute_s bigf);
     p_endattr = endattrs +> List.map (vk_attribute_s bigf);
   }
+
+and vk_paramst_s bigf (ts, (b, iihas3dots)) =
+  let iif ii = vk_ii_s bigf ii in
+  (ts +> List.map (fun (param,iicomma) ->
+    (vk_param_s bigf param, iif iicomma)),
+   (b, iif iihas3dots))
 
 let vk_arguments_s = fun bigf args ->
   let iif ii = vk_ii_s bigf ii in

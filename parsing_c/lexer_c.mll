@@ -246,7 +246,8 @@ let cpp_keyword_table = Common.hash_of_list [
   "protected", (fun ii -> Tprotected ii);
   "public",    (fun ii -> Tpublic ii);
   "template",  (fun ii -> Ttemplate ii);
-  "operator",  (fun ii -> Toperator ii) ]
+  "operator",  (fun ii -> Toperator ii);
+  "final",     (fun ii -> Tfinal ii) ]
 
 let ibm_keyword_table = Common.hash_of_list [
   "decimal",   (fun ii -> Tdecimal ii);
@@ -320,11 +321,9 @@ let ulonglong = (UnSigned,CLongLong)
 
 (*****************************************************************************)
 let letter = ['A'-'Z' 'a'-'z' '_']
-let extended_letter = ['A'-'Z' 'a'-'z' '_' ':' '<' '>' '~'](*for c++, not used*)
 let digit  = ['0'-'9']
 
 let cplusplus_ident = (letter | '$') (letter | digit | '$') *
-let cplusplus_ident_ext = (letter | '~' | '$') (letter | digit | '~' | '$') *
 
 (* not used for the moment *)
 let punctuation = ['!' '\"' '#' '%' '&' '\'' '(' ')' '*' '+' ',' '-' '.' '/' ':'

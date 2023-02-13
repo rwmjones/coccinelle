@@ -5,7 +5,7 @@
  *)
 
 (* create an index for each constructor *)
-(* current max is 193, also unused: 8-9, 15, 42, 46, 59, 65
+(* current max is 193, also unused: 8-9, 15, 42, 46, 59
 *)
 
 (* doesn't really work - requires that identical terms with no token
@@ -178,7 +178,7 @@ let statement s =
   | Ast0.IfThenElse(iff,lp,exp,rp,branch1,els,branch2,aft) -> [73]
   | Ast0.While(whl,lp,exp,rp,body,_) -> [74]
   | Ast0.Do(d,body,whl,lp,exp,rp,sem) -> [75]
-  | Ast0.For(fr,lp,first,e2,sem2,e3,rp,body,_) -> [76]
+  | Ast0.For(fr,lp,first,rp,body,_) -> [76]
   | Ast0.Iterator(nm,lp,args,rp,body,_) -> [142]
   | Ast0.Switch(switch,lp,exp,rp,lb,decls,cases,rb) -> [125]
   | Ast0.Break(br,sem) -> [100]
@@ -209,8 +209,9 @@ let statement s =
 
 let forinfo fi =
   match Ast0.unwrap fi with
-    Ast0.ForExp(exp,sem) -> [158]
-  | Ast0.ForDecl (bef,decl) -> [159]
+    Ast0.ForExp(exp,sem,exp2,sem2,exp3) -> [158]
+  | Ast0.ForDecl (bef,decl,exp2,sem2,exp3) -> [159]
+  | Ast0.ForRange (bef,decl,exp) -> [65]
 
 and pragmainfo pi =
   match Ast0.unwrap pi with

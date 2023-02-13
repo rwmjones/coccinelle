@@ -257,6 +257,8 @@ and fullType = typeQualifier * typeC
 	   | PublicLabel of info list
 	   | ProtectedLabel of info list
 	   | PrivateLabel of info list
+           | DeclField of declaration
+           | ConstructDestructField of c_plus_plus_constructor
 
             (* cppext: *)
            | MacroDeclField of (string * argument wrap2 list)
@@ -514,7 +516,11 @@ and statement = statementbis wrap3
 
   and exprStatement = expression option
 
-  and declOrExpr = ForDecl of declaration | ForExp of expression option wrap
+  and declOrExpr =
+      ForDecl of declaration * exprStatement wrap * exprStatement wrap
+    | ForExp of
+	expression option wrap * exprStatement wrap * exprStatement wrap
+    | ForRange of declaration * expression
 
  (* for Switch, need check that all elements in the compound start
   * with a case:, otherwise unreachable code.
@@ -531,8 +537,7 @@ and statement = statementbis wrap3
   and iteration     =
     | While   of expression * statement
     | DoWhile of statement * expression
-    | For     of declOrExpr * exprStatement wrap * exprStatement wrap *
-                 statement
+    | For     of declOrExpr * statement
     (* cppext: *)
     | MacroIteration of string * argument wrap2 list * statement
 
@@ -648,6 +653,13 @@ and definition = definitionbis wrap (* ( ) { } fakestart sto *)
     f_old_c_style: declaration list option;
   }
   (* cppext: IfdefFunHeader TODO *)
+
+and c_plus_plus_constructor = c_plus_plus_constructorbis wrap
+and c_plus_plus_constructorbis =
+  | ConstructorDecl of string * (parameterType wrap2 list * bool wrap) * bool wrap
+  | DestructorDecl  of string * (parameterType wrap2 list * bool wrap) * bool wrap
+  | ConstructorDef  of string * (parameterType wrap2 list * bool wrap) * bool wrap * compound
+  | DestructorDef   of string * (parameterType wrap2 list * bool wrap) * bool wrap * compound
 
 (* ------------------------------------------------------------------------- *)
 (* C++ base classes *)

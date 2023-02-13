@@ -97,6 +97,8 @@ module Ast_c :
       | PublicLabel of info list
       | ProtectedLabel of info list
       | PrivateLabel of info list
+      | DeclField of declaration (* C++ *)
+      | ConstructDestructField of c_plus_plus_constructor
       | MacroDeclField of (string * argument wrap2 list) wrap
       | CppDirectiveStruct of cpp_directive
       | IfdefStruct of ifdef_directive
@@ -265,8 +267,10 @@ module Ast_c :
     and exprStatement = expression option
     and declOrExpr =
       Ast_c.declOrExpr =
-        ForDecl of declaration
-      | ForExp of expression option wrap
+	ForDecl of declaration * exprStatement wrap * exprStatement wrap
+      | ForExp of
+	  expression option wrap * exprStatement wrap * exprStatement wrap
+      | ForRange of declaration * expression
     and selection =
       Ast_c.selection =
         If of expression * statement * statement
@@ -277,8 +281,7 @@ module Ast_c :
       Ast_c.iteration =
         While of expression * statement
       | DoWhile of statement * expression
-      | For of declOrExpr * exprStatement wrap * exprStatement wrap *
-          statement
+      | For of declOrExpr * statement
       | MacroIteration of string * argument wrap2 list * statement
     and jump =
       Ast_c.jump =
@@ -359,9 +362,21 @@ module Ast_c :
       f_old_c_style : declaration list option;
     }
 
+    and c_plus_plus_constructor = c_plus_plus_constructorbis wrap
+    and c_plus_plus_constructorbis =
+      Ast_c.c_plus_plus_constructorbis =
+      | ConstructorDecl of
+	  string * (parameterType wrap2 list * bool wrap) * bool wrap
+      | DestructorDecl  of
+	  string * (parameterType wrap2 list * bool wrap) * bool wrap
+      | ConstructorDef  of
+	  string * (parameterType wrap2 list * bool wrap) * bool wrap * compound
+      | DestructorDef   of
+	  string * (parameterType wrap2 list * bool wrap) * bool wrap * compound
+
     and base_class = base_class_bis wrap
     and base_class_bis =
-	Ast_c.base_class_bis =
+      Ast_c.base_class_bis =
 	ClassName of base_class_name
       | CPublic of base_class_name
       | CProtected of base_class_name
@@ -369,7 +384,7 @@ module Ast_c :
 
     and base_class_name = base_class_name_bis wrap
     and base_class_name_bis =
-	Ast_c.base_class_name_bis =
+      Ast_c.base_class_name_bis =
 	BaseClassName of name
       | TemplateClassName of name * argument wrap2 (* , *) list
 
@@ -785,6 +800,9 @@ module Parser_c :
       | Toperator of Ast_c.info
       | TTemplateStart of Ast_c.info
       | TTemplateEnd of Ast_c.info
+      | TTemplateEndSup of Ast_c.info
+      | TTemplateEndTemplateEnd of Ast_c.info
+      | Tfinal of Ast_c.info
       | Trestrict of Ast_c.info
       | Tasm of Ast_c.info
       | Tattribute of Ast_c.info
@@ -1168,6 +1186,8 @@ module Visitor_c :
         Ast_c.parameterType -> unit;
       kdef :
         (Ast_c.definition -> unit) * visitor_c -> Ast_c.definition -> unit;
+      kcondes :
+	(Ast_c.c_plus_plus_constructor -> unit) * visitor_c -> Ast_c.c_plus_plus_constructor -> unit;
       kname : (Ast_c.name -> unit) * visitor_c -> Ast_c.name -> unit;
       kini :
         (Ast_c.initialiser -> unit) * visitor_c -> Ast_c.initialiser -> unit;
@@ -1270,6 +1290,7 @@ module Visitor_c :
       kdecl_s :
         Ast_c.declaration inout * visitor_c_s -> Ast_c.declaration inout;
       kdef_s : Ast_c.definition inout * visitor_c_s -> Ast_c.definition inout;
+      kcondes_s: Ast_c.c_plus_plus_constructor inout * visitor_c_s -> Ast_c.c_plus_plus_constructor inout;
       kname_s : Ast_c.name inout * visitor_c_s -> Ast_c.name inout;
       kini_s :
         Ast_c.initialiser inout * visitor_c_s -> Ast_c.initialiser inout;
@@ -2941,8 +2962,7 @@ module Ast_cocci :
       | DoHeader of string mcode
       | WhileTail of string mcode * string mcode * expression *
           string mcode * string mcode
-      | ForHeader of string mcode * string mcode * forinfo *
-          expression option * string mcode * expression option * string mcode
+      | ForHeader of string mcode * string mcode * forinfo * string mcode
       | IteratorHeader of ident * string mcode * expression dots *
           string mcode
       | SwitchHeader of string mcode * string mcode * expression *
@@ -2981,8 +3001,12 @@ module Ast_cocci :
     and pragmainfo = base_pragmainfo wrap
     and forinfo =
       Ast_cocci.forinfo =
-        ForExp of expression option * string mcode
-      | ForDecl of annotated_decl
+	ForExp of expression option * string mcode (*;*) *
+	    expression option * string mcode (*;*) *
+            expression option
+      | ForDecl of annotated_decl * expression option * string mcode (*;*) *
+            expression option
+      | ForRange of annotated_decl * expression
     and fninfo =
       Ast_cocci.fninfo =
         FStorage of storage mcode
@@ -3580,9 +3604,9 @@ module Ast0_cocci :
           statement * fake_mcode
       | Do of string mcode * statement * string mcode * string mcode *
           expression * string mcode * string mcode
-      | For of string mcode * string mcode * forinfo * expression option *
-          string mcode * expression option * string mcode * statement *
-          fake_mcode
+      | For of string mcode (* for *) * string mcode (* ( *) * forinfo *
+	    string mcode (* ) *) * statement *
+	    fake_mcode (* after info *)
       | Iterator of ident * string mcode * expression dots * string mcode *
           statement * fake_mcode
       | Switch of string mcode * string mcode * expression * string mcode *
@@ -3627,8 +3651,14 @@ module Ast0_cocci :
     and pragmainfo = base_pragmainfo wrap
     and base_forinfo =
       Ast0_cocci.base_forinfo =
-        ForExp of expression option * string mcode
-      | ForDecl of (info * mcodekind) * declaration
+	ForExp of expression option * string mcode (*;*) *
+	    expression option * string mcode (*;*) *
+            expression option
+      | ForDecl of (info * mcodekind) (* before the decl *) * declaration *
+	    expression option * string mcode (*;*) *
+            expression option
+      | ForRange of (info * mcodekind) (* before the decl *) * declaration *
+	    expression
     and forinfo = base_forinfo wrap
     and fninfo =
       Ast0_cocci.fninfo =

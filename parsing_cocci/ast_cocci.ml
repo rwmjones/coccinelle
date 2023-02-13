@@ -578,9 +578,7 @@ and base_rule_elem =
 	             expression * string mcode (* ) *) *
                      string mcode (* ; *)
   | ForHeader     of string mcode (* for *) * string mcode (* ( *) *
-                     forinfo *
-	             expression option * string mcode (*;*) *
-                     expression option * string mcode (* ) *)
+                     forinfo * string mcode (* ) *)
   | IteratorHeader of ident (* name *) * string mcode (* ( *) *
 	             expression dots * string mcode (* ) *)
   | SwitchHeader  of string mcode (* switch *) * string mcode (* ( *) *
@@ -625,8 +623,12 @@ and base_pragmainfo =
 and pragmainfo = base_pragmainfo wrap
 
 and forinfo =
-    ForExp of expression option * string mcode (*;*)
-  | ForDecl of annotated_decl
+    ForExp of expression option * string mcode (*;*) *
+	expression option * string mcode (*;*) *
+        expression option
+  | ForDecl of annotated_decl * expression option * string mcode (*;*) *
+        expression option
+  | ForRange of annotated_decl * expression
 
 and fninfo =
     FStorage of storage mcode
