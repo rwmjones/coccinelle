@@ -200,13 +200,12 @@ let combiner bind option_default
 	  let lar = string_mcode ar in
 	  let lfield = ident field in
 	  multibind [lexp; lar; lfield]
-      | Ast.Cast(lp,ty,attr,rp,exp) ->
+      | Ast.Cast(lp,ty,rp,exp) ->
 	  let llp = string_mcode lp in
 	  let lty = fullType ty in
-	  let lattr = multibind (List.map attribute attr) in
 	  let lrp = string_mcode rp in
 	  let lexp = expression exp in
-          multibind [llp; lty; lattr; lrp; lexp]
+          multibind [llp; lty; lrp; lexp]
       | Ast.SizeOfExpr(szf,exp) ->
 	  let lszf = string_mcode szf in
 	  let lexp = expression exp in
@@ -316,10 +315,14 @@ let combiner bind option_default
   and fullType ft =
     let k ft =
       match Ast.unwrap ft with
-	Ast.Type(_,cv,ty) ->
-	  let lcv = List.map cv_mcode cv in
+	Ast.Type(_,cvbefore,ty,cvafter) ->
+	  let do_cvattr = function
+	      Ast.CV cv -> cv_mcode cv
+	    | Ast.Attr attr -> attribute attr in
+	  let lcvbefore = List.map do_cvattr cvbefore in
 	  let lty = typeC ty in
-          multibind (lcv@[lty])
+	  let lcvafter = List.map do_cvattr cvafter in
+          multibind (lcvbefore@lty::lcvafter)
       |	Ast.AsType(ty,asty) ->
 	  let lty = fullType ty in
 	  let lasty = fullType asty in
@@ -340,11 +343,11 @@ let combiner bind option_default
   and parentype_type (lp,ty,(id : Ast.ident option),rp) =
     let function_pointer ty1 array_dec =
       match Ast.unwrap ty1 with
-       Ast.Type(_,_,fty1) ->
+       Ast.Type(_,_,fty1,_) ->
         (match Ast.unwrap fty1 with
           Ast.Pointer(ty2,star) ->
            (match Ast.unwrap ty2 with
-             Ast.Type(_,_,fty3) ->
+             Ast.Type(_,_,fty3,_) ->
               (match Ast.unwrap fty3 with
                 Ast.FunctionType(ty3,lp3,params,rp3) ->
                  let ltyp = fullType ty3 in
@@ -374,7 +377,7 @@ let combiner bind option_default
          | _ -> failwith "ParenType Visitor_ast")
        | _ -> failwith "ParenType Visitor_ast" in
     match Ast.unwrap ty with
-      Ast.Type(_,_,fty1) ->
+      Ast.Type(_,_,fty1,_) ->
         (match Ast.unwrap fty1 with
           Ast.Array(ty1,lb1,size,rb1) ->
             function_pointer ty1 (Some(lb1,size,rb1))
@@ -453,7 +456,7 @@ let combiner bind option_default
 
   and named_type ty id =
     match Ast.unwrap ty with
-      Ast.Type(_,[],ty1) ->
+      Ast.Type(_,[],ty1,[]) ->
 	(match Ast.unwrap ty1 with
 	| Ast.Array(ty,lb,size,rb) -> array_type (ty, Some id, lb, size, rb)
         | Ast.ParenType(lp,ty,rp) -> parentype_type (lp, ty, Some id, rp)
@@ -473,25 +476,22 @@ let combiner bind option_default
 	  let ldecl = declaration decl in
 	  let lasdecl = declaration asdecl in
 	  bind ldecl lasdecl
-      |	Ast.Init(stg,ty,midattr,id,endattr,eq,ini,sem) ->
+      |	Ast.Init(stg,ty,id,endattr,eq,ini,sem) ->
 	  let lstg = get_option storage_mcode stg in
 	  let lid = named_type ty id in
-	  let lmidattr = multibind (List.map attribute midattr) in
 	  let lendattr = multibind (List.map attribute endattr) in
 	  let leq = string_mcode eq in
 	  let lini = initialiser ini in
 	  let lsem = string_mcode sem in
-          multibind [lstg; lid; lmidattr; lendattr; leq; lini; lsem]
-      | Ast.UnInit(stg,ty,midattr,id,endattr,sem) ->
+          multibind [lstg; lid; lendattr; leq; lini; lsem]
+      | Ast.UnInit(stg,ty,id,endattr,sem) ->
 	  let lstg = get_option storage_mcode stg in
 	  let lid = named_type ty id in
-	  let lmidattr = multibind (List.map attribute midattr) in
 	  let lendattr = multibind (List.map attribute endattr) in
 	  let lsem = string_mcode sem in
-          multibind [lstg; lid; lmidattr; lendattr; lsem]
-      | Ast.FunProto(fi,attr,name,lp1,params,va,rp1,sem) ->
+          multibind [lstg; lid; lendattr; lsem]
+      | Ast.FunProto(fi,name,lp1,params,va,rp1,sem) ->
 	  let lfi = List.map fninfo fi in
-	  let lattr = multibind (List.map attribute attr) in
 	  let lname = ident name in
 	  let llp1 = string_mcode lp1 in
 	  let lparams = parameter_dots params in
@@ -501,31 +501,33 @@ let combiner bind option_default
 		([string_mcode comma],[string_mcode ellipsis]) in
 	  let lrp1 = string_mcode rp1 in
 	  multibind
-            (lfi @ [lattr; lname; llp1; lparams] @ lcomma @ lellipsis @ [lrp1])
-      | Ast.MacroDecl(stg,name,lp,args,rp,attr,sem) ->
+            (lfi @ [lname; llp1; lparams] @ lcomma @ lellipsis @ [lrp1])
+      | Ast.MacroDecl(stg,preattr,name,lp,args,rp,attr,sem) ->
 	  let lstg = get_option storage_mcode stg in
+	  let lpreattr = multibind (List.map attribute preattr) in
 	  let lname = ident name in
 	  let llp = string_mcode lp in
 	  let largs = expression_dots args in
 	  let lrp = string_mcode rp in
 	  let lattr = multibind (List.map attribute attr) in
 	  let lsem = string_mcode sem in
-	  multibind [lstg; lname; llp; largs; lrp; lattr; lsem]
-      | Ast.MacroDeclInit(stg,name,lp,args,rp,eq,ini,sem) ->
+	  multibind [lstg; lpreattr; lname; llp; largs; lrp; lattr; lsem]
+      | Ast.MacroDeclInit(stg,preattr,name,lp,args,rp,attr,eq,ini,sem) ->
 	  let lstg = get_option storage_mcode stg in
+	  let lpreattr = multibind (List.map attribute preattr) in
 	  let lname = ident name in
 	  let llp = string_mcode lp in
 	  let largs = expression_dots args in
 	  let lrp = string_mcode rp in
+	  let lattr = multibind (List.map attribute attr) in
 	  let leq = string_mcode eq in
 	  let lini = initialiser ini in
 	  let lsem = string_mcode sem in
-	  multibind [lstg; lname; llp; largs; lrp; leq; lini; lsem]
-      | Ast.TyDecl(ty,attr,sem) ->
+	  multibind [lstg; lpreattr; lname; llp; largs; lrp; lattr; leq; lini; lsem]
+      | Ast.TyDecl(ty,sem) ->
 	  let lty = fullType ty in
-	  let lattr = multibind (List.map attribute attr) in
 	  let lsem = string_mcode sem in
-	  multibind [lty; lattr; lsem]
+	  multibind [lty; lsem]
       | Ast.Typedef(stg,ty,id,sem) ->
 	  let lstg = string_mcode stg in
 	  let lty = fullType ty in
@@ -660,15 +662,13 @@ let combiner bind option_default
   and parameterTypeDef p =
     let k p =
       match Ast.unwrap p with
-        Ast.Param(ty,midattr,Some id,attr) ->
+        Ast.Param(ty,Some id,attr) ->
           let lid = named_type ty id in
-	  let lmidattr = multibind (List.map attribute midattr) in
           let lattr = multibind (List.map attribute attr) in
-          multibind [lid;lmidattr;lattr]
-      | Ast.Param(ty,midattr,None,attr) ->
+          multibind [lid;lattr]
+      | Ast.Param(ty,None,attr) ->
           let lty = fullType ty in
           let lattr = multibind (List.map attribute attr) in
-          assert (midattr = []);
           bind lty lattr
       | Ast.MetaParam(name,_,_,_) -> meta_mcode name
       | Ast.MetaParamList(name,_,_,_,_) -> meta_mcode name
@@ -959,7 +959,6 @@ let combiner bind option_default
       Ast.FStorage(stg) -> storage_mcode stg
     | Ast.FType(ty) -> fullType ty
     | Ast.FInline(inline) -> string_mcode inline
-    | Ast.FAttr(attr) -> attribute attr
 
   and attribute a =
     let k a =
@@ -1273,13 +1272,12 @@ let rebuilder
 	    let lar = string_mcode ar in
 	    let lfield = ident field in
 	    Ast.RecordPtAccess(lexp, lar, lfield)
-	| Ast.Cast(lp,ty,attr,rp,exp) ->
+	| Ast.Cast(lp,ty,rp,exp) ->
 	    let llp = string_mcode lp in
 	    let lty = fullType ty in
-	    let lattr = List.map attribute attr in
 	    let lrp = string_mcode rp in
 	    let lexp = expression exp in
-	    Ast.Cast(llp, lty, lattr, lrp, lexp)
+	    Ast.Cast(llp, lty, lrp, lexp)
 	| Ast.SizeOfExpr(szf,exp) ->
 	    let lszf = string_mcode szf in
 	    let lexp = expression exp in
@@ -1403,10 +1401,14 @@ let rebuilder
     let k ft =
       Ast.rewrap ft
 	(match Ast.unwrap ft with
-	  Ast.Type(allminus,cv,ty) ->
-	    let lcv = List.map cv_mcode cv in
+	  Ast.Type(allminus,cvbefore,ty,cvafter) ->
+	  let do_cvattr = function
+	      Ast.CV cv -> Ast.CV (cv_mcode cv)
+	    | Ast.Attr attr -> Ast.Attr (attribute attr) in
+	    let lcvbefore = List.map do_cvattr cvbefore in
 	    let lty = typeC ty in
-	    Ast.Type (allminus, lcv, lty)
+	    let lcvafter = List.map do_cvattr cvafter in
+	    Ast.Type (allminus, lcvbefore, lty, lcvafter)
 	| Ast.AsType(ty,asty) ->
 	    let lty = fullType ty in
 	    let lasty = fullType asty in
@@ -1505,27 +1507,24 @@ let rebuilder
 	    let ldecl = declaration decl in
 	    let lasdecl = declaration asdecl in
 	    Ast.AsDecl(ldecl, lasdecl)
-	| Ast.Init(stg,ty,midattr,id,endattr,eq,ini,sem) ->
+	| Ast.Init(stg,ty,id,endattr,eq,ini,sem) ->
 	    let lstg = get_option storage_mcode stg in
 	    let lty = fullType ty in
-	    let lmidattr = List.map attribute midattr in
 	    let lid = ident id in
 	    let lendattr = List.map attribute endattr in
 	    let leq = string_mcode eq in
 	    let lini = initialiser ini in
 	    let lsem = string_mcode sem in
-	    Ast.Init(lstg, lty, lmidattr, lid, lendattr, leq, lini, lsem)
-	| Ast.UnInit(stg,ty,midattr,id,endattr,sem) ->
+	    Ast.Init(lstg, lty, lid, lendattr, leq, lini, lsem)
+	| Ast.UnInit(stg,ty,id,endattr,sem) ->
 	    let lstg = get_option storage_mcode stg in
 	    let lty = fullType ty in
-	    let lmidattr = List.map attribute midattr in
 	    let lid = ident id in
 	    let lendattr = List.map attribute endattr in
 	    let lsem = string_mcode sem in
-	    Ast.UnInit(lstg, lty, lmidattr, lid, lendattr, lsem)
-	| Ast.FunProto(fi,attr,name,lp,params,va,rp,sem) ->
+	    Ast.UnInit(lstg, lty, lid, lendattr, lsem)
+	| Ast.FunProto(fi,name,lp,params,va,rp,sem) ->
 	    let lfi = List.map fninfo fi in
-	    let lattr = List.map attribute attr in
 	    let lname = ident name in
 	    let llp = string_mcode lp in
 	    let lparams = parameter_dots params in
@@ -1535,31 +1534,33 @@ let rebuilder
 		  Some (string_mcode comma,string_mcode ellipsis) in
 	    let lrp = string_mcode rp in
 	    let lsem = string_mcode sem in
-	    Ast.FunProto(lfi,lattr,lname,llp,lparams,lva,lrp,lsem)
-	| Ast.MacroDecl(stg,name,lp,args,rp,attr,sem) ->
+	    Ast.FunProto(lfi,lname,llp,lparams,lva,lrp,lsem)
+	| Ast.MacroDecl(stg,preattr,name,lp,args,rp,attr,sem) ->
 	    let lstg = get_option storage_mcode stg in
+	    let lpreattr = List.map attribute preattr in
 	    let lname = ident name in
 	    let llp = string_mcode lp in
 	    let largs = expression_dots args in
 	    let lrp = string_mcode rp in
 	    let lattr = List.map attribute attr in
 	    let lsem = string_mcode sem in
-	    Ast.MacroDecl(lstg, lname, llp, largs, lrp, lattr, lsem)
-	| Ast.MacroDeclInit(stg,name,lp,args,rp,eq,ini,sem) ->
+	    Ast.MacroDecl(lstg, lpreattr, lname, llp, largs, lrp, lattr, lsem)
+	| Ast.MacroDeclInit(stg,preattr,name,lp,args,rp,attr,eq,ini,sem) ->
 	    let lstg = get_option storage_mcode stg in
+	    let lpreattr = List.map attribute preattr in
 	    let lname = ident name in
 	    let llp = string_mcode lp in
 	    let largs = expression_dots args in
 	    let lrp = string_mcode rp in
+	    let lattr = List.map attribute attr in
 	    let leq = string_mcode eq in
 	    let lini = initialiser ini in
 	    let lsem = string_mcode sem in
-	    Ast.MacroDeclInit(lstg, lname, llp, largs, lrp, leq, lini, lsem)
-	| Ast.TyDecl(ty,attr,sem) ->
+	    Ast.MacroDeclInit(lstg, lpreattr, lname, llp, largs, lrp, lattr, leq, lini, lsem)
+	| Ast.TyDecl(ty,sem) ->
 	    let lty = fullType ty in
-	    let lattr = List.map attribute attr in
 	    let lsem = string_mcode sem in
-	    Ast.TyDecl(lty, lattr, lsem)
+	    Ast.TyDecl(lty, lsem)
 	| Ast.Typedef(stg,ty,id,sem) ->
 	    let lstg = string_mcode stg in
 	    let lty = fullType ty in
@@ -1708,9 +1709,9 @@ let rebuilder
     let k p =
       Ast.rewrap p
 	(match Ast.unwrap p with
-	  Ast.Param(ty,midattr,id,attr) ->
+	  Ast.Param(ty,id,attr) ->
             Ast.Param
-              (fullType ty,List.map attribute midattr, get_option ident id,List.map attribute attr)
+              (fullType ty, get_option ident id,List.map attribute attr)
 	| Ast.MetaParam(name,constraints,keep,inherited) ->
 	    Ast.MetaParam(meta_mcode name,constraints,keep,inherited)
 	| Ast.MetaParamList(name,lenname_inh,constraints,keep,inherited) ->
@@ -2021,7 +2022,6 @@ let rebuilder
       Ast.FStorage(stg) -> Ast.FStorage(storage_mcode stg)
     | Ast.FType(ty) -> Ast.FType(fullType ty)
     | Ast.FInline(inline) -> Ast.FInline(string_mcode inline)
-    | Ast.FAttr(attr) -> Ast.FAttr(attribute attr)
 
   and attribute a =
     let k a =

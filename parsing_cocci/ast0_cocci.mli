@@ -34,13 +34,11 @@ type info = { pos_info : position_info;  whitespace : string;
 	      strings_after : (Ast_cocci.added_string * position_info) list;
 	      isSymbolIdent : bool; (* is the token a symbol identifier or not *) }
 
-type adjacency = int
-
-type fake_mcode = info * mcodekind * adjacency
+type fake_mcode = info * mcodekind * Ast_cocci.adj
 
 type 'a mcode =
     'a * arity * info * mcodekind * anything list ref (* pos, - only *) *
-      adjacency (* adjacency_index *)
+      Ast_cocci.adj (* adjacency_index *)
 
 and 'a wrap =
     { node : 'a;
@@ -114,7 +112,7 @@ and base_expression =
 	              string mcode (* ] *)
   | RecordAccess   of expression * string mcode (* . *) * ident
   | RecordPtAccess of expression * string mcode (* -> *) * ident
-  | Cast           of string mcode (* ( *) * typeC * attr list *
+  | Cast           of string mcode (* ( *) * typeC *
                       string mcode (* ) *) * expression
   | SizeOfExpr     of string mcode (* sizeof *) * expression
   | SizeOfType     of string mcode (* sizeof *) * string mcode (* ( *) *
@@ -195,7 +193,7 @@ and binaryOp = base_binaryOp wrap
 (* Types *)
 
 and base_typeC =
-    ConstVol        of Ast_cocci.const_vol mcode list * typeC
+    ConstVol        of cvattr list * typeC * cvattr list
   | BaseType        of Ast_cocci.baseType * string mcode list
   | Signed          of Ast_cocci.sign mcode * typeC option
   | Pointer         of typeC * string mcode (* * *)
@@ -241,23 +239,23 @@ and enum_base = string mcode (* : *) * typeC
 and base_declaration =
     MetaDecl   of Ast_cocci.meta_name mcode * constraints * pure (* variables *)
   | AsDecl        of declaration * declaration
-  | Init of Ast_cocci.storage mcode option * typeC * attr list * ident *
+  | Init of Ast_cocci.storage mcode option * typeC * ident *
         attr list * string mcode (*=*) * initialiser * string mcode (*;*)
-  | UnInit of Ast_cocci.storage mcode option * typeC * attr list * ident *
+  | UnInit of Ast_cocci.storage mcode option * typeC * ident *
 	attr list * string mcode (* ; *)
   | FunProto of
-	fninfo list * attr list * ident (* name *) *
+	fninfo list * ident (* name *) *
 	string mcode (* ( *) * parameter_list *
         (string mcode (* , *) * string mcode (* ...... *) ) option *
 	string mcode (* ) *) * string mcode (* ; *)
-  | TyDecl of typeC * attr list * string mcode (* ; *)
-  | MacroDecl of Ast_cocci.storage mcode option *
+  | TyDecl of typeC * string mcode (* ; *)
+  | MacroDecl of Ast_cocci.storage mcode option * attr list *
 	ident (* name *) * string mcode (* ( *) *
         expression dots * string mcode (* ) *) *
         attr list * string mcode (* ; *)
-  | MacroDeclInit of Ast_cocci.storage mcode option *
+  | MacroDeclInit of Ast_cocci.storage mcode option * attr list *
 	ident (* name *) * string mcode (* ( *) *
-        expression dots * string mcode (* ) *) * string mcode (*=*) *
+        expression dots * string mcode (* ) *) * attr list * string mcode (*=*) *
         initialiser * string mcode (* ; *)
   | Typedef of string mcode (* typedef *) * typeC * typeC * string mcode (*;*)
   | DisjDecl   of string mcode * declaration list * string mcode list *
@@ -331,7 +329,7 @@ and initialiser_list = initialiser dots
 (* Parameter *)
 
 and base_parameterTypeDef =
-    Param         of typeC * attr list * ident option * attr list
+    Param         of typeC * ident option * attr list
   | MetaParam     of Ast_cocci.meta_name mcode * constraints * pure
   | MetaParamList of Ast_cocci.meta_name mcode * listlen * constraints * pure
   | AsParam       of parameterTypeDef * expression (* expr, always metavar *)
@@ -457,7 +455,10 @@ and fninfo =
     FStorage of Ast_cocci.storage mcode
   | FType of typeC
   | FInline of string mcode
-  | FAttr of attr
+
+and cvattr =
+    CV of Ast_cocci.const_vol mcode
+  | Attr of attr
 
 and base_attr =
     Attribute of attr_arg

@@ -36,7 +36,7 @@ let pr2, pr2_once = mk_pr2_wrappers Flag_parsing_c.verbose_unparsing
 (*****************************************************************************)
 
 type token1 =
-  | Fake1 of Ast_c.info
+  | Fake1 of Ast_c.info * Ast_c.befaft
   | T1 of Parser_c.token
 
 (* The cocci_tag of the token should always be a NOTHING. The mark of
@@ -89,12 +89,12 @@ type token_extended =
 
 let info_of_token1 t =
   match t with
-  | Fake1 info -> info
+  | Fake1(info,_) -> info
   | T1 tok -> TH.info_of_tok tok
 
 let print_token1 = function
   | T1 tok -> TH.str_of_tok tok
-  | Fake1 info -> "fake"
+  | Fake1 _ -> "fake"
 
 let str_of_token2 = function
   | T2 (t,_,_,_) -> TH.str_of_tok t
@@ -105,6 +105,10 @@ let str_of_token2 = function
   | Indent_cocci2
   | Unindent_cocci2 _
   | EatSpace2 -> ""
+
+let adj2c = function
+    Ast_cocci.ADJ(adj) -> string_of_int adj.Ast_cocci.counter
+  | _ -> "AM"
 
 let print_token2 = function
   | T2 (t,b,_,_) ->
@@ -119,8 +123,7 @@ let print_token2 = function
     let b_str =
       match b with
       | Min (index,adj) ->
-        Printf.sprintf "-.%d[%s]"
-          (match adj with Ast_cocci.ADJ n -> n | _ -> -1)
+        Printf.sprintf "-.%s[%s]" (adj2c adj)
           (String.concat " " (List.map string_of_int index))
       | Ctx -> "" in
     (*let d_str =
@@ -135,8 +138,7 @@ let print_token2 = function
     let b_str =
       match b with
       | Min (index,adj) ->
-        Printf.sprintf "-%d[%s]"
-          (match adj with Ast_cocci.ADJ n -> n | _ -> -1)
+        Printf.sprintf "-%s[%s]" (adj2c adj)
           (String.concat " " (List.map string_of_int index))
       | Ctx -> "" in
     (*let d_str =
@@ -224,6 +226,11 @@ let remove_useless_fakeInfo_struct program =
           Ast_c.InitList args, (i1 :: i2 :: tl)
         | ii -> Ast_c.InitList args, ii
         )
+      | Ast_c.InitListNoBrace args, [iicommaopt] when
+          (not (contain_plus iicommaopt))
+            && (Ast_c.is_fake iicommaopt) ->
+              (* sometimes the guy put a normal iicommaopt *)
+              Ast_c.InitListNoBrace args, []
       | x -> x)
     } in
   Visitor_c.vk_toplevel_s bigf program
@@ -241,8 +248,8 @@ let get_fakeInfo_and_tokens celem toks =
   (* todo? verify good order of position ? *)
   let pr_elem info =
     match Ast_c.pinfo_of_info info with
-    | Ast_c.FakeTok _ ->
-      push2 (Fake1 info) toks_out
+    | Ast_c.FakeTok(_,_,befaft) ->
+      push2 (Fake1(info,befaft)) toks_out
     | Ast_c.OriginTok _ | Ast_c.ExpandedTok _ ->
       (* get the associated comments/space/cppcomment tokens *)
       let (before, x, after) =
@@ -265,7 +272,7 @@ let get_fakeInfo_and_tokens celem toks =
     | Ast_c.AbstractLineTok _ ->
       (* can be called on type info when for instance use -type_c *)
       if !Flag_parsing_c.pretty_print_type_info
-      then push2 (Fake1 info) toks_out
+      then push2 (Fake1(info,Ast_c.After)) toks_out
       else raise (Impossible 134) (* at this stage *)
   in
 
@@ -306,98 +313,57 @@ let get_fakeInfo_and_tokens celem toks =
   List.rev !toks_out
 
 (* Fake nodes that have BEFORE code or are - should be moved over any
-subsequent whitespace and newlines, but not any comments starting in column
-0 or the last newline, to get as close to the affected code as possible.
-Similarly, fake nodes that have AFTER code should be moved backwards.  No
-fake nodes should have both before and after code. *)
+subsequent whitespace and newlines, but not the last newline, to get as
+close to the affected code as possible.  Similarly, fake nodes that have
+AFTER code should be moved backwards.  No fake nodes should have both
+before and after code. *)
 
 let displace_fake_nodes toks =
-  let is_fake = function Fake1 _ -> true | _ -> false in
+  let is_fake = function Fake1(_,Ast_c.Before) -> true | _ -> false in
   let is_whitespace_or_noncol0_comment = function
     | T1(Parser_c.TCommentSpace _)
-  (* patch: cocci    *)
-    | T1(Parser_c.TCommentNewline _) -> true
-    | T1(Parser_c.TComment i) ->
-	(* column 0 is the leftmost column. *)
-	Ast_c.col_of_info i > 0
-    | _ -> false in
-  let is_nonnl_whitespace_or_noncol0_comment = function
-    | T1(Parser_c.TCommentSpace _) -> true
-  (* patch: cocci    *)
-    | T1(Parser_c.TComment i) ->
-	(* column 0 is the leftmost column. *)
-	Ast_c.col_of_info i > 0
-    | _ -> false in
-  let is_whitespace_or_comment = function
-    | T1(Parser_c.TCommentSpace _)
+    (* patch: cocci    *)
     | T1(Parser_c.TCommentNewline _)
-    | T1(Parser_c.TComment _) -> true
+    | T1(Parser_c.TCommentCpp _) -> true
+    | T1(Parser_c.TComment i) -> true
     | _ -> false in
-  let all_directives l =
-    List.for_all
-      (List.for_all (function Ast_cocci.Directive _ -> true | _ -> false))
-      l in
   let rec loop toks =
     let fake_info =
       try Some (split_when is_fake toks)
       with Not_found -> None in
     match fake_info with
-    | Some(bef,((Fake1 info) as fake),aft) ->
-      (match !(info.Ast_c.cocci_tag) with
-      | Some x ->
-        (match x with
-        | (Ast_cocci.CONTEXT(_,Ast_cocci.BEFORE (l,_)),_)
-	  when all_directives l ->
-          (* move the fake node forwards *)
-          let (whitespace,rest) = span is_whitespace_or_comment aft in
-          bef @ whitespace @ fake :: (loop rest)
-        | (Ast_cocci.MINUS(_,_,_,Ast_cocci.REPLACEMENT _),_)
-          (* for , replacement is more likely to be like after, but not clear.
-	     but treating it as after breaks a lot of tests. *)
-        | (Ast_cocci.CONTEXT(_,Ast_cocci.BEFORE _),_) ->
-          (* move the fake node forwards *)
-          let (whitespace,rest) = span is_whitespace_or_noncol0_comment aft in
-          bef @ whitespace @ fake :: (loop rest)
-        | (Ast_cocci.MINUS(_,_,_,Ast_cocci.NOREPLACEMENT),_) ->
-          (* move the fake node forwards *)
-          let (whitespace,rest) =
-	    span is_nonnl_whitespace_or_noncol0_comment aft in
-          bef @ whitespace @ fake :: (loop rest)
-        | (Ast_cocci.CONTEXT(_,Ast_cocci.AFTER _),_) ->
-          (* move the fake node backwards *)
-          let revbef = List.rev bef in
-          let (revwhitespace,revprev) =
-	    span is_whitespace_or_noncol0_comment revbef in
-          let whitespace = List.rev revwhitespace in
-          let prev = List.rev revprev in
-          prev @ fake :: (loop (whitespace @ aft))
-        | (Ast_cocci.CONTEXT(_,Ast_cocci.BEFOREAFTER _),_) ->
-          failwith "fake node should not be before-after"
-        | (Ast_cocci.CONTEXT(_,Ast_cocci.NOTHING),_)
-        | _ -> bef @ fake :: (loop aft) (* old: was removed when have simpler yacfe *)
-        )
-      | None ->
-        bef @ fake :: (loop aft)
-      )
-    | None -> toks
-    | _ -> raise (Impossible 135) in
+    | Some(bef,((Fake1(info,Ast_c.Before)) as fake),aft) ->
+	(* move the fake node forwards *)
+        let (whitespace,rest) = span is_whitespace_or_noncol0_comment aft in
+        bef @ whitespace @ fake :: (loop rest)
+    | Some _ | None -> toks in
   loop toks
 
 (*****************************************************************************)
 (* Tokens2 generation *)
 (*****************************************************************************)
 
-let rec comment2t2 = function
-  | (Token_c.TCommentCpp
-  (* not sure iif the following list is exhaustive or complete *)
-    (Token_c.CppAttr|Token_c.CppMacro|Token_c.CppPassingCosWouldGetError),
-    (info : Token_c.info)) :: rest ->
-    C2(info.Common.str,None) :: comment2t2 rest
-  | (Token_c.TCommentCpp x,(info : Token_c.info)) :: rest ->
-    C2("\n"^info.Common.str^"\n",None) :: comment2t2 rest
-  | [(_,_)] | [] -> []
-  (* keep spacing within comments, if available *)
-  | (_,info)::rest -> C2(info.Common.str,None) :: comment2t2 rest
+(* This preserves the whitespace information stored with the match of a
+metavariable.  The problem is that we don't know whether this will be used
+at the end of a line, in which case a newline would be added by existing
+mechanisms, or in the middle of some code, in which case any newlines found
+around the comments have to be preserved.  So if there is a comment, we
+keep everything, and cleanup later in add_space (C2 newline followed by
+Cocci2 or T2 newline) *)
+let rec comment2t2 infos =
+  let has_comment =
+    List.exists
+      (function
+	  (Token_c.TCommentCpp _,_) -> true
+	| _ -> false)
+      infos in
+  if has_comment
+  then
+    let rec loop = function
+	[] -> []
+      | (_,info)::rest -> C2(info.Common.str,None) :: loop rest in
+    loop infos
+  else []
 
 let expand_mcode toks =
   let toks_out = ref [] in
@@ -406,7 +372,7 @@ let expand_mcode toks =
 
   let add_elem t minus =
     match t with
-    | Fake1 info ->
+    | Fake1(info,_) ->
       let str = Ast_c.str_of_info info in
       let isminus = match minus with Min _ -> true | Ctx -> false in
       (* don't add fake string if the thing should be removed *)
@@ -457,14 +423,13 @@ let expand_mcode toks =
       push2 (Cocci2 (s,ln,col,rcol,hint)) toks_out  in
     let pr_c info =
       (match Ast_c.pinfo_of_info info with
-      |	Ast_c.FakeTok (s,_) ->
+      |	Ast_c.FakeTok (s,_,_) ->
         push2 (C2 (s,None)) toks_out
       |	_ ->
         push2 (C2 (Ast_c.str_of_info info,None)) toks_out
       );
       (* why nothing for mbefore? *)
-      (Ast_c.get_comments_after info) +>
-      comment2t2 +>
+      (Ast_c.get_comments_after info) +> comment2t2 +>
       List.iter (fun x -> push2 x toks_out) in
 
     let pr_barrier ln col = (* marks a position, used around C code *)
@@ -508,7 +473,8 @@ let expand_mcode toks =
 	     if a fake token is being replaced, there should be a newline,
 	     hence use before *)
 	  (match t with
-	    Fake1 _ -> unparser any_xxs Unparse_cocci.Before
+	    Fake1(info,_) when !(info.Ast_c.danger) = Ast_c.DangerStart ->
+	      unparser any_xxs Unparse_cocci.Before
           | _ -> unparser any_xxs Unparse_cocci.InPlace)
       )
     | Ast_cocci.CONTEXT (_,any_befaft) ->
@@ -541,6 +507,11 @@ let is_space = function
   | T2(Parser_c.TCommentSpace _,_b,_i,_h) -> true (* only whitespace *)
   | _ -> false
 
+let is_passed = function
+  | T2(Parser_c.TCommentCpp (Token_c.CppPassingCosWouldGetError,_),_b,_i,_h) -> true
+  | T2(Parser_c.TCommentCpp (Token_c.CppMacro,_),_b,_i,_h) -> true
+  | _ -> false
+
 let is_comment = function
   | T2(Parser_c.TComment _,_b,_i,_h) -> true (* only whitespace *)
   | _ -> false
@@ -571,19 +542,24 @@ let is_newline_or_comment = function
   | T2(Parser_c.TComment _,_b,_i,_h) -> true (* only whitespace *)
   | _ -> false
 
-let is_newline_space_or_minus = function
-  | T2(Parser_c.TCommentNewline _,_b,_i,_h) -> true
-  | T2(Parser_c.TComment _,_b,_i,_h) -> true (* only whitespace *)
-  | T2 (_, Min _, _, _) -> true
-  | _ -> false
-
 let is_newline = function
   | T2(Parser_c.TCommentNewline _,_b,_i,_h) -> true
+  | T2(c,_,_,_) -> TH.is_eom c
+  | _ -> false
+
+let c2newline = function
+    C2(s,_) -> s <> "" && String.get s 0 = '\n' (* has a newline *)
+	&& String.length (Stdcompat.String.trim s) = 1 (* just a newline *)
+  | _ -> false
+
+let cocci2newline = function
+    Cocci2(s,_,_,_,_) -> s <> "" && String.get s 0 = '\n' (* has a newline *)
+	&& String.length (Stdcompat.String.trim s) = 1 (* just a newline *)
   | _ -> false
 
 let contains_newline = List.exists is_newline
 
-let generated_newline = function
+let existing_or_added_newline = function
     T2((Parser_c.TCommentNewline _),Ctx,_i,_h) -> true
   | C2("",_) -> false
   | C2(s,_) -> String.get s 0 = '\n' (* may have whitespace after *)
@@ -591,6 +567,18 @@ let generated_newline = function
       (try let _ = Str.search_forward (Str.regexp "\n") s 0 in true
       with Not_found -> false)
   | _ -> false
+
+let generated_newline_space_or_min = function
+  | (T2(Parser_c.TComment _,_b,_i,_h)) as t -> not(is_slash_slash t) (* only whitespace *)
+  | C2("",_) -> true
+  | T2 (_, Min _, _, _) -> true
+  | t -> existing_or_added_newline t
+
+let ends_in_space t =
+  let s = str_of_token2 t in
+  if s = ""
+  then false
+  else String.get s (String.length s - 1) = ' '
 
 let is_fake2 = function Fake2 _ -> true | _ -> false
 let is_comma = function Comma _ -> true | _ -> false
@@ -610,6 +598,26 @@ let is_minusable_comment = function
     | Parser_c.TCommentSpace _   (* only whitespace *)
     (* patch: coccinelle *)
     | Parser_c.TCommentNewline _ (* newline plus whitespace *) -> true
+    | Parser_c.TComment _ when !Flag_parsing_c.keep_comments -> false
+    | Parser_c.TComment _
+    | Parser_c.TCommentCpp (Token_c.CppAttr, _)
+    | Parser_c.TCommentCpp (Token_c.CppMacro, _) -> true
+    | Parser_c.TCommentCpp (Token_c.CppIfDirective _, _) -> true
+    | Parser_c.TCommentCpp (Token_c.CppDirective, _) -> true
+    (*
+    | Parser_c.TCommentMisc _
+    | Parser_c.TCommentCpp (Token_c.CppPassingCosWouldGetError, _) ->
+      false
+    *)
+    | _ -> false
+    )
+  | _ -> false
+
+let is_minusable_comment_nonl = function
+  | (T2 (t,_b,_i,_h)) ->
+    (match t with
+    | Parser_c.TCommentSpace _ -> true (* only whitespace *)
+    (* patch: coccinelle *)
     | Parser_c.TComment _ when !Flag_parsing_c.keep_comments -> false
     | Parser_c.TComment _
     | Parser_c.TCommentCpp (Token_c.CppAttr, _)
@@ -663,7 +671,9 @@ let set_minus_comment adj = function
     | Parser_c.TCommentCpp (Token_c.CppDirective, _) ->
       pr2 (Printf.sprintf "%d: ERASING_COMMENTS: %s"
         (TH.line_of_tok t) str)
-    | _ -> raise (Impossible 137)
+    | _ ->
+	if str <> "" (* allow removing an empty token at the end of a #define *)
+	then raise (Impossible 137)
     );
     T2 (t, Min adj, idx, hint)
     (* patch: coccinelle *)
@@ -686,301 +696,235 @@ let is_expanded = function
   | _ -> false
 
 let remove_minus_and_between_and_expanded_and_fake1 xs =
-
   (* get rid of expanded tok *)
   let xs = xs +> exclude is_expanded in
-
-  let minus_or_comment_or_fake x =
-    is_minus x || is_minusable_comment x || is_fake2 x in
-
-  let minus_or_comment_nocpp x =
-    is_minus x || is_minusable_comment_nocpp x in
 
   let common_adj (index1,adj1) (index2,adj2) =
     let same_adj = (* same adjacency info *)
       match (adj1,adj2) with
-      | (Ast_cocci.ADJ adj1,Ast_cocci.ADJ adj2) -> adj1 = adj2
+      | (Ast_cocci.ADJ adj1,Ast_cocci.ADJ adj2) ->
+	  adj1.Ast_cocci.counter = adj2.Ast_cocci.counter &&
+	  not adj1.Ast_cocci.ender
       | (Ast_cocci.ALLMINUS,_) | (_,Ast_cocci.ALLMINUS) -> true in
     same_adj &&
     (* non-empty intersection of witness trees *)
     not ((inter_set index1 index2) = []) in
 
-  let exists_before_end fn lst =
-    let rec loop = function
-	[] -> false
-      | x::xs ->
-	  if fn x
-	  then List.exists (function x -> not (fn x)) xs
-	  else loop xs in
-    loop lst in
-
-  (* new idea: collects regions not containing non-space context code
-  if two adjacent minus tokens satisfy common_adj then delete
-  all spaces, comments etc between them
-  if two adjacent minus tokens do not satisfy common_adj only delete
-  the spaces between them if there are no comments, etc.
-  if the region contain no plus code and is both preceded and followed
-  by a newline, delete the initial newline. *)
-
+  (* if two minus tokens have the same adjacency, delete the non-newline whitespace
+     in between. newlines require knowing whether there is added code, and will be
+     dealt with later *)
   let rec adjust_around_minus = function
-    | [] -> []
-    | (T2(Parser_c.TCommentNewline c,_b,_i,_h) as x)::
-      ((T2(_,Min adj1,_,_)) as t1)::xs ->
-	(* don't want to drop newline if - and + code mixed, but do want to
-	   drop a trailing newline that is before + code *)
-      let (minus_list,rest) = span_not_context (t1::xs) in
-      let (minus_list,rest) = drop_trailing_plus minus_list rest in
-      let (pre_minus_list,_) = span not_context_newline minus_list in
-      let contains_plus = exists_before_end is_plus pre_minus_list in
-      let x =
-        match List.rev minus_list with
-        | (T2(Parser_c.TCommentNewline c,_b,_i,_h))::rest
-          when List.for_all minus_or_comment_or_fake minus_list ->
-          set_minus_comment_or_plus adj1 x
-        | _ -> x in
-      x :: adjust_within_minus contains_plus minus_list
-         @ adjust_around_minus rest
-    | ((Fake2(_,Min _)) as t0)::
-      (T2(Parser_c.TCommentNewline c,_b,_i,_h) as x)::
-      ((T2(_,Min adj1,_,_)) as t1)::xs ->
-      let (minus_list,rest) = span_not_context (t1::xs) in
-      let (minus_list,rest) = drop_trailing_plus minus_list rest in
-      let (pre_minus_list,_) = span not_context_newline minus_list in
-      let contains_plus = exists_before_end is_plus pre_minus_list in
-      let x =
-        match List.rev minus_list with
-        | (T2(Parser_c.TCommentNewline c,_b,_i,_h))::rest
-          when List.for_all minus_or_comment_or_fake minus_list ->
-          set_minus_comment_or_plus adj1 x
-        | _ -> x in
-      t0 :: x :: adjust_within_minus contains_plus minus_list
-         @ adjust_around_minus rest
     | ((Fake2(_,Min adj1) | T2(_,Min adj1,_,_)) as t1)::xs ->
-      let (minus_list,rest) = span_not_context (t1::xs) in
-      let (minus_list,rest) = drop_trailing_plus minus_list rest in
-      let (pre_minus_list,_) = span not_context_newline minus_list in
-      let contains_plus = exists_before_end is_plus pre_minus_list in
-      adjust_within_minus contains_plus minus_list
-      @ adjust_around_minus rest
-    | (T2(Parser_c.TCommentSpace info, b, c, d))::
-      (T2(Parser_c.TOBrace _, Min _,_,_) as t1)::
-      (T2(Parser_c.TCommentNewline _,_,_,_) as t2)::xs ->
-      C2("\n", None)::adjust_around_minus (t1::t2::xs)
-    | x::xs ->
-      x :: adjust_around_minus xs
-  and adjust_within_minus cp (* contains plus *) = function
-    | ((Fake2(_,Min adj1) | T2(_,Min adj1,_,_)) as t1)::xs ->
-      let not_minus = function T2(_,Min _,_,_) -> false | _ -> true in
-      let (not_minus_list,rest) = span not_minus xs in
-      t1 ::
-      (match rest with
-      | ((Fake2(_,Min adj2) | T2(_,Min adj2,_,_)) as t2)::xs ->
-	  let newcp =
-	    if List.exists context_newline not_minus_list
-	    then
-	      let (pre_minus_list,_) = span not_context_newline rest in
-	      List.exists is_plus pre_minus_list
-	    else cp in
-          let different_blocks =
-            (* If the two minus tokens are not part of the same rule application
-             * then we want to keep the tokens in between them *)
-            match xs with
-            | Cocci2 _ :: _ ->
-              (* If we have a plus before (`cp`) and after (`Cocci2`) newlines
-               * then they belong to different rule applications because plus
-               * tokens are always attached to the first item of the minus
-               * list. Thus, we want to keep the newline in between them.
-               *
-               * Note: using `exists` instead of `for_all` accounts for
-               * cases where trailing spaces and comments exist in the input.
-               * I am unsure if we want to actually keep the potential comments
-               * and trailing spaces because they could be related to the
-               * deleted code. Something that could be done is to simply replace
-               * the not_minus_list with a single newline token if we choose to
-               * get rid of them *)
-                cp && List.exists is_newline not_minus_list
-            | _ ->
-              (* If the two tokens are not adjacent then they are not part of
-               * the same minus block. Adjacency is determined from the matched
-               * pattern (rule), making it unable to distinguish two contiguous
-               * applications of the same rule, hence the necessary above case *)
-                not (common_adj adj1 adj2)
-          in
-
-
-        if not different_blocks
-            || (not cp && List.for_all is_whitespace_or_fake not_minus_list)
-        then
-          (List.map (set_minus_comment_or_plus adj1) not_minus_list)
-          @ (adjust_within_minus (cp || newcp) (t2::xs))
-        else
-          not_minus_list
-	  @ (adjust_within_minus newcp (t2::xs))
-      | _ ->
-        if cp
-        then xs
-        else
-          (* remove spaces after removed stuff, eg a comma after a
-          function argument *)
-          (let (spaces,rest) = span is_space xs in
-          (List.map (set_minus_comment_or_plus adj1) spaces)
-          @ rest)
-      )
-    | xs -> failwith "should always start with minus"
-  and drop_trailing_plus minus_list rest =
-    let rec loop acc = function
-	x::xs ->
-	  if is_plus x
-	  then loop (x::acc) xs
-	  else
-	    if is_newline x
-	    then (List.rev (x::xs), acc@rest)
-	    else (minus_list,rest) (*do nothing if the + code is not after nl*)
-      | _ -> failwith "not possible - always at least one - token" in
-    loop [] (List.rev minus_list)
-  and span_not_context xs =
-   (* like span not_context xs, but have to parse ifdefs *)
-   let rec loop seen_ifdefs = function
-       [] -> (0,[],[])
-     | ((T2(Parser_c.TCommentCpp (Token_c.CppIfDirective ifd, _),_,_,_)) as x)
-       ::xs when not_context x ->
-	 let fail _ = (0,[],x::xs) in
-	 (match ifd with
-	   Token_c.IfDef | Token_c.IfDef0 ->
-	     let (seen_end,ok,rest) = loop (seen_ifdefs+1) xs in
-	     if seen_end > 0
-	     then (seen_end-1,x::ok,rest)
-	     else fail()
-	 | Token_c.Else ->
-	     if seen_ifdefs > 0
-	     then
-	       let (seen_end,ok,rest) = loop seen_ifdefs xs in
-	       if seen_end > 0
-	       then (seen_end,x::ok,rest)
-	       else fail()
-	     else fail()
-	 | Token_c.Endif ->
-	     if seen_ifdefs > 0
-	     then
-	       let (seen_end,ok,rest) = loop (seen_ifdefs-1) xs in
-	       (seen_end+1,x::ok,rest)
-	     else fail()
-	 | Token_c.Other ->
-	     let (seen_end,ok,rest) = loop seen_ifdefs xs in
-	     (seen_end, x :: ok, rest))
-     | x :: xs ->
-	 if not_context x
-	 then
-	   let (seen_end,ok,rest) = loop seen_ifdefs xs in
-	   (seen_end,x::ok, rest)
-	 else (0,[],x::xs) in
-   let (_,ok,rest) = loop 0 xs in
-   (ok,rest)
-  and not_context = function
-    | (T2(_,Ctx,_,_) as x) -> is_minusable_comment x
-    | _ -> true
-  and not_context_newline = function
-    | T2(Parser_c.TCommentNewline _,Ctx,_,_) -> false
-    | _ -> true
-  and context_newline = function
-    | T2(Parser_c.TCommentNewline _,Ctx,_,_) -> true
-    | _ -> false
-  and is_plus = function
-    | C2 _ | Comma _ | Cocci2 _ -> true
-    | _ -> false in
+	let (space_or_plus,rest) =
+	  Common.span (fun x -> is_whitespace x || is_passed x || all_coccis x) xs in
+	let set_minus x = if not (all_coccis x) then set_minus_comment adj1 x else x in
+	(match rest with
+	  (Fake2(_,Min adj2) | T2(_,Min adj2,_,_))::xs2
+	  when common_adj adj1 adj2 ->
+	    t1 ::
+	    List.map set_minus space_or_plus @
+	    adjust_around_minus rest
+	| [] -> t1 :: List.map set_minus space_or_plus
+	| _ ->  t1 :: space_or_plus @ adjust_around_minus rest)
+    | x::xs -> x :: adjust_around_minus xs
+    | [] -> [] in
 
   let xs = adjust_around_minus xs in
 
   (* get rid of fake tok *)
   let xs = xs +> exclude is_fake2 in
 
-  (* this drops blank lines after a brace introduced by removing code *)
-  let minus_or_comment_nonl = function
-    | T2(_,Min adj,_,_) -> true
-    | T2(Parser_c.TCommentNewline _,_b,_i,_h) -> false
-    | x -> is_minusable_comment x in
+  let rec line_end_removed = function
+      x::rest when is_newline x ->
+	let onlyspaces x =
+	  is_whitespace x && not (is_newline x) && not (is_minus x) in
+	(* skip spaces *)
+	let (spaces,rest) = Common.span onlyspaces rest in
+	(* skip minus *)
+	let (minus_list,rest) =
+	  Common.span (fun x -> is_minus x && not (is_newline x)) rest in
+	if minus_list <> []
+	then
+	  (* skip more spaces *)
+	  let (prespaces,rest) = Common.span onlyspaces rest in
+	  let minusify =
+	    List.map (set_minus_comment ([],Ast_cocci.ALLMINUS)) in
+	  x :: spaces @ minus_list @ minusify prespaces @
+	  line_end_removed rest
+	else x :: spaces @ line_end_removed rest
+    | x::xs -> x :: line_end_removed xs
+    | [] -> [] in
 
+  let xs = List.rev(line_end_removed (List.rev xs)) in
+
+  (* drop trailing spaces, working forwards *)
+  let rec inner_region_removed = function
+      ((T2(_,Ctx,_,_)) as x) :: ((T2(_,Min _,_,_)) as y) :: rest ->
+        let (minus_list,rest) = Common.span is_minus (y::rest) in
+	let minusify =
+	  List.map (set_minus_comment ([],Ast_cocci.ALLMINUS)) in
+	let rest = inner_region_removed rest in
+	let (spaces,rest) =
+	  Common.span
+	    (fun x ->
+	      is_whitespace x && not(is_minus x) &&
+	      not(is_newline x))
+	    rest in
+	x :: minus_list @ minusify spaces @ rest
+    | x::xs -> x :: inner_region_removed xs
+    | [] -> [] in
+
+  let xs = inner_region_removed xs in
+
+  (* whole line removed,
+  drop initial newline and preceeding comments, input is reversed *)
+  let rec line_removed = function
+      ((T2(c,Ctx,_,_)) as x) :: rest when is_newline x ->
+	let (minus_list,rest) =
+	  Common.span
+	    (fun x -> is_space x || is_minus x)
+	    rest in
+	let contains_minus = List.exists is_minus minus_list in
+	if contains_minus
+	then
+	  let minusify =
+	    List.map (set_minus_comment ([],Ast_cocci.ALLMINUS)) in
+	  let rest = line_removed rest in
+	  match rest with
+	    ((T2(c,Ctx,_,_)) as y) :: _ when is_newline y ->
+	      let (spaces,rest) =
+		Common.span is_whitespace rest in
+	      let fwdspaces = List.rev spaces in
+	      let (keeper,todrop) =
+		Common.span (fun x -> not(is_newline x)) fwdspaces in
+	      let keeper = List.rev keeper in
+	      let todrop = List.rev todrop in
+	      x :: minusify minus_list @ minusify todrop @ keeper @ rest
+	  | [] -> x :: minusify minus_list
+	  | _ -> x :: minus_list @ line_removed rest
+	else x :: minus_list @ line_removed rest
+    | x:: xs -> x :: line_removed xs
+    | [] -> [] in
+
+  let xs = List.rev (line_removed (List.rev xs)) in
+
+  (* special case for the very beginning of the file that
+     has no preceeding newlines *)
+  let start_removed = function
+      ((T2(c,Min _,_,_) :: _) as xs) ->
+        let (minus_list,rest) = Common.span is_minus xs in
+	let minusify =
+	  List.map (set_minus_comment ([],Ast_cocci.ALLMINUS)) in
+	  let (spaces,rest) =
+	    Common.span
+	      (fun x ->
+		is_whitespace x && not(is_minus x) &&
+		not(is_newline x) && not(TH.is_eom c))
+	      rest in
+	  minus_list @ minusify spaces @ rest
+    | xs -> xs in
+
+  let xs = start_removed xs in
+
+  (* When we remove some lines at the beginning of a block, we should remove
+     all surrounding blank lines.  Likewise when we remove lines at the end
+     of a function *)
+  let obrace = function
+      (T2(t,Ctx,_,_)) as x -> str_of_token2 x = "{"
+    | _ -> false in
+
+  (* remove newly blank lines *)
   let rec adjust_after_brace = function
-    | [] -> []
-    | ((T2(_,Ctx,_,_)) as x)::((T2(_,Min adj,_,_)::_) as xs)
-      when str_of_token2 x = "{" ->
-      let (between_minus,rest) = span minus_or_comment_nonl xs in
-      let (newlines,rest) = span is_noncomment_whitespace rest in
-
-      let (drop_newlines,last_newline) =
-        let rec loop = function
-          | [] -> ([],[])
-          | ((T2(Parser_c.TCommentNewline _,_b,_i,_h)) as x) :: rest ->
-            (List.rev rest,[x])
-          | x::xs ->
-            let (drop_newlines,last_newline) = loop xs in
-            (drop_newlines,x::last_newline) in
-        loop (List.rev newlines) in
-      x :: between_minus
-         @ List.map (set_minus_comment adj) drop_newlines
-         @ last_newline
-         @ adjust_after_brace rest
-    | x::xs -> x :: (adjust_after_brace xs) in
+      x::xs when obrace x ->
+	(* keep initial spaces and minus code *)
+	let (spaces,rest) =
+	  Common.span
+	    (fun tok -> not(is_minus tok) && (is_newline tok || is_comment_or_space tok))
+	    xs in
+	let (remline,rest) = Common.span is_minus rest in
+	let front = spaces @ remline in
+	(match rest with
+	  (T2 (Parser_c.TCommentNewline _,Ctx,_i,_h)) :: _ when remline <> [] ->
+	    let (newlines,rest) =
+	      Common.span (fun x -> not (is_minus x) && is_newline x) rest in
+	    (match List.rev newlines with
+	      firstnewline::restnewlines ->
+		let newlines =
+		  List.rev(firstnewline :: List.map (set_minus_comment ([],Ast_cocci.ALLMINUS)) restnewlines) in
+		x :: front @ newlines @ (adjust_after_brace rest)
+	    | _ -> failwith "not possible")
+	| _ -> x :: front @ adjust_after_brace rest)
+    | x::xs -> x :: adjust_after_brace xs
+    | [] -> [] in
 
   let xs = adjust_after_brace xs in
 
   (* search backwards from context } over spaces until reaching a newline.
-  then go back over all minus code until reaching some context or + code.
-  get rid of all intervening spaces, newlines, and comments that are alone
-  on a line. input is reversed *)
+     then go back over all minus code until reaching some context or + code.
+     get rid of all intervening spaces, newlines, and comments that are alone
+     on a line. input is reversed *)
 
-  let rec span_minus_or_comment_nocpp xs =
-    let (pre,rest) = span (function x -> not(is_newline x)) xs in
-    if List.for_all minus_or_comment_nocpp pre
-    then
-      match rest with
-	((T2 (Parser_c.TCommentNewline _,(Min _|Ctx),_i,_h)) as x)::rest ->
-	  let (spaces,rest) = span_minus_or_comment_nocpp rest in
-	  (pre@x::spaces,rest)
-      | _ -> ([],xs)
-    else ([],xs) in
+  let cbrace = function
+      (T2(t,Ctx,_,_)) as x -> str_of_token2 x = "}"
+    | _ -> false in
+
+  (* remove newly blank lines *)
+  let entirely_removed xs =
+    let (minlines,xs) = Common.span is_minus xs in
+    minlines <> [] &&
+    (match xs with
+      (T2 (Parser_c.TCommentNewline _,_,_i,_h))::_ -> true
+    | _ -> false) in
 
   let rec adjust_before_brace = function
-    | [] -> []
-    | ((T2(t,Ctx,_,_)) as x)::xs
-      when str_of_token2 x = "}" || is_newline_or_comment x ->
-      let (outer_spaces,rest) = span is_space xs in
-      x :: outer_spaces @
-      (match rest with
-      | ((T2 (Parser_c.TCommentNewline _,Ctx,_i,_h)) as h) ::
-        (* the rest of this code is the same as from_newline below
-        but merging them seems to be error prone... *)
-        ((T2 (t, Min adj, idx, hint)) as m) :: rest ->
-        let (spaces,rest) = span_minus_or_comment_nocpp rest in
-        h :: m ::
-        (List.map (set_minus_comment adj) spaces) @
-        (adjust_before_brace rest)
-      | _ -> adjust_before_brace rest
-      )
-    | x::xs -> x :: (adjust_before_brace xs) in
+      x::xs when cbrace x ->
+	(* collect trailing newlines *)
+	let (trailing,before) =
+	  Common.span (fun x -> not(is_minus x) && is_newline x) xs in
+	if entirely_removed before
+	then
+	  match trailing with
+	    keep::negate ->
+	      let trailing =
+		keep :: List.map (set_minus_comment ([],Ast_cocci.ALLMINUS)) negate in
+	      x :: trailing @ (adjust_before_brace before)
+	  | _ -> x :: trailing @ (adjust_before_brace before)
+	else x :: trailing @ (adjust_before_brace before)
+    | x::xs -> x :: adjust_before_brace xs
+    | [] -> [] in
 
-  let from_newline = function
-    | ((T2 (t, Min adj, idx, hint)) as m) :: rest ->
-      let (spaces,rest) = span_minus_or_comment_nocpp rest in
-      m ::
-      (List.map (set_minus_comment adj) spaces) @
-      (adjust_before_brace rest)
-    | ((T2 (t0,Ctx, idx0,h0)) as m0) ::
-      ((T2 (t,Min adj,idx,h)) as m) :: rest
-      when TH.str_of_tok t0 = "" ->
-      (* This is for the case of a #define that is completely deleted,
-      because a #define has a strange EOL token at the end.
-      We hope there i no other kind of token that is represented by
-      "", but it seems like changing the kind of token might break
-      the end of entity recognition in the C parser.
-      See parsing_hacks.ml *)
-      let (spaces,rest) = span_minus_or_comment_nocpp rest in
-      m0 :: m ::
-      (List.map (set_minus_comment adj) spaces) @
-      (adjust_before_brace rest)
-    | rest -> adjust_before_brace rest in
+  let revxs = adjust_before_brace (List.rev xs) in
 
-  let xs = List.rev (from_newline (List.rev xs)) in
+  (* remove all blank lines before a removed newline *)
+  let rec from_inner_newline = function
+    | ((T2 (Parser_c.TCommentNewline _,Min adj,_i,_h)) as m) :: rest ->
+	let (spaces,rest) =
+	  Common.span (fun x -> is_newline x || is_minusable_comment_nocpp x) rest in
+	let (keepers,spaces) =
+	  Common.span (fun x -> not(is_newline x)) (List.rev spaces) in
+	let keepers = List.rev keepers in
+	let spaces = List.rev spaces in
+	m ::
+	(List.map (set_minus_comment adj) spaces) @
+	keepers @ (from_inner_newline rest)
+    | x::rest -> x :: from_inner_newline rest
+    | [] -> [] in
+
+  let xs = List.rev (from_inner_newline revxs) in
+
+  (* when something is entirely removed, remove the starting newlines *)
+  let remove_starting_newlines xs =
+    (* before is comments trailing from the previous function *)
+    let (before,xs) =
+      Common.span (fun x -> not(is_newline x)) xs in
+    let is_nothing = function (* trailing character in a #define *)
+	T2 (t0,Ctx, idx0,h0) -> TH.str_of_tok t0 = ""
+      | _ -> false in
+    if List.for_all (fun x -> is_minus x || is_newline x || is_nothing x || is_minusable_comment_nocpp x) xs
+    then before @ List.map (set_minus_comment ([],Ast_cocci.ALLMINUS)) xs
+    else before @ xs in
+
+  let xs = remove_starting_newlines xs in
 
   let cleanup_ifdefs toks =
     (* TODO: these functions are horrid, but using tokens caused circularity *)
@@ -1124,6 +1068,7 @@ let check_danger toks =
     | (T2(tok,Ctx,_,_)) as x ->
 	TH.str_of_tok tok = "," || is_whitespace x
     | Fake2(info,_) -> true
+    | C2 _ | Cocci2 _ -> true (* ignore added code *)
     | x -> false in
   let rec undanger_untouched toks =
     (* check that each entry before or after a comma contains at least
@@ -1223,11 +1168,12 @@ let check_danger toks =
   let unminus_danger_end = function
       T2(tok,Min _,a,b) -> T2(tok,Ctx,a,b)
     | x -> x in
-  let reminus_danger_end = function
+  let reminus_danger_end m = function
       (* remove space inside a danger that can be removed, but is not
-	 allminus, because some code is attached to the outside of the ; *)
-      T2(Parser_c.TCommentSpace _,Ctx,a,b) -> false (* should only be spaces *)
-    | x -> true in
+	 allminus, because some code is attached ; *)
+      (T2(tok,Ctx,a,b)) as t when is_whitespace t ->
+	T2(tok,Min m,a,b)
+    | t -> t in
   let rec search_danger = function
       [] -> []
     | x::xs ->
@@ -1241,8 +1187,17 @@ let check_danger toks =
 		    if List.for_all removed_or_comma (de::danger)
 			(* everything removed *)
 		    then
-		      (* drop spaces *)
-		      (List.filter reminus_danger_end danger)
+		      (* drop spaces and final newline *)
+		      let m =
+			match de with
+			  T2(tok,Min m,a,b) -> m
+			| _ -> failwith "should be min" in
+		      let (nl,rest) =
+			match rest with
+			  ((T2(tok,Ctx,a,b)) as t)::rest when is_newline t ->
+			    ([T2(tok,Min m,a,b)],rest)
+			| _ -> ([],rest) in
+		      (List.map (reminus_danger_end m) danger)
 		      @ de :: (search_danger rest)
 		    else if undanger_untouched (danger@[de])
 			(* nothing removed, type changed *)
@@ -1267,9 +1222,11 @@ let check_danger toks =
 (* // should not be followed by a non-newline existing token *)
 let fix_slash_slash toks =
   let rec loop acc = function
-      ((Cocci2 _) as t0)::((T2 _) as t1)::rest
-      when is_slash_slash t0 && not (is_newline t1) ->
-	loop (t1 :: (C2("\n",None)) :: t0 :: acc) rest
+      t0::rest when is_slash_slash t0 ->
+	(match Common.drop_while is_minus rest with
+	  [] -> loop (t0::acc) rest
+	| t1::_ when existing_or_added_newline t1 -> loop (t0::acc) rest
+	| _ -> loop (C2("\n",None)::(t0::acc)) rest)
     | x::xs -> loop (x::acc) xs
     | [] -> List.rev acc in
   loop [] toks
@@ -1288,36 +1245,39 @@ let paren_then_brace toks =
       x :: search_paren (search_plus xs)
     | x::xs -> x :: search_paren xs
   and search_plus xs =
-    let (spaces, rest) = span is_safe_comment_or_space xs in
+    let (spaces, rest) = span generated_newline_space_or_min xs in
     match rest with
-      T2(Parser_c.TComment _,_,_,_)::_ ->
-	(* must be unsafe, ie //, moving brace up puts it under comment *)
-	xs
-    | _ ->
-	let (nls, rest) = span is_newline_space_or_minus rest in
-	let after =
-	  match List.rev spaces with
-	    [] -> [(C2 (" ",None))]
-	  | T2(Parser_c.TComment _,Ctx,_i,_h)::_ -> [(C2 (" ",None))]
-	  | _ ->
-	      if List.exists (function T2(_,Ctx,_,_) -> true | _ -> false)
-		  spaces
-	      then [] (* use existing trailing spaces *)
-	      else [(C2 (" ",None))] in
-	match rest with
-	  (* move the brace up to the previous line *)
-	| ((Cocci2("{",_,_,_,_)) as x) :: ((Cocci2 ("\n",_,_,_,_)) as a) ::
-	  rest ->
-	    (* use what was there already, if available *)
-            let nls =
-              match nls with
-              | [] -> [a]
-              | T2(Parser_c.TOBrace _, _, _, _)::_ -> a::nls
-              | _ -> nls
-            in
-	    spaces @ after @ x :: nls @ rest
-	| _ -> xs in
+    | ((Cocci2("{",_,_,_,_)) as x) :: ((Cocci2 (s,_,_,_,_)) as a) :: after
+      when s <> "" && String.get s 0 = '\n' ->
+	(* move the brace up to the previous line *)
+	(* if there is a newline with indentation just before the {,
+	   then we want to move the { before that, to benefit from the
+	   correct indentation *)
+	(match Common.drop_while is_minus (List.rev spaces) with
+	  [] -> (C2 (" ",None)) :: rest
+	| t1 :: _ ->
+	    if existing_or_added_newline t1
+	    then (C2 (" ",None)) :: x :: spaces @ after (* don't need a *)
+	    else (C2 (" ",None)) :: x :: a :: spaces @ after)
+    | _ -> xs in
   search_paren toks
+
+let newline_before_else toks =
+  let rec loop = function (* reversed toks *)
+      ((Cocci2("else",ln,lcol,rcol,hint)) as e)::rest ->
+	let (minus_space_list,rest) =
+	  Common.span (fun x -> is_minus x || is_space x) rest in
+	(match rest with
+	  (T2(Parser_c.TCommentNewline _,Ctx,_,_)) :: _ ->
+	    e :: minus_space_list @ loop rest
+	| (T2(Parser_c.TCBrace _,Ctx,_,_)) :: _ ->
+	    e :: minus_space_list @ loop rest
+	| ((T2 _) as x) :: rest ->
+	    e :: minus_space_list @ (C2("\n",None)) :: x :: loop rest
+	| _ -> e :: minus_space_list @ loop rest)
+    | x :: xs -> x :: loop xs
+    | [] -> [] in
+  List.rev(loop(List.rev toks))
 
 let is_ident_like s = s ==~ regexp_alpha
 let is_int_like s = s ==~ regexp_int
@@ -1332,6 +1292,39 @@ let isop s =
 let space_after = function
     [] -> true
   | x::xs -> is_newline x || is_space x || is_added_whitespace x      
+
+(* comment2c2 includes comments/newlines/ifdefs after tokens, but
+we don't want them at the end of something.
+Find a noncomment C2 token followed by comment C2 tokens, followed
+by context T2 whitespace or Cocci2 whitespace *)
+let cleanup_comment_trailers toks =
+  let nonc2_whitespace toks =
+    let min_or_space t = is_minus t || is_space t in
+    match Common.drop_while min_or_space toks with
+      t::_ -> is_newline t || cocci2newline t
+    | _ -> false in
+  let c2whitespace = function
+      C2 (s,_) ->
+	s = ""
+      || List.mem (String.get s 0) ['\n';' ';'\t';'#']
+      || (String.length s > 1 && List.mem (String.sub s 0 2) ["//";"/*"])
+      | _ -> false in
+  let notnl = function
+      C2 (s,_) -> not(s <> "" && String.get s 0 = '\n')
+    | _ -> failwith "impossible" in
+  let rec loop acc = function
+      [] -> List.rev acc
+    | ((C2 _) as t)::xs when not(c2whitespace t) ->
+	let (ws,rest) = Common.span c2whitespace xs in
+	let (keep,drop) = Common.span notnl ws in
+	let ok = nonc2_whitespace rest in
+	if ok || drop = []
+	then loop ((List.rev (t :: keep)) @ acc) rest
+	else
+	  (* keep a newline *)
+	  loop ((List.rev (t :: (keep @ [List.hd drop]))) @ acc) rest
+    | x::xs -> loop (x::acc) xs in
+  loop [] toks
 
 let rec drop_space_at_endline = function
   | [] -> []
@@ -1812,6 +1805,12 @@ type info =
   | Label (* label is for a newline that should not be taken into account
 	     to compute indentation; it might be before a label, a #, or
 	     just an empty line *)
+
+let newlineNL = function
+    CtxNL _ -> true
+  | PlusNL _ -> true
+  | Label -> true
+  | _ -> false
 
 let print_info l =
   List.iter
@@ -2395,12 +2394,24 @@ let adjust_indentation xs =
 	      depthmin dmin inparens false in
 	  (out_tu,minmap,t::res)
       | (n,PlusNL(depth,inparens),t)::rest ->
-	  let (out_tu,minmap,res) =
-	    loop tabbing_unit past_minmap dmin depth rest in
-	  let newtok =
-	    plus_search_in_maps n depth inparens past_minmap minmap
-	      tabbing_unit t in
-	  (out_tu, minmap, newtok::res)
+	  let dont_touch = (* double newline *)
+	    let after_min =
+	      Common.drop_while (fun (_,_,t) -> is_minus t || is_space t) rest in
+	    match after_min with
+	      (_,t,_)::_ -> newlineNL t
+	    | _ -> false in
+	  if dont_touch
+	  then
+	    let (out_tu,minmap,res) =
+	      loop tabbing_unit past_minmap dmin dplus rest in
+	    (out_tu,minmap,t::res)
+	  else
+	    let (out_tu,minmap,res) =
+	      loop tabbing_unit past_minmap dmin depth rest in
+	    let newtok =
+	      plus_search_in_maps n depth inparens past_minmap minmap
+		tabbing_unit t in
+	    (out_tu, minmap, newtok::res)
       | (n,(Other _|Label),t)::rest ->
 	  let (out_tu,minmap,res) =
 	    loop tabbing_unit past_minmap dmin dplus rest in
@@ -2623,9 +2634,9 @@ let pp_program2 xs outfile  =
       | PPnormal ->
         (* now work on tokens *)
         (* phase1: just get all the tokens, all the information *)
-        assert(toks_e +> List.for_all (fun t ->
+        (*assert(toks_e +> List.for_all (fun t ->
           TH.is_origin t || TH.is_expanded t
-        ));
+        ));*)
         let toks = get_fakeInfo_and_tokens e toks_e in
         let toks = displace_fake_nodes toks in
         (* assert Origin;ExpandedTok;Faketok *)
@@ -2643,10 +2654,12 @@ let pp_program2 xs outfile  =
 	      (fun x -> is_expanded x || is_comma x || is_fake2 x || is_minus x)
           else
             begin
-              (* phase2: can now start to filter and adjust *)
+	      (* phase2: can now start to filter and adjust *)
+	      let toks = cleanup_comment_trailers toks in
 	      let toks = check_danger toks in
 	      let toks = fix_slash_slash toks in
-              let toks = paren_then_brace toks in
+	      let toks = paren_then_brace toks in
+	      let toks = newline_before_else toks in
 	      (* have to annotate droppable spaces early, so that can create
 		 the right minus and plus maps in adjust indentation.  For
 		 the same reason, cannot actually remove the minus tokens. *)

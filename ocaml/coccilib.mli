@@ -24,10 +24,12 @@ module Ast_c :
   sig
     type posl = int * int
     type virtual_position = Common.parse_info * int
+    type befaft =
+      Ast_c.befaft = Before | After (* reason for fake tok *)
     type parse_info =
       Ast_c.parse_info =
         OriginTok of Common.parse_info
-      | FakeTok of string * virtual_position
+      | FakeTok of string * virtual_position * befaft
       | ExpandedTok of Common.parse_info * virtual_position
       | AbstractLineTok of Common.parse_info
     type danger = Ast_c.danger = DangerStart | DangerEnd | Danger | NoDanger
@@ -50,7 +52,7 @@ module Ast_c :
       | CppConcatenatedName of string wrap wrap2 list
       | CppVariadicName of string wrap
       | CppIdentBuilder of string wrap * string wrap wrap2 list
-    and fullType = typeQualifier * typeC
+    and fullType = typeQualifier * attribute list * typeC
     and typeC = typeCbis wrap
     and typeCbis =
       Ast_c.typeCbis =
@@ -107,7 +109,7 @@ module Ast_c :
         FieldDeclList of fieldkind wrap2 list wrap
     and fieldkind =
       Ast_c.fieldkind =
-        Simple of name option * fullType
+        Simple of name option * fullType * attribute list
       | BitField of name option * fullType * info * constExpression
     and enumType = oneEnumType wrap2 list
     and oneEnumType = name * (info * constExpression) option
@@ -117,8 +119,6 @@ module Ast_c :
       p_namei : name option;
       p_register : bool wrap;
       p_type : fullType;
-      p_attr : attribute list;
-      p_midattr : attribute list;
       p_endattr : attribute list;
     }
     and typeQualifier = typeQualifierbis wrap
@@ -163,7 +163,7 @@ module Ast_c :
       | RecordPtAccess of expression * name
       | SizeOfExpr of expression
       | SizeOfType of fullType
-      | Cast of fullType * attribute list * expression
+      | Cast of fullType * expression
       | StatementExpr of compound wrap
       | Constructor of fullType * initialiser
       | ParenExpr of expression
@@ -307,10 +307,12 @@ module Ast_c :
       Ast_c.declaration =
         DeclList of onedecl wrap2 list wrap
       | MacroDecl of
-          (storagebis * string * argument wrap2 list * attribute list * bool)
+          (storagebis * attribute list * string *
+	     argument wrap2 list * attribute list * bool)
             wrap
       | MacroDeclInit of
-          (storagebis * string * argument wrap2 list * initialiser) wrap
+          (storagebis * attribute list * string *
+	     argument wrap2 list * attribute list * initialiser) wrap
     and onedecl =
       Ast_c.onedecl = {
       v_namei : (name * v_init) option;
@@ -319,7 +321,6 @@ module Ast_c :
       v_storage : storage;
       v_local : local_decl;
       v_attr : attribute list;
-      v_midattr : attribute list;
       v_endattr : attribute list;
     }
     and v_init =
@@ -340,6 +341,7 @@ module Ast_c :
       Ast_c.initialiserbis =
         InitExpr of expression
       | InitList of initialiser wrap2 list
+      | InitListNoBrace of initialiser wrap2 (* , *) list
       | InitDesignators of designator list * initialiser
       | InitFieldOld of string * initialiser
       | InitIndexOld of expression * initialiser
@@ -357,7 +359,6 @@ module Ast_c :
       f_storage : storage;
       f_constr_inherited: expression wrap2 list;
       f_body : compound;
-      f_attr : attribute list;
       f_endattr : attribute list;
       f_old_c_style : declaration list option;
     }
@@ -405,6 +406,7 @@ module Ast_c :
         DefineExpr of expression
       | DefineStmt of statement
       | DefineType of fullType
+      | DefineAttr of attribute list
       | DefineDoWhileZero of (statement * expression) wrap
       | DefineFunction of definition
       | DefineInit of initialiser
@@ -472,21 +474,21 @@ module Ast_c :
         MetaIdVal of string
       | MetaFuncVal of string
       | MetaLocalFuncVal of string
-      | MetaExprVal of expression * Ast_cocci.meta_name list * stripped
-      | MetaExprListVal of argument wrap2 list
-      | MetaParamVal of parameterType
-      | MetaParamListVal of parameterType wrap2 list
-      | MetaTypeVal of fullType
-      | MetaInitVal of initialiser
-      | MetaInitListVal of newlines * initialiser wrap2 list
+      | MetaExprVal of expression * expression * Ast_cocci.meta_name list * stripped
+      | MetaExprListVal of argument wrap2 list * argument wrap2 list
+      | MetaParamVal of parameterType * parameterType
+      | MetaParamListVal of parameterType wrap2 list * parameterType wrap2 list
+      | MetaTypeVal of fullType * fullType
+      | MetaInitVal of initialiser * initialiser
+      | MetaInitListVal of newlines * initialiser wrap2 list * initialiser wrap2 list
       | MetaDeclVal of declaration * declaration
-      | MetaFieldVal of field
-      | MetaFieldListVal of field list
+      | MetaFieldVal of field * field
+      | MetaFieldListVal of field list * field list
       | MetaStmtVal of statement * statement * stripped
-      | MetaStmtListVal of statement_sequencable list * stripped
+      | MetaStmtListVal of statement_sequencable list * statement_sequencable list * stripped
       | MetaDParamListVal of string wrap wrap2 list
       | MetaFmtVal of string_format
-      | MetaAttrArgVal of attr_arg
+      | MetaAttrArgVal of attr_arg * attr_arg
       | MetaFragListVal of string_fragment list
       | MetaAssignOpVal of assignOp
       | MetaBinaryOpVal of binaryOp
@@ -529,8 +531,7 @@ module Ast_c :
     val emptyComments : comments_around
     val noRelPos : unit -> include_rel_pos option ref
     val noInIfdef : unit -> bool ref
-    val no_virt_pos : Common.parse_info * int
-    val fakeInfo : 'a -> info
+    val fakeInfo : befaft -> info
     val noii : 'a list
     val noattr : 'a list
     val noi_content : (Common.filename * program) option
@@ -538,20 +539,20 @@ module Ast_c :
     val unwrap2 : 'a * 'b -> 'a
     val unwrap_expr : ('a * 'b) * 'c -> 'a
     val rewrap_expr : ('a * 'b) * 'c -> 'd -> ('d * 'b) * 'c
-    val unwrap_typeC : 'a * ('b * 'c) -> 'b
-    val rewrap_typeC : 'a * ('b * 'c) -> 'd -> 'a * ('d * 'c)
-    val unwrap_typeCbis : 'a * 'b -> 'a
+    val unwrap_typeC : fullType -> typeCbis
+    val rewrap_typeC : fullType -> typeCbis -> fullType
+    val unwrap_typeCbis : typeC -> typeCbis
     val unwrap_st : 'a * 'b -> 'a
     val mk_e : 'a -> 'b -> ('a * ('c option * test) ref) * 'b
     val mk_e_bis : 'a -> 'b -> 'c -> ('a * 'b) * 'c
-    val mk_ty : 'a -> 'b -> (typeQualifierbis * 'c list) * ('a * 'b)
+    val mk_ty : 'a -> 'b -> (typeQualifierbis * 'c list) * attribute list * ('a * 'b)
     val mk_tybis : 'a -> 'b -> 'a * 'b
     val mk_st : 'a -> 'b -> 'a * 'b
     val get_ii_typeC_take_care : 'a * 'b -> 'b
     val get_ii_st_take_care : 'a * 'b -> 'b
     val get_ii_expr_take_care : 'a * 'b -> 'b
     val get_st_and_ii : 'a * 'b -> 'a * 'b
-    val get_ty_and_ii : 'a * ('b * 'c) -> 'a * ('b * 'c)
+    val get_ty_and_ii : 'a * attribute list * ('b * 'c) -> 'b * 'c
     val get_e_and_ii : 'a * 'b -> 'a * 'b
     val get_type_expr : ('a * 'b ref) * 'c -> 'b
     val set_type_expr : ('a * 'b ref) * 'c -> 'b -> unit
@@ -613,7 +614,7 @@ module Ast_c :
     val get_local_ii_of_expr_inlining_ii_of_name :
       (expressionbis * 'a) * il -> il
     val get_local_ii_of_tybis_inlining_ii_of_name : typeCbis * il -> il
-    val info_of_type : 'a * (typeCbis * il) -> parse_info option
+    val info_of_type : 'a * attribute list * (typeCbis * il) -> parse_info option
     val get_local_ii_of_st_inlining_ii_of_name :
       statementbis * info list -> info list
     val name_of_parameter : parameterType -> string option
@@ -715,6 +716,7 @@ module Parser_c :
       | TCCro of Ast_c.info
       | TDot of Ast_c.info
       | TComma of Ast_c.info
+      | TNoComma of Ast_c.info
       | TPtrOp of Ast_c.info
       | TInc of Ast_c.info
       | TDec of Ast_c.info
@@ -806,12 +808,10 @@ module Parser_c :
       | Trestrict of Ast_c.info
       | Tasm of Ast_c.info
       | Tattribute of Ast_c.info
-      | TMacroGccEndAttr of Ast_c.info
       | TattributeNoarg of Ast_c.info
       | Tinline of Ast_c.info
       | Ttypeof of Ast_c.info
       | TDefine of Ast_c.info
-      | TDefParamVariadic of (string * Ast_c.info)
       | TCppEscapedNewline of Ast_c.info
       | TCppConcatOp of Ast_c.info
       | TOParDefine of Ast_c.info
@@ -840,8 +840,6 @@ module Parser_c :
       | TCppDirectiveOther of Ast_c.info
       | TMacroAttr of (string * Ast_c.info)
       | TMacroAttrArgs of (string * Ast_c.info)
-      | TMacroEndAttr of (string * Ast_c.info)
-      | TMacroEndAttrArgs of (string * Ast_c.info)
       | TMacroStmt of (string * Ast_c.info)
       | TMacroIdStmt of (string * Ast_c.info)
       | TMacroIdentBuilder of (string * Ast_c.info)
@@ -863,8 +861,7 @@ module Parser_c :
       (Lexing.lexbuf -> token) -> Lexing.lexbuf -> Ast_c.statement
     val expr : (Lexing.lexbuf -> token) -> Lexing.lexbuf -> Ast_c.expression
     val type_name :
-      (Lexing.lexbuf -> token) -> Lexing.lexbuf ->
-      Ast_c.attribute list * Ast_c.fullType
+      (Lexing.lexbuf -> token) -> Lexing.lexbuf -> Ast_c.fullType
   end
 module Lexer_c :
   sig
@@ -896,7 +893,7 @@ module Lexer_c :
   end
 module Pretty_print_c :
   sig
-    type type_with_ident = Ast_c.fullType -> (unit -> unit) -> (unit -> unit) -> unit
+    type type_with_ident = Ast_c.fullType -> (unit -> unit) -> unit
     type type_with_ident_rest = Ast_c.fullType -> (unit -> unit) -> unit
     type 'a printer = 'a -> unit
     type pretty_printers =
@@ -1178,7 +1175,6 @@ module Visitor_c :
       ktype : (Ast_c.fullType -> unit) * visitor_c -> Ast_c.fullType -> unit;
       kdecl :
         (Ast_c.declaration -> unit) * visitor_c -> Ast_c.declaration -> unit;
-      konedecl : (Ast_c.onedecl -> unit) * visitor_c -> Ast_c.onedecl -> unit;
       konedecl_opt : bool -> (Ast_c.onedecl -> unit) * visitor_c ->
 	Ast_c.onedecl -> unit;
       kparam :
@@ -2541,7 +2537,8 @@ module Ast_cocci :
         REPLACEMENT of 'a list list * count
       | NOREPLACEMENT
     and 'a mcode = 'a * info * mcodekind * meta_pos list
-    and adjacency = Ast_cocci.adjacency = ALLMINUS | ADJ of int
+    and adj = Ast_cocci.adj = { counter : int; mutable ender : bool; }
+    and adjacency = Ast_cocci.adjacency = ALLMINUS | ADJ of adj
     and mcodekind =
       Ast_cocci.mcodekind =
         MINUS of pos * int list * adjacency * anything replacement
@@ -2651,7 +2648,7 @@ module Ast_cocci :
       | ArrayAccess of expression * string mcode * expression * string mcode
       | RecordAccess of expression * string mcode * ident
       | RecordPtAccess of expression * string mcode * ident
-      | Cast of string mcode * fullType * attr list * string mcode * expression
+      | Cast of string mcode * fullType * string mcode * expression
       | SizeOfExpr of string mcode * expression
       | SizeOfType of string mcode * string mcode * fullType * string mcode
       | Delete of string mcode * expression
@@ -2790,7 +2787,7 @@ module Ast_cocci :
     and isWchar = Ast_cocci.isWchar = IsWchar | IsUchar | Isuchar | Isu8char | IsChar
     and base_fullType =
       Ast_cocci.base_fullType =
-        Type of bool * const_vol mcode list * typeC
+        Type of bool * cvattr list * typeC * cvattr list
       | AsType of fullType * fullType
       | DisjType of fullType list
       | ConjType of fullType list
@@ -2846,17 +2843,17 @@ module Ast_cocci :
     and const_vol = Ast_cocci.const_vol = Const | Volatile
     and base_declaration =
       Ast_cocci.base_declaration =
-        Init of storage mcode option * fullType * attr list * ident *
+        Init of storage mcode option * fullType * ident *
             attr list * string mcode * initialiser * string mcode
-      | UnInit of storage mcode option * fullType * attr list * ident *
+      | UnInit of storage mcode option * fullType * ident *
             attr list * string mcode
-      | FunProto of fninfo list * attr list * ident * string mcode * parameter_list *
+      | FunProto of fninfo list * ident * string mcode * parameter_list *
           (string mcode * string mcode) option * string mcode * string mcode
-      | TyDecl of fullType * attr list * string mcode
-      | MacroDecl of storage mcode option * ident * string mcode *
+      | TyDecl of fullType * string mcode
+      | MacroDecl of storage mcode option * attr list * ident * string mcode *
           expression dots * string mcode * attr list * string mcode
-      | MacroDeclInit of storage mcode option * ident * string mcode *
-          expression dots * string mcode * string mcode * initialiser *
+      | MacroDeclInit of storage mcode option * attr list * ident * string mcode *
+          expression dots * string mcode * attr list * string mcode * initialiser *
           string mcode
       | Typedef of string mcode * fullType * typeC * string mcode
       | DisjDecl of declaration list
@@ -2915,7 +2912,7 @@ module Ast_cocci :
     and initialiser = base_initialiser wrap
     and base_parameterTypeDef =
       Ast_cocci.base_parameterTypeDef =
-        Param of fullType * attr list * ident option * attr list
+        Param of fullType * ident option * attr list
       | MetaParam of meta_name mcode * constraints * keep_binding * inherited
       | MetaParamList of meta_name mcode * listlen * constraints *
           keep_binding * inherited
@@ -3012,7 +3009,10 @@ module Ast_cocci :
         FStorage of storage mcode
       | FType of fullType
       | FInline of string mcode
-      | FAttr of attr
+    and cvattr =
+      Ast_cocci.cvattr =
+	CV of const_vol mcode
+      | Attr of attr
     and base_attr =
       Ast_cocci.base_attr =
         Attribute of Ast_cocci.attr_arg
@@ -3252,7 +3252,7 @@ module Ast_cocci :
     val string_of_binaryOp : binaryOp -> string
     val string_of_sign : sign -> string
     val string_of_baseType : baseType -> string
-    val string_of_const_vol : const_vol list -> string
+    val string_of_const_vol : const_vol -> string
     val string_of_structUnion : structUnion -> string
     val string_of_typeC : typeC -> string
     val string_of_fullType : fullType -> string
@@ -3352,10 +3352,9 @@ module Ast0_cocci :
       strings_after : (Ast_cocci.added_string * position_info) list;
       isSymbolIdent : bool;
     }
-    type adjacency = int
-    type fake_mcode = info * mcodekind * adjacency
+    type fake_mcode = info * mcodekind * Ast_cocci.adj
     type 'a mcode =
-        'a * arity * info * mcodekind * anything list ref * adjacency
+        'a * arity * info * mcodekind * anything list ref * Ast_cocci.adj
     and 'a wrap =
       'a Ast0_cocci.wrap = {
       node : 'a;
@@ -3410,7 +3409,7 @@ module Ast0_cocci :
       | ArrayAccess of expression * string mcode * expression * string mcode
       | RecordAccess of expression * string mcode * ident
       | RecordPtAccess of expression * string mcode * ident
-      | Cast of string mcode * typeC * attr list * string mcode * expression
+      | Cast of string mcode * typeC * string mcode * expression
       | SizeOfExpr of string mcode * expression
       | SizeOfType of string mcode * string mcode * typeC * string mcode
       | Delete of string mcode * expression
@@ -3472,7 +3471,7 @@ module Ast0_cocci :
     and binaryOp = base_binaryOp wrap
     and base_typeC =
       Ast0_cocci.base_typeC =
-        ConstVol of Ast_cocci.const_vol mcode list * typeC
+        ConstVol of cvattr list * typeC * cvattr list
       | BaseType of Ast_cocci.baseType * string mcode list
       | Signed of Ast_cocci.sign mcode * typeC option
       | Pointer of typeC * string mcode
@@ -3503,17 +3502,17 @@ module Ast0_cocci :
       Ast0_cocci.base_declaration =
         MetaDecl of Ast_cocci.meta_name mcode * constraints * pure
       | AsDecl of declaration * declaration
-      | Init of Ast_cocci.storage mcode option * typeC * attr list * ident *
+      | Init of Ast_cocci.storage mcode option * typeC * ident *
           attr list * string mcode * initialiser * string mcode
-      | UnInit of Ast_cocci.storage mcode option * typeC * attr list * ident *
+      | UnInit of Ast_cocci.storage mcode option * typeC * ident *
           attr list * string mcode
-      | FunProto of fninfo list * attr list * ident * string mcode * parameter_list *
+      | FunProto of fninfo list * ident * string mcode * parameter_list *
           (string mcode * string mcode) option * string mcode * string mcode
-      | TyDecl of typeC * attr list * string mcode
-      | MacroDecl of Ast_cocci.storage mcode option * ident * string mcode *
+      | TyDecl of typeC * string mcode
+      | MacroDecl of Ast_cocci.storage mcode option * attr list * ident * string mcode *
           expression dots * string mcode * attr list * string mcode
-      | MacroDeclInit of Ast_cocci.storage mcode option * ident *
-          string mcode * expression dots * string mcode * string mcode *
+      | MacroDeclInit of Ast_cocci.storage mcode option * attr list * ident *
+          string mcode * expression dots * string mcode * attr list * string mcode *
           initialiser * string mcode
       | Typedef of string mcode * typeC * typeC * string mcode
       | DisjDecl of string mcode * declaration list * string mcode list *
@@ -3567,7 +3566,7 @@ module Ast0_cocci :
     and initialiser_list = initialiser dots
     and base_parameterTypeDef =
       Ast0_cocci.base_parameterTypeDef =
-        Param of typeC * attr list * ident option * attr list
+        Param of typeC * ident option * attr list
       | MetaParam of Ast_cocci.meta_name mcode * constraints * pure
       | MetaParamList of Ast_cocci.meta_name mcode * listlen * constraints *
           pure
@@ -3665,7 +3664,10 @@ module Ast0_cocci :
         FStorage of Ast_cocci.storage mcode
       | FType of typeC
       | FInline of string mcode
-      | FAttr of attr
+    and cvattr =
+      Ast0_cocci.cvattr =
+	CV of Ast_cocci.const_vol mcode
+      | Attr of attr
     and base_attr =
       Ast0_cocci.base_attr =
         Attribute of Ast0_cocci.attr_arg

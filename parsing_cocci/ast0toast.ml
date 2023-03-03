@@ -439,10 +439,9 @@ and expression e =
 	Ast.RecordAccess(expression exp,mcode pt,ident field)
     | Ast0.RecordPtAccess(exp,ar,field) ->
 	Ast.RecordPtAccess(expression exp,mcode ar,ident field)
-    | Ast0.Cast(lp,ty,attr,rp,exp) ->
+    | Ast0.Cast(lp,ty,rp,exp) ->
 	let allminus = check_allminus.VT0.combiner_rec_expression e in
-	let attr = List.map attribute attr in
-	Ast.Cast(mcode lp,typeC allminus ty,attr,mcode rp,expression exp)
+	Ast.Cast(mcode lp,typeC allminus ty,mcode rp,expression exp)
     | Ast0.SizeOfExpr(szf,exp) ->
 	Ast.SizeOfExpr(mcode szf,expression exp)
     | Ast0.SizeOfType(szf,lp,ty,rp) ->
@@ -561,7 +560,10 @@ and rewrap_iso t t1 = rewrap t (do_isos (Ast0.get_iso t)) t1
 and typeC allminus t =
   rewrap t (do_isos (Ast0.get_iso t))
     (match Ast0.unwrap t with
-      Ast0.ConstVol(cv,ty) ->
+      Ast0.ConstVol(cvbefore,ty,cvafter) ->
+	let do_cvattr = function
+	    Ast0.CV cv -> Ast.CV (mcode cv)
+	  | Ast0.Attr attr -> Ast.Attr(attribute attr) in
 	let rec collect_disjs t =
 	  match Ast0.unwrap t with
 	    Ast0.DisjType(_,types,_,_) ->
@@ -573,8 +575,9 @@ and typeC allminus t =
 	  List.map
 	    (function ty ->
 	      Ast.Type
-		(allminus, List.map mcode cv,
-		 rewrap_iso ty (base_typeC allminus ty)))
+		(allminus, List.map do_cvattr cvbefore,
+		 rewrap_iso ty (base_typeC allminus ty),
+		 List.map do_cvattr cvafter))
 	    (collect_disjs ty) in
 	(* one could worry that isos are lost because we flatten the
 	   disjunctions.  but there should not be isos on the disjunctions
@@ -589,7 +592,7 @@ and typeC allminus t =
     | Ast0.StructUnionDef(_,_,_,_) | Ast0.EnumDef(_,_,_,_,_)
     | Ast0.TypeOfExpr(_,_,_,_) | Ast0.TypeOfType(_,_,_,_)
     | Ast0.TypeName(_) | Ast0.AutoType(_) | Ast0.MetaType(_,_,_) ->
-        Ast.Type(allminus,[],rewrap t no_isos (base_typeC allminus t))
+        Ast.Type(allminus,[],rewrap t no_isos (base_typeC allminus t),[])
     | Ast0.DisjType(_,types,_,_) ->
 	Ast.DisjType(List.map (typeC allminus) types)
     | Ast0.ConjType(_,types,_,_) ->
@@ -652,26 +655,23 @@ and declaration d =
 	Ast.MetaDecl(mcode name,constraints cstr,unitary,false)
     | Ast0.AsDecl(decl,asdecl) ->
 	Ast.AsDecl(declaration decl,declaration asdecl)
-    | Ast0.Init(stg,ty,midattr,id,endattr,eq,ini,sem) ->
+    | Ast0.Init(stg,ty,id,endattr,eq,ini,sem) ->
 	let allminus = check_allminus.VT0.combiner_rec_declaration d in
 	let stg = get_option mcode stg in
 	let ty = typeC allminus ty in
 	let id = ident id in
-	let midattr = List.map attribute midattr in
 	let endattr = List.map attribute endattr in
 	let eq = mcode eq in
 	let ini = initialiser ini in
 	let sem = mcode sem in
-	Ast.Init(stg,ty,midattr,id,endattr,eq,ini,sem)
-    | Ast0.UnInit(stg,ty,midattr,id,endattr,sem) ->
+	Ast.Init(stg,ty,id,endattr,eq,ini,sem)
+    | Ast0.UnInit(stg,ty,id,endattr,sem) ->
 	let allminus = check_allminus.VT0.combiner_rec_declaration d in
-	let midattr = List.map attribute midattr in
 	let endattr = List.map attribute endattr in
-	Ast.UnInit(get_option mcode stg,typeC allminus ty,midattr,ident id,endattr,
+	Ast.UnInit(get_option mcode stg,typeC allminus ty,ident id,endattr,
 		   mcode sem)
-    | Ast0.FunProto(fi,attr,name,lp,params,va,rp,sem) ->
+    | Ast0.FunProto(fi,name,lp,params,va,rp,sem) ->
 	  let fi = List.map fninfo fi in
-          let attr = List.map attribute attr in
 	  let name = ident name in
 	  let lp = mcode lp in
 	  let params = parameter_list params in
@@ -680,37 +680,39 @@ and declaration d =
             | Some (comma,ellipsis) -> Some(mcode comma,mcode ellipsis) in
 	  let rp = mcode rp in
 	  let sem = mcode sem in
-	  Ast.FunProto(fi,attr,name,lp,params,va,rp,sem)
-    | Ast0.MacroDecl(stg,name,lp,args,rp,attr,sem) ->
+	  Ast.FunProto(fi,name,lp,params,va,rp,sem)
+    | Ast0.MacroDecl(stg,preattr,name,lp,args,rp,attr,sem) ->
 	(* this would seem to need allminus... *)
 	let stg = get_option mcode stg in
+	let preattr = List.map attribute preattr in
 	let name = ident name in
 	let lp = mcode lp in
 	let args = dots expression args in
 	let rp = mcode rp in
 	let attr = List.map attribute attr in
 	let sem = mcode sem in
-	Ast.MacroDecl(stg,name,lp,args,rp,attr,sem)
-    | Ast0.MacroDeclInit(stg,name,lp,args,rp,eq,ini,sem) ->
+	Ast.MacroDecl(stg,preattr,name,lp,args,rp,attr,sem)
+    | Ast0.MacroDeclInit(stg,preattr,name,lp,args,rp,attr,eq,ini,sem) ->
 	(* this would seem to need allminus... *)
 	let stg = get_option mcode stg in
+	let preattr = List.map attribute preattr in
 	let name = ident name in
 	let lp = mcode lp in
 	let args = dots expression args in
 	let rp = mcode rp in
+	let attr = List.map attribute attr in
 	let eq = mcode eq in
 	let ini = initialiser ini in
 	let sem = mcode sem in
-	Ast.MacroDeclInit(stg,name,lp,args,rp,eq,ini,sem)
-    | Ast0.TyDecl(ty,attr,sem) ->
+	Ast.MacroDeclInit(stg,preattr,name,lp,args,rp,attr,eq,ini,sem)
+    | Ast0.TyDecl(ty,sem) ->
 	let allminus = check_allminus.VT0.combiner_rec_declaration d in
-	let attr = List.map attribute attr in
-	Ast.TyDecl(typeC allminus ty,attr,mcode sem)
+	Ast.TyDecl(typeC allminus ty,mcode sem)
     | Ast0.Typedef(stg,ty,id,sem) ->
 	let allminus = check_allminus.VT0.combiner_rec_declaration d in
 	let id = typeC allminus id in
 	(match Ast.unwrap id with
-          Ast.Type(_,[],id) -> (* only MetaType or Id *)
+          Ast.Type(_,[],id,[]) -> (* only MetaType or Id *)
 	    Ast.Typedef(mcode stg,typeC allminus ty,id,mcode sem)
 	| _ -> failwith "bad typedef")
     | Ast0.DisjDecl(_,decls,_,_) -> Ast.DisjDecl(List.map declaration decls)
@@ -888,9 +890,9 @@ and designator = function
 and parameterTypeDef p =
   rewrap p no_isos
     (match Ast0.unwrap p with
-      Ast0.Param(ty,midattr,id,attr) ->
+      Ast0.Param(ty,id,attr) ->
 	let allminus = check_allminus.VT0.combiner_rec_parameter p in
-	Ast.Param(typeC allminus ty,List.map attribute midattr,get_option ident id,List.map attribute attr)
+	Ast.Param(typeC allminus ty,get_option ident id,List.map attribute attr)
     | Ast0.MetaParam(name,cstr,_) ->
 	Ast.MetaParam(mcode name,constraints cstr,unitary,false)
     | Ast0.MetaParamList(name,lenname,cstr,_) ->
@@ -1231,7 +1233,6 @@ and fninfo = function
     Ast0.FStorage(stg) -> Ast.FStorage(mcode stg)
   | Ast0.FType(ty) -> Ast.FType(typeC false ty)
   | Ast0.FInline(inline) -> Ast.FInline(mcode inline)
-  | Ast0.FAttr(attr) -> Ast.FAttr(attribute attr)
 
 and attribute a =
   rewrap a no_isos

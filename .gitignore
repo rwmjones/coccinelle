@@ -87,6 +87,9 @@ description-pak
 /bundles/stdcompat/stdcompat-current/stdcompat.h
 /bundles/stdcompat/stdcompat-current/stdcompat__stubs.c
 /bundles/stdcompat/stdcompat.h
+/bundles/parmap/parmap/src/parmap_compat.ml
+/bundles/parmap/setcore_stubs.h.in
+/bundles/parmap/configure
 
 /setup/libtool.m4
 /setup/ltmain.sh

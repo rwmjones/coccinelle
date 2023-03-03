@@ -355,10 +355,7 @@ let mkassign op lexbuf =
 
 let spinit _ = (* per semantic patch *)
   Hashtbl.clear Data.non_local_script_constraints;
-  D.type_names := [];
-  D.attr_names := [];
-  D.iterator_names := [];
-  D.declarer_names := []
+  Data.clear_special_names()
 
 let init _ = (* per file, first .cocci then iso *)
   line := 1;
@@ -535,18 +532,12 @@ let init _ = (* per file, first .cocci then iso *)
   Data.add_type_name :=
     (function name ->
       let fn clt = TTypeId(name,clt) in
-      (if not (List.mem name !D.type_names)
-      then D.type_names := name :: !D.type_names);
+      Data.add_special_name name Data.Type;
       Hashtbl.replace type_names name fn);
   Data.add_attribute :=
     (function name ->
-      let fn clt =
-	match clt with
-	  ((Data.PLUS | Data.PLUSPLUS),_,_,_,_,_,_,_,_,_) ->
-	    TDirective (Ast.Space name, clt)
-	| _ -> Tattr (name, clt) in
-      (if not (List.mem name !D.attr_names)
-      then D.attr_names := name :: !D.attr_names);
+      let fn clt = Tattr (name, clt) in
+      Data.add_special_name name Data.Attr;
       Hashtbl.replace attr_names name fn);
   Data.add_attribute_meta :=
     (fun name cstr pure ->
@@ -563,14 +554,12 @@ let init _ = (* per file, first .cocci then iso *)
   Data.add_declarer_name :=
     (function name ->
       let fn clt = TDeclarerId(name,clt) in
-      (if not (List.mem name !D.declarer_names)
-      then D.declarer_names := name :: !D.declarer_names);
+      Data.add_special_name name Data.Declarer;
       Hashtbl.replace declarer_names name fn);
   Data.add_iterator_name :=
     (function name ->
       let fn clt = TIteratorId(name,clt) in
-      (if not (List.mem name !D.iterator_names)
-      then D.iterator_names := name :: !D.iterator_names);
+      Data.add_special_name name Data.Iterator;
       Hashtbl.replace iterator_names name fn);
   Data.add_symbol_meta :=
     (function name ->

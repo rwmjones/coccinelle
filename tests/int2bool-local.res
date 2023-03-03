@@ -33,7 +33,6 @@ int nxny3() {
 
 int px4() {
 	bool x;
-	
 	x = false;
 	return 4;
 }
@@ -52,9 +51,7 @@ int nxny5() {
 
 int pxpy6() {
 	bool x;
-	
 	bool y;
-	
 
 	x = false;
 	y = true;

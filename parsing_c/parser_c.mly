@@ -132,13 +132,23 @@ let addTypeD     = function
        {v with typeD = (a,b, Some (BaseType (FloatType CDoubleComplex))),ii @ ii2}
 
   | ((Right3 t,ii),       ({typeD = ((a,b,Some x),ii2)} as v)) ->
-      let mktype t ii = (nQ,(t,ii)) in
+      let mktype t ii = (nQ,[],(t,ii)) in
+      let oldtype = Pretty_print_c.string_of_fullType (mktype x ii2) in
+      let newtype = Pretty_print_c.string_of_fullType (mktype t ii) in
+      let oldattr =
+	String.length oldtype > 2 && String.get oldtype 0 = '_' &&
+	String.get oldtype 1 = '_' in
+      let newattr =
+	String.length oldtype > 2 && String.get oldtype 0 = '_' &&
+	String.get oldtype 1 = '_' in
+      (if oldattr && not newattr
+      then Data.add_special_name oldtype Data.Attr
+      else if newattr && not oldattr
+      then Data.add_special_name newtype Data.Attr);
       computed_warning ii
 	(fun _ ->
-	  Printf.sprintf
-	    "two or more data types: dropping %s, keeping typeD %s\n"
-	    (Pretty_print_c.string_of_fullType (mktype t ii))
-	    (Pretty_print_c.string_of_fullType (mktype x ii2)))
+	  Printf.sprintf "two or more data types: dropping %s, keeping typeD %s\n"
+	    newtype oldtype)
 	v
   | ((Right3 t,ii),       ({typeD = ((a,b,None),ii2)} as v))   ->
       {v with typeD = (a,b, Some t),ii @ ii2}
@@ -169,12 +179,13 @@ let addQualifD (qu, ({qualifD = v} as x)) =
  * To understand the code, just look at the result (right part of the PM)
  * and go back.
  *)
-let (fixDeclSpecForDecl: decl -> (fullType * (storage wrap)))  = function
- {storageD = (st,iist);
+let (fixDeclSpecForDecl: (attribute list * decl) -> (fullType * (storage wrap)))  = function
+ (attrs,
+  {storageD = (st,iist);
   qualifD = (qu,iiq);
   typeD = (ty,iit);
   inlineD = (inline,iinl);
-  } ->
+  }) ->
    let ty',iit' =
    (match ty with
  | (None,None,None)       ->
@@ -182,7 +193,7 @@ let (fixDeclSpecForDecl: decl -> (fullType * (storage wrap)))  = function
       * offset.
       *)
      warning (iist@iiq@iit@iinl) "type defaults to 'int'"
-       (defaultInt, [fakeInfo fake_pi])
+       (defaultInt, [fakeAfterInfo()])
  | (None, None, Some t)   -> (t, iit)
 
  | (Some sign,   None, (None| Some (BaseType (IntType (Si (_,CInt))))))  ->
@@ -223,12 +234,11 @@ let (fixDeclSpecForDecl: decl -> (fullType * (storage wrap)))  = function
 
    )
    in
-   ((qu, iiq),
-   (ty', iit'))
-     ,((st, inline),iist @ iinl)
+   ((qu, iiq), attrs, (ty', iit')),
+   ((st, inline),iist @ iinl)
 
 
-let fixDeclSpecForParam = function ({storageD = (st,iist)} as r) ->
+let fixDeclSpecForParam = function ((attrs,{storageD = (st,iist)}) as r) ->
   let (qu_ty,_st) = fixDeclSpecForDecl r in
   match st with
   | (Sto Register) -> (qu_ty, true), iist
@@ -238,11 +248,11 @@ let fixDeclSpecForParam = function ({storageD = (st,iist)} as r) ->
         (Semantic ("storage class specified for parameter of function",
                   fake_pi))
 
-let fixDeclSpecForArg = function ({storageD = (st,iist)} as r) ->
+let fixDeclSpecForArg = function ((attrs,{storageD = (st,iist)}) as r) ->
   let (qu_ty,_st) = fixDeclSpecForDecl r in
   (qu_ty, st = Sto Register), iist
 
-let fixDeclSpecForMacro = function ({storageD = (st,iist)} as r) ->
+let fixDeclSpecForMacro = function ((attrs,{storageD = (st,iist)}) as r) ->
   let (qu_ty,_st) = fixDeclSpecForDecl r in
   match st with
   | NoSto -> qu_ty
@@ -251,6 +261,11 @@ let fixDeclSpecForMacro = function ({storageD = (st,iist)} as r) ->
         (Semantic ("storage class specified for macro type decl",
                   fake_pi))
 
+let fixDeclSpecForMacroDecl = function (attrs,d) ->
+  if d.typeD = nullDecl.typeD && d.qualifD = nullDecl.qualifD
+     && d.inlineD = nullDecl.inlineD
+  then (attrs,d.storageD)
+  else raise (Semantic ("too much info on MacroDecl", fake_pi))
 
 let fixDeclSpecForFuncDef x =
   let (returnType,storage) = fixDeclSpecForDecl x in
@@ -313,7 +328,7 @@ let postfakeInfo pii  =
   let vp = ({str="";charpos=max_pi.Common.charpos;line=max_pi.Common.line;
 	      column=max_pi.Common.column;file=max_pi.Common.file},
 	    String.length max_pi.Common.str) in
-  { pinfo = FakeTok ("",vp);
+  { pinfo = FakeTok ("",vp,Ast_c.After);
     cocci_tag = ref Ast_c.emptyAnnot;
     annots_tag = Token_annot.empty;
     comments_tag = ref Ast_c.emptyComments;
@@ -323,17 +338,18 @@ let postfakeInfo pii  =
 let fixFunc (typ, compound, old_style_opt) =
   let (cp,iicp) = compound in
 
-  let ((name, ty, (st,iist), attrs, iidotdot, constr_inh), endattrs) = typ in
+  let ((name, ty, (st,iist), iidotdot, constr_inh), endattrs) = typ in
 
-  let (qu, tybis) = ty in
+  let (qu, attrs, tybis) = ty in
 
   match Ast_c.unwrap_typeC ty with
   | FunctionType (fullt, (params,abool)) ->
       let iifunc = Ast_c.get_ii_typeC_take_care tybis in
 
-      let iistart = Ast_c.fakeInfo () in
+      let iistart = Ast_c.fakeBeforeInfo() in
       let iiend   = postfakeInfo iicp in
       assert (qu = nullQualif);
+      assert (attrs = []);
 
       (match params with
       | [{p_namei= None; p_type = ty2}, _] ->
@@ -384,7 +400,6 @@ let fixFunc (typ, compound, old_style_opt) =
 	if !Flag_parsing_c.parsing_header_for_types
 	then []
 	else cp;
-       f_attr = attrs;
        f_endattr = endattrs;
        f_old_c_style = old_style_opt;
       },
@@ -409,14 +424,14 @@ let et s () =
   LP.enable_typedef ()
 
 let fixSimpleTypeForCPPType x =
-  let (attrs, ds) = (* ignore attributes for now *)
-    (dt "spec_qualif" ();
-     ([],(addTypeD((dt "type" (); x),nullDecl)))) in
-  let (returnType, _) = fixDeclSpecForDecl ds in
+  let (returnType, _) =
+    fixDeclSpecForDecl
+      (dt "spec_qualif" ();
+       ([],(addTypeD((dt "type" (); x),nullDecl)))) in
   returnType
 
 let fix_add_params_ident x =
-  let (s, ty, st, _attrs, _dotdot, _constr_inh) = x in
+  let (s, ty, st, _dotdot, _constr_inh) = x in
   match Ast_c.unwrap_typeC ty with
   | FunctionType (fullt, (params, bool)) ->
 
@@ -524,7 +539,7 @@ let args_to_params l pb =
 */
 
 %token <Ast_c.info> TOPar TCPar TOBrace TCBrace TOCro TCCro
-%token <Ast_c.info> TDot TComma TPtrOp
+%token <Ast_c.info> TDot TComma TNoComma TPtrOp
 %token <Ast_c.info> TInc TDec
 %token <Ast_c.assignOp> TAssign
 %token <Ast_c.info> TEq
@@ -559,7 +574,7 @@ let args_to_params l pb =
 /*(* gccext: extra tokens *)*/
 /*(*-----------------------------------------*)*/
 %token <Ast_c.info> Tasm
-%token <Ast_c.info> Tattribute TMacroGccEndAttr
+%token <Ast_c.info> Tattribute
 %token <Ast_c.info> TattributeNoarg
 %token <Ast_c.info> Tinline
 %token <Ast_c.info> Ttypeof
@@ -575,7 +590,6 @@ let args_to_params l pb =
 /*(*---------------*)*/
 
 %token <Ast_c.info> TDefine
-%token <(string * Ast_c.info)> TDefParamVariadic
 
 /*(* disappear after fix_tokens_define *)*/
 %token <Ast_c.info> TCppEscapedNewline
@@ -646,7 +660,6 @@ let args_to_params l pb =
 /*(* appear  after fix_tokens_cpp, cf also parsing_hacks#hint *)*/
 
 %token <(string * Ast_c.info)>            TMacroAttr TMacroAttrArgs
-%token <(string * Ast_c.info)>            TMacroEndAttr TMacroEndAttrArgs
 %token <(string * Ast_c.info)>            TMacroStmt TMacroIdStmt
 %token <(string * Ast_c.info)> TMacroIdentBuilder
 /*(* no need value for the moment *)*/
@@ -712,7 +725,7 @@ let args_to_params l pb =
 
 %type <Ast_c.statement> statement
 %type <Ast_c.expression> expr
-%type <Ast_c.attribute list * Ast_c.fullType> type_name
+%type <Ast_c.fullType> type_name
 
 %type <Ast_c.cpp_directive> cpp_directive
 %type <Ast_c.iteration * Ast_c.info list> iteration
@@ -892,7 +905,7 @@ arith_expr:
 cast_expr:
  | unary_expr                        { $1 }
  | topar2 type_name tcpar2 cast_expr
-   { mk_e(Cast (snd $2, fst $2, $4)) [$1;$3] }
+   { mk_e(Cast ($2, $4)) [$1;$3] }
 /*
 It could be useful to have the following, but there is no place for the
 attribute in the AST.
@@ -906,10 +919,7 @@ unary_expr:
  | unary_op cast_expr              { mk_e(Unary ($2, fst $1)) [snd $1] }
  | Tsizeof unary_expr              { mk_e(SizeOfExpr ($2))    [$1] }
  | Tsizeof topar2 type_name tcpar2
-     { let ret = mk_e(SizeOfType (snd $3)) [$1;$2;$4] in
-       match (fst $3) with (* warn about dropped attributes *)
-         [] -> ret
-       | _ -> warning [$1] "attributes found in sizeof(...), dropping" ret }
+     { mk_e (SizeOfType $3) [$1;$2;$4] }
  | Tdelete cast_expr               { mk_e(Delete(false, $2))  [$1] }
  | Tdelete TOCro TCCro cast_expr   { mk_e(Delete(true, $4))   [$1;$2;$3] }
  | Tdefined identifier_cpp         { mk_e(Defined $2)         [$1] }
@@ -941,9 +951,9 @@ postfix_expr:
 
  /*(* gccext: also called compound literals *)*/
  | topar2 type_name tcpar2 TOBrace TCBrace
-     { mk_e(Constructor (snd $2, (InitList [], [$4;$5]))) [$1;$3] }
+     { mk_e(Constructor ($2, (InitList [], [$4;$5]))) [$1;$3] }
  | topar2 type_name tcpar2 TOBrace initialize_list gcc_comma_opt_struct TCBrace
-     { mk_e(Constructor (snd $2, (InitList (List.rev $5),[$4;$7] @ $6))) [$1;$3] }
+     { mk_e(Constructor ($2, (InitList (List.rev $5),[$4;$7] @ snd $6))) [$1;$3] }
 
 primary_expr_without_ident:
  | TInt
@@ -1010,7 +1020,7 @@ argument:
 action_higherordermacro_ne:
  | taction_list_ne
      { if $1=[]
-       then ActMisc [Ast_c.fakeInfo()]
+       then ActMisc [fakeAfterInfo()]
        else ActMisc $1
      }
 
@@ -1018,7 +1028,7 @@ action_higherordermacro_ne:
 action_higherordermacro:
  | taction_list
      { if $1=[]
-       then ActMisc [Ast_c.fakeInfo()]
+       then ActMisc [fakeAfterInfo()]
        else ActMisc $1
      }
 
@@ -1057,7 +1067,7 @@ statement2:
  /*(* cppext: *)*/
  | TMacroStmt TOPar macro_argument_list TCPar {
    let fn = mk_e(Ident (RegularName (mk_string_wrap $1))) [] in
-   ExprStatement (Some(mk_e (FunCall (fn, $3)) [$2;$4])), [Ast_c.fakeInfo ()] }
+   ExprStatement (Some(mk_e (FunCall (fn, $3)) [$2;$4])), [fakeAfterInfo()] }
  | TMacroIdStmt { MacroStmt, [snd $1] }
 
  | Texec identifier exec_list TPtVirg { Exec($3), [$1;snd $2;$4] }
@@ -1135,7 +1145,6 @@ stat_or_decl:
 
 expr_statement:
  | TPtVirg                     { None,    [$1] }
- | end_attributes TPtVirg      { None,    [$2] }
  | expr TPtVirg                { Some $1, [$2] }
 
 selection:
@@ -1168,12 +1177,12 @@ iteration:
      { For (ForDecl(($3 Ast_c.LocalDecl),$4,(Some $5, [])),$7), [$1;$2;$6] }
  | Tfor TOPar decl_spec declaratori TDotDot expr TCPar cpp_ifdef_statement
      { let decl = (* should share with code in decl2 *)
-       let (returnType,storage) = fixDeclSpecForDecl (snd $3) in
-       let iistart = Ast_c.fakeInfo () in
+       let (returnType,storage) = fixDeclSpecForDecl $3 in
+       let iistart = Ast_c.fakeBeforeInfo() in
        let di = ($4, NoInit) in
        let id_list = [di,[]] in
        DeclList (
-         (id_list +> List.map (fun ((((name,f),attrs,endattrs), ini), iivirg) ->
+         (id_list +> List.map (fun ((((name,f),endattrs), ini), iivirg) ->
            let s = str_of_name name in
 	   if fst (unwrap storage) = StoTypedef
 	   then LP.add_typedef s;
@@ -1181,8 +1190,7 @@ iteration:
             v_type = f returnType;
             v_storage = unwrap storage;
             v_local = Ast_c.LocalDecl;
-            v_attr = (fst (fst $3));
-            v_midattr = (snd (fst $3))@attrs;
+            v_attr = fst $3;
             v_endattr = endattrs;
             v_type_bis = ref None;
            },
@@ -1209,6 +1217,11 @@ jump:
 /*(* gccext: *)*/
 /*(*----------------------------*)*/
 string_elem:
+ | TQuote string_fragments TQuote
+     { let ((fullstring,isW),lqinfo) = $1 in
+       let (_,rqinfo) = $3 in
+       let inner = List.map snd $2 in
+       lqinfo :: List.concat inner @ [rqinfo] }
  | TString { [snd $1] }
  /*(* cppext:  ex= printk (KERN_INFO "xxx" UTS_RELEASE)  *)*/
  | TMacroString { [snd $1] }
@@ -1373,11 +1386,7 @@ simple_type:
        Right3 (TemplateType (name, $3)),[$2;$4] }
 
  | Ttypeof TOPar assign_expr TCPar { Right3 (TypeOfExpr ($3)), [$1;$2;$4] }
- | Ttypeof TOPar type_name   TCPar
-     { let ret = Right3 (TypeOfType (snd $3)), [$1;$2;$4] in
-       match (fst $3) with (* warn about dropped attributes *)
-         [] -> ret
-       | _ -> warning [$1] "attributes found in typeof(...), dropping" ret }
+ | Ttypeof TOPar type_name   TCPar { Right3 (TypeOfType $3), [$1;$2;$4] }
 
 type_spec2_without_braces:
      simple_type { $1 }
@@ -1418,6 +1427,8 @@ attr_arg:
  | TMacroAttr { MacroAttr (fst $1), [snd $1] }
  | TMacroAttrArgs TOPar argument_list TCPar
      { MacroAttrArgs (fst $1,$3),[snd $1;$2;$4] }
+ | TMacroAttrArgs TOPar argument_list TCParEOL
+     { MacroAttrArgs (fst $1,$3),[snd $1;$2;$4] }
 
 attribute_gcc:
  | Tattribute tdouble_opar_gcc_attr argument_list tdouble_cpar_gcc_attr { GccAttribute $3, [$1]@$2@$4 }
@@ -1435,33 +1446,30 @@ attribute_gcc:
  *)*/
 
 declarator:
- | pointer direct_d { let (attr,ptr) = $1 in
-                      (attr, (fst $2, fun x -> x +> ptr +> (snd $2))) }
- | direct_d         { (Ast_c.noattr, $1)  }
+ | pointer direct_d { (fst $2, fun x -> x +> $1 +> snd $2) }
+ | direct_d         { $1 }
 
 /*(* so must do  int * const p; if the pointer is constant, not the pointee *)*/
 /* list from tmul is due to the parsing of && as AndLog */
 pointer:
  | tmul type_qualif_list
      { let (attr,tq) = $2 in
-       (attr,fun x ->
-	  let (_,cur) = (* not sure - which & does the qualified go with? *)
+       (fun x ->
+	  let (_,_,cur) = (* not sure - which & does the qualified go with? *)
 	    List.fold_left
 	      (fun prev ptr ->
 		mk_ty (Pointer prev) [ptr])
 	      x $1 in
-	 (tq.qualifD, cur))}
+	 (tq.qualifD, attr, cur)) }
  | tmul type_qualif_list pointer
-     { let (attr1,tq) = $2 in
-       let (attr2,ptr) = $3 in
-       (attr1@attr2,
-	fun x ->
-	  let (_,cur) =
-	    List.fold_left
-	      (fun prev ptr ->
-		mk_ty (Pointer prev) [ptr])
-	      x $1 in
-	  ptr (tq.qualifD, cur)) }
+     { let (attr,tq) = $2 in
+       (fun x ->
+	 let (_,_,cur) =
+	   List.fold_left
+	     (fun prev ptr ->
+	       mk_ty (Pointer prev) [ptr])
+	     x $1 in
+	 $3 (tq.qualifD, attr, cur)) }
 
 tmul:
    TMul { [$1] }
@@ -1512,8 +1520,7 @@ direct_d:
  | operator_c_plus_plus
      { ($1, fun x -> x) }
  | TOPar declarator TCPar      /*(* forunparser: old: $2 *)*/
-     { let (attr,dec) = $2 in  (* attr gets ignored... *)
-       (fst dec, fun x -> mk_ty (ParenType ((snd dec) x)) [$1;$3]) }
+     { (fst $2, fun x -> mk_ty (ParenType ((snd $2) x)) [$1;$3]) }
  | direct_d tocro            tccro
      { (fst $1,fun x->(snd $1) (mk_ty (Array (None,x)) [$2;$3])) }
  | direct_d tocro const_expr tccro
@@ -1559,13 +1566,13 @@ tccro: TCCro { dt "tccro" ();$1 }
 /*(*-----------------------------------------------------------------------*)*/
 abstract_declarator:
  | pointer                            { $1 }
- |         direct_abstract_declarator { ([], $1) }
+ |         direct_abstract_declarator { $1 }
  | pointer direct_abstract_declarator
-     { (fst $1, fun x -> x +> $2 +> (snd $1)) }
+     { fun x -> x +> $1 +> $2 }
 
 direct_abstract_declarator:
  | TOPar abstract_declarator TCPar /*(* forunparser: old: $2 *)*/
-     { fun x -> mk_ty (ParenType ((snd $2) x)) [$1;$3] }
+     { fun x -> mk_ty (ParenType ($2 x)) [$1;$3] }
 
  | TOCro            TCCro
      { fun x -> mk_ty (Array (None, x)) [$1;$2] }
@@ -1605,48 +1612,36 @@ parameter_decl2:
      { p_namei = Some name;
        p_type = mk_ty NoType [];
        p_register = (false, []);
-       p_attr = [];
-       p_midattr = [];
-       p_endattr = [];
+       p_endattr = Ast_c.noattr;
      }
    }
  | decl_spec declaratorp
      { LP.kr_impossible();
-       let ((returnType,hasreg),iihasreg) = fixDeclSpecForParam (snd $1) in
-       let attrs = (fst (fst $1)) in
-       let midattrs = (snd (fst $1)) in
+       let ((returnType,hasreg),iihasreg) = fixDeclSpecForParam $1 in
        let endattrs = (fst $2) in
        let (name, ftyp) = snd $2 in
        { p_namei = Some (name);
          p_type = ftyp returnType;
          p_register = (hasreg, iihasreg);
-         p_attr = attrs;
-         p_midattr = midattrs;
          p_endattr = endattrs;
        }
      }
  | decl_spec abstract_declaratorp
      { LP.kr_impossible();
-       let ((returnType,hasreg), iihasreg) = fixDeclSpecForParam (snd $1) in
-       let attrs = (fst (fst $1)) in
-       let midattrs = (snd (fst $1)) in
-       let endattrs = (fst $2) in
+       let ((returnType,hasreg), iihasreg) = fixDeclSpecForParam $1 in
+       let endattrs = Ast_c.noattr in
        { p_namei = None;
-         p_type = (snd $2) returnType;
+         p_type = $2 returnType;
          p_register = hasreg, iihasreg;
-         p_attr = attrs;
-         p_midattr = midattrs;
          p_endattr = endattrs;
        }
      }
  | decl_spec
-     { let ((returnType,hasreg), iihasreg) = fixDeclSpecForParam (snd $1) in
+     { let ((returnType,hasreg), iihasreg) = fixDeclSpecForParam $1 in
        { p_namei = None;
          p_type = returnType;
          p_register = hasreg, iihasreg;
-         p_attr = (fst (fst $1));
-         p_midattr = [];
-         p_endattr = (snd (fst $1));
+         p_endattr = Ast_c.noattr;
        }
      }
 
@@ -1657,48 +1652,36 @@ parameter_decl_arg: /* more tolerant */
      { p_namei = Some name;
        p_type = mk_ty NoType [];
        p_register = (false, []);
-       p_attr = [];
-       p_midattr = [];
-       p_endattr = [];
+       p_endattr = Ast_c.noattr;
      }
    }
  | decl_spec declaratorp
      { LP.kr_impossible();
-       let ((returnType,hasreg),iihasreg) = fixDeclSpecForArg (snd $1) in
-       let attrs = (fst (fst $1)) in
-       let midattrs = (snd (fst $1)) in
+       let ((returnType,hasreg),iihasreg) = fixDeclSpecForArg $1 in
        let endattrs = (fst $2) in
        let (name, ftyp) = snd $2 in
        { p_namei = Some (name);
          p_type = ftyp returnType;
          p_register = (hasreg, iihasreg);
-         p_attr = attrs;
-         p_midattr = midattrs;
          p_endattr = endattrs;
        }
      }
  | decl_spec abstract_declaratorp
      { LP.kr_impossible();
-       let ((returnType,hasreg), iihasreg) = fixDeclSpecForArg (snd $1) in
-       let attrs = (fst (fst $1)) in
-       let midattrs = (snd (fst $1)) in
-       let endattrs = (fst $2) in
+       let ((returnType,hasreg), iihasreg) = fixDeclSpecForArg $1 in
+       let endattrs = Ast_c.noattr in
        { p_namei = None;
-         p_type = snd $2 returnType;
+         p_type = $2 returnType;
          p_register = hasreg, iihasreg;
-         p_attr = attrs;
-         p_midattr = midattrs;
          p_endattr = endattrs;
        }
      }
  | decl_spec
-     { let ((returnType,hasreg), iihasreg) = fixDeclSpecForArg (snd $1) in
+     { let ((returnType,hasreg), iihasreg) = fixDeclSpecForArg $1 in
        { p_namei = None;
          p_type = returnType;
          p_register = hasreg, iihasreg;
-         p_attr = (fst (fst $1));
-         p_midattr = [];
-         p_endattr = (snd (fst $1));
+         p_endattr = Ast_c.noattr;
        }
      }
 
@@ -1710,13 +1693,9 @@ parameter_decl_arg: /* more tolerant */
 parameter_decl: parameter_decl2 { et "param" ();  $1 }
 
 declaratorp:
- | declarator  { let (attr,dec) = $1 in
-                 LP.add_ident (str_of_name (fst dec)); attr, dec }
  /*(* gccext: *)*/
- | declarator attributes
-               { let (attr,dec) = $1 in
-                 let attr = attr @ $2 in
-                 LP.add_ident (str_of_name (fst dec)); attr, dec }
+ | declarator attributes_opt
+               { LP.add_ident (str_of_name (fst $1)); $2, $1 }
 
 abstract_declaratorp:
  | abstract_declarator { $1 }
@@ -1750,13 +1729,9 @@ type_qualif_list:
 
 type_name:
  | spec_qualif_list
-     { let (attrs, ds) = $1 in
-       let (returnType, _) = fixDeclSpecForDecl ds in (attrs, returnType) }
+     { let (returnType, _) = fixDeclSpecForDecl $1 in returnType }
  | spec_qualif_list abstract_declaratort
-     { let (attrs1, ds) = $1 in
-       let (attrs2, fn) = $2 in
-       let (returnType, _) = fixDeclSpecForDecl ds in
-       (attrs1@attrs2, fn returnType) }
+     { let (returnType, _) = fixDeclSpecForDecl $1 in $2 returnType }
 
 abstract_declaratort:
  | abstract_declarator { $1 }
@@ -1768,23 +1743,23 @@ abstract_declaratort:
 /*(*************************************************************************)*/
 
 decl2:
- | decl_spec end_attributes_opt TPtVirg
+ | decl_spec TPtVirg
      { function local ->
-       let (returnType,storage) = fixDeclSpecForDecl (snd $1) in
-       let iistart = Ast_c.fakeInfo () in
+       let (returnType,storage) = fixDeclSpecForDecl $1 in
+       let iistart = Ast_c.fakeBeforeInfo() in
        DeclList ([{v_namei = None; v_type = returnType;
                    v_storage = unwrap storage; v_local = local;
-                   v_attr = fst (fst $1); v_midattr = snd (fst $1);
-                   v_endattr = $2; v_type_bis = ref None;
+		   v_attr = Ast_c.noattr;
+                   v_endattr = []; v_type_bis = ref None;
                 },[]],
-                ($3::iistart::snd storage))
+                ($2::iistart::snd storage))
      }
  | decl_spec init_declarator_list TPtVirg
      { function local ->
-       let (returnType,storage) = fixDeclSpecForDecl (snd $1) in
-       let iistart = Ast_c.fakeInfo () in
+       let (returnType,storage) = fixDeclSpecForDecl $1 in
+       let iistart = Ast_c.fakeBeforeInfo() in
        DeclList (
-         ($2 +> List.map (fun ((((name,f),attrs,endattrs), ini), iivirg) ->
+         ($2 +> List.map (fun ((attrs, ((name,f),endattrs), ini), iivirg) ->
            let s = str_of_name name in
 	   if fst (unwrap storage) = StoTypedef
 	   then LP.add_typedef s;
@@ -1792,8 +1767,7 @@ decl2:
             v_type = f returnType;
             v_storage = unwrap storage;
             v_local = local;
-            v_attr = (fst (fst $1));
-            v_midattr = (snd (fst $1))@attrs;
+	    v_attr = attrs; (* extra attrs as compared to the common type *)
             v_endattr = endattrs;
             v_type_bis = ref None;
            },
@@ -1802,30 +1776,34 @@ decl2:
          ),  ($3::iistart::snd storage))
      }
  /*(* cppext: *)*/
- | storage_const_opt TMacroDecl TOPar macro_argument_list TCPar end_attributes_opt
+ /* using full decl spec allows too much,but avoids conflicts */
+ | TMacroDecl TOPar macro_argument_list TCPar attributes_opt
    TPtVirg
      { function _ ->
-       match $1 with
-	 Some (sto,stoii) ->
-	   MacroDecl
-	     ((sto, fst $2, $4, $6, true),
-              (snd $2::$3::$5::$7::fakeInfo()::stoii))
-       | None ->
-	   MacroDecl
-	     ((NoSto, fst $2, $4, $6, true),
-              [snd $2;$3;$5;$7;fakeInfo()]) }
+       MacroDecl
+	 ((NoSto, [], fst $1, $3, $5, true),
+          (snd $1::$2::$4::$6::fakeBeforeInfo()::[])) }
 
- | storage_const_opt
-     TMacroDecl TOPar macro_argument_list TCPar teq initialize TPtVirg
+ | TMacroDecl TOPar macro_argument_list TCPar attributes_opt teq initialize TPtVirg
      { function _ ->
-       match $1 with
-	 Some (sto,stoii) ->
-	   MacroDeclInit
-	     ((sto, fst $2, $4, $7),
-	      (snd $2::$3::$5::$6::$8::fakeInfo()::stoii))
-       | None ->
-	   MacroDeclInit
-	     ((NoSto, fst $2, $4, $7), [snd $2;$3;$5;$6;$8;fakeInfo()]) }
+       MacroDeclInit
+	 ((NoSto, [], fst $1, $3, $5, $7),
+	  (snd $1::$2::$4::$6::$8::fakeBeforeInfo()::[])) }
+ | decl_spec TMacroDecl TOPar macro_argument_list TCPar attributes_opt
+   TPtVirg
+     { function _ ->
+       let (attrs,(sto,stoii)) = fixDeclSpecForMacroDecl $1 in
+       MacroDecl
+	 ((sto, attrs, fst $2, $4, $6, true),
+          (snd $2::$3::$5::$7::fakeBeforeInfo()::stoii)) }
+
+ | decl_spec
+     TMacroDecl TOPar macro_argument_list TCPar attributes_opt teq initialize TPtVirg
+     { function _ ->
+       let (attrs,(sto,stoii)) = fixDeclSpecForMacroDecl $1 in
+       MacroDeclInit
+	 ((sto, attrs, fst $2, $4, $6, $8),
+	  (snd $2::$3::$5::$7::$9::fakeBeforeInfo()::stoii)) }
 
 storage_const_opt:
    storage_class_spec_nt TMacroDeclConst { Some (fst $1,[snd $1; $2]) }
@@ -1834,28 +1812,16 @@ storage_const_opt:
 
 /*(*-----------------------------------------------------------------------*)*/
 decl_spec2:
- | storage_class_spec { (([],[]), {nullDecl with storageD = (fst $1, [snd $1]) }) }
- | type_spec          { (([],[]), addTypeD ($1,nullDecl)) }
- | type_qualif        { (([],[]), {nullDecl with qualifD  = (fst $1, [snd $1]) }) }
- | Tinline            { (([],[]), {nullDecl with inlineD = (true, [$1]) }) }
- | attribute          { (([$1],[]), nullDecl) }
+ | storage_class_spec { ([], {nullDecl with storageD = (fst $1, [snd $1]) }) }
+ | type_spec          { ([], addTypeD ($1,nullDecl)) }
+ | type_qualif        { ([], {nullDecl with qualifD  = (fst $1, [snd $1]) }) }
+ | Tinline            { ([], {nullDecl with inlineD = (true, [$1]) }) }
+ | attribute          { ([$1], nullDecl) }
  | storage_class_spec decl_spec2 { (fst $2, addStorageD ($1, snd $2)) }
  | type_qualif        decl_spec2 { (fst $2, addQualifD  ($1, snd $2)) }
  | Tinline            decl_spec2 { (fst $2, addInlineD ((true, $1), snd $2)) }
- | attribute          decl_spec2 { (($1::(fst (fst $2)),snd (fst $2)), snd $2) }
- | type_spec          decl_spec2_after_type_spec { (fst $2, addTypeD    ($1, snd $2)) }
-
-decl_spec2_after_type_spec:
- | storage_class_spec { (([],[]), {nullDecl with storageD = (fst $1, [snd $1]) }) }
- | type_spec          { (([],[]), addTypeD ($1,nullDecl)) }
- | type_qualif        { (([],[]), {nullDecl with qualifD  = (fst $1, [snd $1]) }) }
- | Tinline            { (([],[]), {nullDecl with inlineD = (true, [$1]) }) }
- | attribute          { (([],[$1]), nullDecl) }
- | storage_class_spec decl_spec2_after_type_spec { (fst $2, addStorageD ($1, snd $2)) }
- | type_qualif        decl_spec2_after_type_spec { (fst $2, addQualifD  ($1, snd $2)) }
- | Tinline            decl_spec2_after_type_spec { (fst $2, addInlineD ((true, $1), snd $2)) }
- | attribute          decl_spec2_after_type_spec { (((fst (fst $2)), $1::(snd (fst $2))), snd $2) }
- | type_spec          decl_spec2_after_type_spec { (fst $2, addTypeD    ($1, snd $2)) }
+ | attribute          decl_spec2 { ($1::(fst $2), snd $2) }
+ | type_spec          decl_spec2 { (fst $2, addTypeD    ($1, snd $2)) }
 
 /*(* can simplify by putting all in _opt ? must have at least one otherwise
    *  decl_list is ambiguous ? (no cos have ';' between decl)
@@ -1902,11 +1868,11 @@ decl_spec: decl_spec2    { dt "declspec" (); $1  }
 /*(* declarators (right part of type and variable) *)*/
 /*(*-----------------------------------------------------------------------*)*/
 init_declarator2:
- | declaratori                  { ($1, NoInit) }
- | declaratori teq initialize   { ($1, ValInit($2, $3)) }
+ | declaratori                  { (Ast_c.noattr, $1, NoInit) }
+ | declaratori teq initialize   { (Ast_c.noattr, $1, ValInit($2, $3)) }
  /* C++ only */
  | declaratori TOParCplusplusInit macro_argument_list TCPar
-     { ($1, ConstrInit($3,[$2;$4])) }
+     { (Ast_c.noattr, $1, ConstrInit($3,[$2;$4])) }
 
 /*(*-----------------------------------------------------------------------*)*/
 /*(* declarators (right part of type and variable). *)*/
@@ -1916,15 +1882,15 @@ init_declarator2:
 /*(* attributes to it causes conflicts, thus the need for this rule. *)*/
 /*(*-----------------------------------------------------------------------*)*/
 init_declarator_attrs2:
- | declaratori                  { ($1, NoInit) }
- | attributes declaratori       { ($2, NoInit) }
- | declaratori teq initialize   { ($1, ValInit($2, $3)) }
- | attributes declaratori teq initialize   { ($2, ValInit($3, $4)) }
+ | declaratori                  { (Ast_c.noattr, $1, NoInit) }
+ | attributes declaratori       { ($1, $2, NoInit) }
+ | declaratori teq initialize   { (Ast_c.noattr, $1, ValInit($2, $3)) }
+ | attributes declaratori teq initialize   { ($1, $2, ValInit($3, $4)) }
  /* C++ only */
  | declaratori TOParCplusplusInit macro_argument_list TCPar
-     { ($1, ConstrInit($3,[$2;$4])) }
+     { (Ast_c.noattr, $1, ConstrInit($3,[$2;$4])) }
  | attributes declaratori TOParCplusplusInit macro_argument_list TCPar
-     { ($2, ConstrInit($4,[$3;$5])) }
+     { ($1, $2, ConstrInit($4,[$3;$5])) }
 
 /*(*----------------------------*)*/
 /*(* workarounds *)*/
@@ -1941,17 +1907,11 @@ init_declarator_attrs: init_declarator_attrs2 { dt "init_attrs" (); $1 }
 /*(*----------------------------*)*/
 
 declaratori:
- | declarator
-     { let (attr,dec) = $1 in
-       LP.add_ident (str_of_name (fst dec)); dec, attr, [] }
+ | declarator attributes_opt
+     { LP.add_ident (str_of_name (fst $1)); $1, $2 }
  /*(* gccext: *)*/
  | declarator gcc_asm_decl
-     { let (attr,dec) = $1 in
-       LP.add_ident (str_of_name (fst dec)); dec, attr, [] }
- /*(* gccext: *)*/
- | declarator end_attributes
-     { let (attr,dec) = $1 in
-       LP.add_ident (str_of_name (fst dec)); dec, attr, $2 (* TODO *) }
+     { LP.add_ident (str_of_name (fst $1)); $1, [] }
 
 gcc_asm_decl:
  | Tasm TOPar asmbody TCPar              {  }
@@ -1963,7 +1923,7 @@ initialize:
  | assign_expr
      { InitExpr $1,                [] }
  | tobrace_ini initialize_list gcc_comma_opt_struct  tcbrace_ini
-     { InitList (List.rev $2),     [$1;$4] @ $3 }
+     { InitList (List.rev $2),     [$1;$4] @ snd $3 }
  | tobrace_ini tcbrace_ini
      { InitList [],       [$1;$2] } /*(* gccext: *)*/
 
@@ -1976,16 +1936,16 @@ initialize:
  *)
 */
 initialize_list:
- | initialize2                        { [$1,   []] }
- | initialize_list TComma initialize2 { ($3,  [$2])::$1 }
-
+ | initialize2                          { [$1, []] }
+ | initialize_list TComma initialize2   { ($3, [$2])::$1 }
+ | initialize_list TNoComma initialize2 { ($3, [$2])::$1 }
 
 /*(* gccext: condexpr and no assign_expr cos can have ambiguity with comma *)*/
 initialize2:
  | cond_expr
      { InitExpr $1,   [] }
  | tobrace_ini initialize_list gcc_comma_opt_struct tcbrace_ini
-     { InitList (List.rev $2),   [$1;$4] @ $3 }
+     { InitList (List.rev $2),   [$1;$4] @ snd $3 }
  | tobrace_ini tcbrace_ini
      { InitList [],  [$1;$2]  }
 
@@ -2018,8 +1978,9 @@ designator:
 /*(*----------------------------*)*/
 
 gcc_comma_opt_struct:
- | TComma {  [$1] }
- | /*(* empty *)*/  {  [Ast_c.fakeInfo() +> Ast_c.rewrap_str ","]  }
+ | TComma {  true, [$1] }
+ | TNoComma {  false, [$1] }
+ | /*(* empty *)*/  { false, [fakeAfterInfo() +> Ast_c.rewrap_str ","]  }
 
 
 
@@ -2075,10 +2036,10 @@ struct_decl2:
     * the rule are slightly different.
     *)*/
  | identifier TOPar macro_argument_list TCPar TPtVirg
-     { MacroDeclField ((fst $1, $3), [snd $1;$2;$4;$5;fakeInfo()]) }
+     { MacroDeclField ((fst $1, $3), [snd $1;$2;$4;$5;fakeBeforeInfo()]) }
 
  | TMacroDecl TOPar macro_argument_list TCPar TPtVirg
-     { MacroDeclField ((fst $1, $3), [snd $1;$2;$4;$5;fakeInfo()]) }
+     { MacroDeclField ((fst $1, $3), [snd $1;$2;$4;$5;fakeBeforeInfo()]) }
 
  /*(* cppext: *)*/
  | cpp_directive
@@ -2113,64 +2074,61 @@ cpp_struct_decl2:
 
 c_plus_plus_constructor_decl:
  | identifier TOPar parameter_type_list TCPar post_constructor TPtVirg
-     { (ConstructorDecl (fst $1, $3, $5)), [snd $1;$2;$4;$6;fakeInfo()] }
+     { (ConstructorDecl (fst $1, $3, $5)), [snd $1;$2;$4;$6;fakeBeforeInfo()] }
  | TTilde identifier TOPar parameter_type_list TCPar post_constructor TPtVirg
-     { (DestructorDecl (fst $2, $4, $6)), [$1;snd $2;$3;$5;$7;fakeInfo()] }
+     { (DestructorDecl (fst $2, $4, $6)), [$1;snd $2;$3;$5;$7;fakeBeforeInfo()] }
 
  | identifier TOPar parameter_type_list TCPar post_constructor compound
      { (ConstructorDef (fst $1, $3, $5, fst $6)),
-       (snd $1) :: $2 :: $4 :: snd $6 @[fakeInfo()] }
+       (snd $1) :: $2 :: $4 :: snd $6 @[fakeBeforeInfo()] }
  | TTilde identifier TOPar parameter_type_list TCPar post_constructor compound
      { (DestructorDef (fst $2, $4, $6, fst $7)),
-       $1 :: snd $2 :: $3 :: $5 :: snd $7 @[fakeInfo()] }
+       $1 :: snd $2 :: $3 :: $5 :: snd $7 @[fakeBeforeInfo()] }
 
 post_constructor:
   Tfinal      { (true, [$1]) }
 | /* empty */ { (false, []) }
 
 field_declaration:
- | decl_spec2 struct_declarator_list end_attributes_opt TPtVirg
+ | decl_spec struct_declarator_list TPtVirg
      {
-       let ((attrs,_), ds) = $1 in
-       let (returnType,storage) = fixDeclSpecForDecl ds in
+       let (returnType,storage) = fixDeclSpecForDecl $1 in
        (if fst (unwrap storage) <> NoSto
        then
 	 raise
 	   (Semantic
 	      ("field_declaration: case 1: parsing don't allow this",
-	       Ast_c.parse_info_of_info $4)));
+	       Ast_c.parse_info_of_info $3)));
 
-       let iistart = Ast_c.fakeInfo () in (* for parallelism with DeclList *)
+       let iistart = Ast_c.fakeBeforeInfo() in (* for parallelism with DeclList *)
        FieldDeclList ($2 +> (List.map (fun (f, iivirg) ->
          f returnType, iivirg))
-                         ,[$4;iistart])
+                         ,[$3;iistart])
          (* don't need to check if typedef or func initialised cos
           * grammar don't allow typedef nor initialiser in struct
           *)
      }
 
- | decl_spec2 end_attributes_opt TPtVirg
+ | decl_spec TPtVirg
      {
-       let ((attrs,_), ds) = $1 in
        (* gccext: allow empty elements if it is a structdef or enumdef *)
-       let (returnType,storage) = fixDeclSpecForDecl ds in
+       let (returnType,storage) = fixDeclSpecForDecl $1 in
        (if fst (unwrap storage) <> NoSto
        then
 	 raise
 	   (Semantic
 	      ("field_declaration: case 2: parsing don't allow this",
-	       Ast_c.parse_info_of_info $3)));
+	       Ast_c.parse_info_of_info $2)));
 
-       let iistart = Ast_c.fakeInfo () in (* for parallelism with DeclList *)
-       FieldDeclList ([(Simple (None, returnType)) , []], [$3;iistart])
+       let iistart = Ast_c.fakeBeforeInfo() in (* for parallelism with DeclList *)
+       FieldDeclList ([(Simple (None, returnType, Ast_c.noattr)) , []], [$2;iistart])
      }
  | simple_type dotdot const_expr2 TPtVirg
      /* specialized for the only thing that makes sense for an anonymous
 	 bitfield - don't need more than one and don't need struct etc types */
      { let ty = ([], addTypeD ($1, nullDecl)) in
        let decl = [(fun x -> BitField (None, x, $2, $3)),[]] in
-       let (attrs, ds) = ty in
-       let (returnType,storage) = fixDeclSpecForDecl ds in
+       let (returnType,storage) = fixDeclSpecForDecl ty in
        (if fst (unwrap storage) <> NoSto
        then
 	 raise
@@ -2178,7 +2136,7 @@ field_declaration:
 	      ("field_declaration: case 3: parsing don't allow this",
 	       Ast_c.parse_info_of_info $2)));
 
-       let iistart = Ast_c.fakeInfo () in (* for parallelism with DeclList *)
+       let iistart = Ast_c.fakeBeforeInfo() in (* for parallelism with DeclList *)
        FieldDeclList (decl +> (List.map (fun (f, iivirg) ->
          f returnType, iivirg))
                          ,[$4;iistart])
@@ -2189,8 +2147,7 @@ field_declaration:
 simple_field_declaration:
  | decl_spec declaratorsfd_list TPtVirg
      {
-       let ((attrs,_), ds) = $1 in
-       let (returnType,storage) = fixDeclSpecForDecl ds in
+       let (returnType,storage) = fixDeclSpecForDecl $1 in
        (if fst (unwrap storage) <> NoSto
        then
 	 raise
@@ -2198,7 +2155,7 @@ simple_field_declaration:
 	      ("simple_field_declaration: parsing don't allow this",
 	       Ast_c.parse_info_of_info $3)));
 
-       let iistart = Ast_c.fakeInfo () in (* for parallelism with DeclList *)
+       let iistart = Ast_c.fakeBeforeInfo() in (* for parallelism with DeclList *)
        FieldDeclList ($2 +> (List.map (fun (f, iivirg) ->
          f returnType, iivirg))
                          ,[$3;iistart])
@@ -2211,8 +2168,7 @@ simple_field_declaration:
 	 bitfield - don't need more than one and don't need struct etc types */
      { let ty = ([], addTypeD ($1, nullDecl)) in
        let decl = [(fun x -> BitField (None, x, $2, $3)),[]] in
-       let (attrs, ds) = ty in
-       let (returnType,storage) = fixDeclSpecForDecl ds in
+       let (returnType,storage) = fixDeclSpecForDecl ty in
        (if fst (unwrap storage) <> NoSto
        then
 	 raise
@@ -2220,7 +2176,7 @@ simple_field_declaration:
 	      ("field_declaration: case 3: parsing don't allow this",
 	       Ast_c.parse_info_of_info $2)));
 
-       let iistart = Ast_c.fakeInfo () in (* for parallelism with DeclList *)
+       let iistart = Ast_c.fakeBeforeInfo() in (* for parallelism with DeclList *)
        FieldDeclList (decl +> (List.map (fun (f, iivirg) ->
          f returnType, iivirg))
                          ,[$4;iistart])
@@ -2228,17 +2184,17 @@ simple_field_declaration:
 
 
 struct_declarator:
- | declaratorsd
-     { (fun x -> Simple   (Some (fst $1), (snd $1) x)) }
- | declaratorsd dotdot const_expr2
+ | declarator attributes_opt
+     { (fun x -> Simple   (Some (fst $1), (snd $1) x, $2)) }
+ | declarator dotdot const_expr2
      { (fun x -> BitField (Some (fst $1), ((snd $1) x), $2, $3)) }
 
 declaratorsfd:
  | declaratori
-     { let (dec,attr,endattr) = $1 in
-       (fun x -> Simple (Some (fst dec), (snd dec) x)) }
+     { let (dec,endattr) = $1 in
+       (fun x -> Simple (Some (fst dec), (snd dec) x, endattr)) }
  | declaratori dotdot TInt
-     { let (dec,attr,endattr) = $1 in
+     { let (dec,endattr) = $1 in
        let (str,(sign,base)) = fst $3 in
        let cst = mk_e(Constant (Int (str,Si(sign,base)))) [snd $3] in
        (fun x -> BitField (Some (fst dec), ((snd dec) x), $2, cst)) }
@@ -2246,16 +2202,6 @@ declaratorsfd:
 /*(*----------------------------*)*/
 /*(* workarounds *)*/
 /*(*----------------------------*)*/
-declaratorsd:
- | declarator
-     { let (attr,dec) = $1 in (* attr ignored *)
-       (*also ? LP.add_ident (fst (fst dec)); *) dec }
- /*(* gccext: *)*/
- | declarator attributes   { let (attr,dec) = $1 in dec }
-
-
-
-
 struct_or_union_spec: s_or_u_spec2 { dt "su" (); $1 }
 struct_or_union: struct_or_union2 { et "su" (); $1 }
 cpp_struct_or_union: cpp_struct_or_union2 { et "su" (); $1 }
@@ -2286,10 +2232,10 @@ enum_spec:
        (dt "spec_qualif" ();
 	(addTypeD(
 	     (dt "type" (); (Right3 enumname, ii)),nullDecl))) in
-      let (returnType, _) = fixDeclSpecForDecl tmp in
+      let (returnType, _) = fixDeclSpecForDecl ([],tmp) in
       let comma_opt =
 	if List.length $4 = 0
-	then [] else $5 in
+	then [] else snd $5 in
       (EnumDef (returnType, ty, $4), td@[$3;$6] @ comma_opt)
     }
 
@@ -2327,10 +2273,8 @@ enum_base:
        (dt "spec_qualif" ();
 	([],(addTypeD(
 	     (dt "type" (); $2),nullDecl)))) in
-     let (attrs, ds) = tmp in
-     let (returnType, _) = fixDeclSpecForDecl ds in
-     let ret = (attrs, returnType) in
-     Some (Some (snd ret), [$1]) }
+     let (returnType, _) = fixDeclSpecForDecl tmp in
+     Some (Some returnType, [$1]) }
  | /* empty */ { None }
 
 enum_key:
@@ -2367,11 +2311,11 @@ cpp_directive_list:
 function_def:
  | start_fun compound      { LP.del_scope(); ($1, $2, None) }
  | start_fun cpp_directive_list compound { LP.del_scope(); ($1, $3, None) }
- | start_fun decl_list compound      {
+/* | start_fun decl_list compound      {
      (* TODO: undo the typedef added ? *)
      LP.del_scope();
      ($1, $3, Some $2)
-   }
+   } */
 
 start_fun: start_fun2
   { LP.new_scope();
@@ -2382,9 +2326,9 @@ start_fun: start_fun2
   }
 
 start_fun2: decl_spec declaratorfd
-     { let (returnType,storage) = fixDeclSpecForFuncDef (snd $1) in
-       let (id, attrs, endattrs) = $2 in
-       (fst id, fixOldCDecl ((snd id) returnType) , storage, (fst (fst $1))@(snd (fst $1))@attrs, [], []), endattrs
+     { let (returnType,storage) = fixDeclSpecForFuncDef $1 in
+       let (id, endattrs) = $2 in
+       (fst id, fixOldCDecl ((snd id) returnType), storage, [], []), endattrs
      }
   | ctor_dtor { $1, [] }
 
@@ -2394,15 +2338,13 @@ ctor_dtor:
      let ret = mk_ty NoType [] in
      let ty = mk_ty (FunctionType (ret, $3)) [$2;$4] in
      let storage = ((NoSto,false),[]) in
-     let attrs = [] in
-     (id, ty, storage, attrs, [], []) }
+     (id, ty, storage, [], []) }
  | Tconstructorname topar parameter_type_list tcpar TDotDot constr_extra_list {
      let id = RegularName (mk_string_wrap $1) in
      let ret = mk_ty NoType [] in
      let ty = mk_ty (FunctionType (ret, $3)) [$2;$4] in
      let storage = ((NoSto,false),[]) in
-     let attrs = [] in
-     (id, ty, storage, attrs, [$5], $6) }
+     (id, ty, storage, [$5], $6) }
 
 constr_extra:
  | TIdent TOPar argument_list TCPar
@@ -2426,11 +2368,8 @@ as typedefs.  Unfortunately, doing something about this problem seems to
 introduce conflicts in the parser. */
 
 declaratorfd:
- | declarator
-   { et "declaratorfd" (); let (attr,dec) = $1 in dec, attr, [] }
- /*(* gccext: *)*/
-| declarator end_attributes
-   { et "declaratorfd" (); let (attr,dec) = $1 in dec, attr, $2 }
+ | declarator attributes_opt
+   { et "declaratorfd" (); $1, $2 }
 
 /*(*************************************************************************)*/
 /*(* cpp directives *)*/
@@ -2461,16 +2400,20 @@ cpp_directive:
      }
 
  | TDefine TIdentDefine define_val TDefEOL
-     { Define ((fst $2, [$1; snd $2;$4]), (DefineVar, $3)) }
+     { let name = fst $2 in
+       Define ((name, [$1; snd $2;$4]), (DefineVar, ($3 (Ast_c.is_fake $1) (Left name)))) }
 
  /*
  (* The TOParDefine is introduced to avoid ambiguity with previous rules.
   * A TOParDefine is a TOPar that was just next to the ident.
   *)*/
- | TDefine TIdentDefine TOParDefine param_define_list TCPar define_val TDefEOL
-     { Define
-         ((fst $2, [$1; snd $2; $7]),
-           (DefineFunc ($4, [$3;$5]), $6))
+ | TDefine TIdentDefine TOParDefine call_param_define_list TCPar define_val TDefEOL
+     { LP.restore_typedef_state();
+       Data.clear_define_params();
+       let name = fst $2 in
+       Define
+         ((name, [$1; snd $2; $7]),
+           (DefineFunc ($4, [$3;$5]), ($6 (Ast_c.is_fake $1) (Right name))))
      }
 
  | TUndef TIdentDefine TDefEOL
@@ -2489,52 +2432,48 @@ pragma_strings:
    * do a assign_expr_of_string in parse_c
    *)*/
 define_val:
- | expr      { DefineExpr $1 }
- | statement { DefineStmt $1 }
- | decl      { DefineStmt (mk_st (Decl ($1 Ast_c.NotLocalDecl)) Ast_c.noii) }
+ | expr      { fun _ _ -> DefineExpr $1 }
+ | statement { fun _ _ -> DefineStmt $1 }
+ | decl      { fun _ _ -> DefineStmt (mk_st (Decl ($1 Ast_c.NotLocalDecl)) Ast_c.noii) }
 
-/*(*old:
-  * | TypedefIdent { DefineType (nQ,(TypeName(fst $1,noTypedefDef()),[snd $1]))}
-  * get conflicts:
-  * | spec_qualif_list TMul
-  *   { let (returnType, _) = fixDeclSpecForDecl $1 in  DefineType returnType }
-  *)
-*/
  | decl_spec
-     { let returnType = fixDeclSpecForMacro (snd $1) in
-       DefineType returnType
+     { fun isfake name ->
+       match $1 with
+	 ((_::_) as a, d) when d = nullDecl ->
+	   (if not isfake (* fake is for category test *)
+	   then
+	     (match name with
+	       Left name ->
+		 Data.add_special_name name Data.Attr
+	     | Right name ->
+		 Data.add_special_name name Data.AttrArgs));
+	   DefineAttr a
+       | _ ->
+	   let returnType = fixDeclSpecForMacro $1 in
+	   DefineType returnType
      }
  | decl_spec abstract_declarator
-     { let returnType = fixDeclSpecForMacro (snd $1) in
-       let typ = (snd $2) returnType in
+     { fun _ _ ->
+       let returnType = fixDeclSpecForMacro $1 in
+       let typ = $2 returnType in
        DefineType typ
      }
 
-/*(* can be in conflict with decl_spec, maybe change fixDeclSpecForMacro
- * to also allow storage ?
- | storage_class_spec { DefineTodo }
- | Tinline { DefineTodo }
-*)*/
-
  | stat_or_decl stat_or_decl_list
-     { DefineMulti
+     { fun _ _ ->
+         DefineMulti
 	 (List.map
 	    (function
 		StmtElem e -> e
 	      | _ -> failwith "unexpected statement for DefineMulti")
 	    ($1 :: $2)) }
-/*(*
- | statement statement { DefineTodo }
- | decl function_definition { DefineTodo }
-*)*/
 
-
-
-
- | function_definition { DefineFunction $1 }
+ | function_definition { fun _ _ -> DefineFunction $1 }
 
  | TOBraceDefineInit initialize_list gcc_comma_opt_struct TCBrace comma_opt
-    { DefineInit (InitList (List.rev $2), [$1;$4] @ $3 @ $5)  }
+    { fun isfake -> function Left name | Right name ->
+      (if not isfake && $5 <> [] then Data.add_special_name name Data.CommaInit);
+      DefineInit (InitList (List.rev $2), [$1;$4] @ snd $3 @ $5) }
 
  /*(* note: had a conflict before when were putting TInt instead of expr *)*/
  | Tdo statement Twhile TOPar expr TCPar
@@ -2543,15 +2482,27 @@ define_val:
        if fst $5 <> "0"
        then pr2 "WEIRD: in macro and have not a while(0)";
        *)
-       DefineDoWhileZero (($2,$5),   [$1;$3;$4;$6])
+       fun _ _ -> DefineDoWhileZero (($2,$5),   [$1;$3;$4;$6])
      }
 
- | Tasm TOPar asmbody TCPar              { DefineTodo }
- | Tasm Tvolatile TOPar asmbody TCPar    { DefineTodo }
+ | Tasm TOPar asmbody TCPar              { fun _ _ -> DefineTodo }
+ | Tasm Tvolatile TOPar asmbody TCPar    { fun _ _ -> DefineTodo }
 
- /*(* aliases macro *)*/
+ | designator_list TEq initialize2 gcc_comma_opt_struct
+     { fun isfake -> function Left name | Right name ->
+       let e1 = InitDesignators ($1, $3), [$2] in
+       (if not isfake && fst $4 then Data.add_special_name name Data.CommaInit);
+       DefineInit (InitListNoBrace [e1, []], snd $4) }
+ | designator_list TEq initialize2 TComma initialize_list gcc_comma_opt_struct
+     { fun isfake -> function Left name | Right name ->
+       let e1 = InitDesignators ($1, $3), [$2] in
+       (if not isfake && fst $6 then Data.add_special_name name Data.CommaInit);
+       match List.rev $5 with
+	 (first,[])::rest ->
+	   DefineInit(InitListNoBrace ((e1,[])::(first,[$4])::rest), snd $6)
+       | _ -> failwith "malformed list" }
 
- | /*(* empty *)*/ { DefineEmpty }
+ | /*(* empty *)*/ { fun _ _ -> DefineEmpty }
 
 
 
@@ -2559,8 +2510,11 @@ define_val:
 param_define:
  | TIdent               { mk_string_wrap $1 }
  | TypedefIdent         { mk_string_wrap $1 }
- | TDefParamVariadic    { mk_string_wrap $1 }
  | TEllipsis            { "...", [$1] }
+ | TIdent TEllipsis
+     { fst $1 ^ "...", [snd $1; $2] }
+ | TypedefIdent TEllipsis
+     { fst $1 ^ "...", [snd $1; $2] }
  /*(* they reuse keywords :(  *)*/
  | Tregister            { "register", [$1] }
 
@@ -2620,7 +2574,7 @@ cpp_other:
     * the rule are slightly different, they can't be statement and so expr
     * at the top, only decl or function definition.
     *)*/
- | identifier TOPar macro_argument_list TCPar end_attributes_opt TPtVirg
+ | identifier TOPar macro_argument_list TCPar attributes_opt TPtVirg
      {
        if args_are_params $3
        then
@@ -2631,25 +2585,24 @@ cpp_other:
 	 let id = RegularName (mk_string_wrap $1) in
 	 let ret =
 	   warning [$2] "type defaults to 'int'"
-	     (mk_ty defaultInt [fakeInfo fake_pi]) in
+	     (mk_ty defaultInt [fakeAfterInfo()]) in
 	 let ty =
 	   fixOldCDecl (mk_ty (FunctionType (ret, paramlist)) [$2;$4]) in
 	 let attrs = Ast_c.noattr in
-	 let midattrs = Ast_c.noattr in
 	 let sto = (NoSto, false), [] in
-	 let iistart = Ast_c.fakeInfo () in
+	 let iistart = Ast_c.fakeBeforeInfo() in
 	 Declaration(
 	 DeclList ([{v_namei = Some (id,NoInit); v_type = ty;
                       v_storage = unwrap sto; v_local = NotLocalDecl;
-                      v_attr = attrs; v_midattr = midattrs; v_endattr = $5;
+                      v_attr = attrs; v_endattr = $5;
 		      v_type_bis = ref None;
                     },[]],
                    ($6::iistart::snd sto)))
        else
 	 Declaration
 	   (MacroDecl
-             ((NoSto, fst $1, $3, $5, true),
-              [snd $1;$2;$4;$6;fakeInfo()]))
+             ((NoSto, [], fst $1, $3, $5, true),
+              [snd $1;$2;$4;$6;fakeBeforeInfo()]))
            (* old: MacroTop (fst $1, $3,    [snd $1;$2;$4;$5])  *)
      }
 
@@ -2663,11 +2616,10 @@ cpp_other:
      let id = RegularName (mk_string_wrap $1) in
      let ret =
        warning [$2] "type defaults to 'int'"
-	 (mk_ty defaultInt [fakeInfo fake_pi]) in
+	 (mk_ty defaultInt [fakeAfterInfo()]) in
      let ty = mk_ty (FunctionType (ret, paramlist)) [$2;$4] in
-     let attrs = Ast_c.noattr in
      let sto = (NoSto, false), [] in
-     (id, fixOldCDecl ty, sto, attrs, [], []) in
+     (id, fixOldCDecl ty, sto, [], []) in
    let fundef = fixFunc ((fninfo, []), $5, None) in
    Definition fundef
  }
@@ -2676,8 +2628,8 @@ cpp_other:
  | identifier TOPar macro_argument_list TCParEOL
      { Declaration
 	 (MacroDecl
-           ((NoSto, fst $1, $3, Ast_c.noattr, false),
-            [snd $1;$2;$4;fakeInfo()])) }
+           ((NoSto, [], fst $1, $3, Ast_c.noattr, false),
+            [snd $1;$2;$4;Ast_c.fakeBeforeInfo()])) }
 
   /*(* ex: EXPORT_NO_SYMBOLS; *)*/
  | identifier TPtVirg { EmptyDef [snd $1;$2] }
@@ -2758,8 +2710,11 @@ tcbrace_ini: TCBrace { LP.pop_context (); $1 }
 tobrace_struct: TOBrace { LP.push_context LP.InStruct; $1}
 tcbrace_struct: TCBrace { LP.pop_context (); $1 }
 
-
-
+call_param_define_list:
+  param_define_list
+     { LP.save_typedef_state();
+       Data.set_define_params (List.map (fun x -> Ast_c.unwrap (fst x)) $1);
+       $1 }
 
 topar: TOPar
      { LP.new_scope ();et "topar" ();
@@ -2872,7 +2827,7 @@ enumerator_list:
 
 
 init_declarator_list:
- | init_declarator                             { [$1,   []] }
+ | init_declarator                            { [$1,[]] }
  | init_declarator_list TComma cpp_directive_list init_declarator_attrs
      { $1 @ [$4, [$2]] }
  | init_declarator_list TComma init_declarator_attrs { $1 @ [$3, [$2]] }
@@ -2914,25 +2869,8 @@ attribute_list:
 
 attributes: attribute_list { $1 }
 
-end_attr_arg:
- | TMacroEndAttr { MacroAttr (fst $1), [snd $1] }
- | TMacroEndAttrArgs TOPar argument_list TCPar
-     { MacroAttrArgs (fst $1,$3),[snd $1;$2;$4] }
-
-end_attribute_gcc:
- | TMacroGccEndAttr tdouble_opar_gcc_attr argument_list tdouble_cpar_gcc_attr { GccAttribute $3, [$1]@$2@$4 }
-
-end_attribute_list:
- | end_attribute_gcc { [$1] } // not iterable in practice
- | end_attr_arg { [Attribute $1, []] }
- | end_attribute_list end_attribute_gcc { $1 @ [$2] }
- | end_attribute_list end_attr_arg { $1 @ [Attribute $2, []] }
-
-end_attributes: end_attribute_list { $1 }
-
-end_attributes_opt:
- | end_attributes { $1 }
- | /*(* empty *)*/ { [] }
+attributes_opt: attribute_list { $1 }
+ |                             { [] }
 
 comma_opt:
  | TComma {  [$1] }

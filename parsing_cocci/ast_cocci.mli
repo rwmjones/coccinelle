@@ -46,7 +46,8 @@ and 'a replacement = REPLACEMENT of 'a list list * count | NOREPLACEMENT
 and 'a mcode = 'a * info * mcodekind * meta_pos list (* pos variables *)
  (* pos is an offset indicating where in the C code the mcodekind has an
  effect *)
-and adjacency = ALLMINUS | ADJ of int
+and adj = { counter : int; mutable ender : bool; }
+and adjacency = ALLMINUS | ADJ of adj
  and mcodekind =
     MINUS       of pos * int list * adjacency * anything replacement
   | CONTEXT     of pos * anything befaft
@@ -179,7 +180,7 @@ and base_expression =
 	              string mcode (* ] *)
   | RecordAccess   of expression * string mcode (* . *) * ident
   | RecordPtAccess of expression * string mcode (* -> *) * ident
-  | Cast           of string mcode (* ( *) * fullType * attr list *
+  | Cast           of string mcode (* ( *) * fullType *
                       string mcode (* ) *) * expression
 
   | SizeOfExpr     of string mcode (* sizeof *) * expression
@@ -321,8 +322,7 @@ and isWchar = IsWchar | IsUchar | Isuchar | Isu8char | IsChar
 (* Types *)
 
 and base_fullType =
-    Type            of bool (* true if all minus *) *
-                       const_vol mcode list * typeC
+    Type            of bool (* true if all minus *) * cvattr list * typeC * cvattr list
   | AsType          of fullType * fullType (* as type, always metavar *)
   | DisjType        of fullType list
   | ConjType        of fullType list
@@ -379,23 +379,23 @@ and const_vol = Const | Volatile
    split out into multiple declarations of a single variable each. *)
 
 and base_declaration =
-  | Init of storage mcode option * fullType * attr list * ident *
+  | Init of storage mcode option * fullType * ident *
         attr list * string mcode (*=*) * initialiser * string mcode (*;*)
-  | UnInit of storage mcode option * fullType * attr list * ident *
+  | UnInit of storage mcode option * fullType * ident *
 	attr list * string mcode (* ; *)
   | FunProto of
-	fninfo list * attr list * ident (* name *) *
+	fninfo list * ident (* name *) *
 	string mcode (* ( *) * parameter_list *
 	(string mcode (* , *) * string mcode (* ...... *) ) option *
 	string mcode (* ) *) * string mcode (* ; *)
-  | TyDecl of fullType * attr list * string mcode (* ; *)
-  | MacroDecl of storage mcode option *
+  | TyDecl of fullType * string mcode (* ; *)
+  | MacroDecl of storage mcode option * attr list *
 	ident (* name *) * string mcode (* ( *) *
         expression dots * string mcode (* ) *) *
         attr list * string mcode (* ; *)
-  | MacroDeclInit of storage mcode option *
+  | MacroDeclInit of storage mcode option * attr list *
 	ident (* name *) * string mcode (* ( *) *
-        expression dots * string mcode (* ) *) * string mcode (*=*) *
+        expression dots * string mcode (* ) *) * attr list * string mcode (*=*) *
         initialiser * string mcode (* ; *)
   | Typedef of string mcode (*typedef*) * fullType * typeC * string mcode (*;*)
   | DisjDecl   of declaration list
@@ -479,7 +479,7 @@ and initialiser = base_initialiser wrap
 (* Parameter *)
 
 and base_parameterTypeDef =
-    Param         of fullType * attr list * ident option * attr list
+    Param         of fullType * ident option * attr list
 
   | MetaParam     of meta_name mcode * constraints * keep_binding * inherited
   | MetaParamList of meta_name mcode * listlen * constraints * keep_binding *
@@ -613,7 +613,10 @@ and fninfo =
     FStorage of storage mcode
   | FType of fullType
   | FInline of string mcode
-  | FAttr of attr
+
+and cvattr =
+    CV of const_vol mcode
+  | Attr of attr
 
 and base_attr =
     Attribute of attr_arg
@@ -888,7 +891,7 @@ val string_of_binaryOp : binaryOp -> string
 
 val string_of_sign : sign -> string
 val string_of_baseType : baseType -> string
-val string_of_const_vol : const_vol list -> string
+val string_of_const_vol : const_vol -> string
 val string_of_structUnion : structUnion -> string
 val string_of_typeC : typeC -> string
 val string_of_fullType : fullType -> string

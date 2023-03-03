@@ -1157,18 +1157,9 @@ top_ctype:
   ctype { Ast0_cocci.wrap(Ast0_cocci.OTHER(Ast0_cocci.wrap(Ast0_cocci.Ty($1)))) }
 
 ctype_without_braces:
-  cv1=ioption(const_vol) ty=all_basic_types_without_braces cv2=ioption(const_vol) m=list(mul)
-| cv1=ioption(const_vol) ty=signed_or_unsigned cv2=ioption(const_vol) m=list(mul)
-    { let cv = match cv1,cv2 with
-        None, None -> None
-      | Some _, Some _ -> raise (Semantic_cocci.Semantic "duplicate const/volatile")
-      | Some x, None -> Some x
-      | None, Some x -> Some x in
-      List.fold_left
-	(function prev ->
-	  function (star,cv) ->
-	    Parse_aux.make_cv cv (Parse_aux.pointerify prev [star]))
-	(Parse_aux.make_cv cv ty) m }
+  full_ctype_and_ptr(all_basic_types_without_braces)
+| full_ctype_and_ptr(signed_or_unsigned)
+    { Parse_aux.make_ctype_and_ptr $1 }
 | lp=TOPar0 t=midzero_list(ctype,ctype) rp=TCPar0
     { let (mids,code) = t in
       Ast0_cocci.wrap
@@ -1178,19 +1169,18 @@ ctype_without_braces:
       Ast0_cocci.wrap
 	(Ast0_cocci.ConjType(Parse_aux.id2mcode lp,code,mids, Parse_aux.id2mcode rp)) }
 
+ctype_and_ptr(ty):
+cv1=const_vol t=ty cv2=const_vol_attr_list m=list(mul)
+   { let cv1 = List.map (fun x -> Ast0.CV x) cv1 in
+     (cv1,t,cv2,m) }
+
+full_ctype_and_ptr(ty):
+cv1=const_vol_attr_list t=ty cv2=const_vol_attr_list m=list(mul) { (cv1, t, cv2, m) }
+
 ctype:
-  cv1=ioption(const_vol) ty=all_basic_types cv2=ioption(const_vol) m=list(mul)
-| cv1=ioption(const_vol) ty=signed_or_unsigned cv2=ioption(const_vol) m=list(mul)
-    { let cv = match cv1,cv2 with
-        None, None -> None
-      | Some _, Some _ -> raise (Semantic_cocci.Semantic "duplicate const/volatile")
-      | Some x, None -> Some x
-      | None, Some x -> Some x in
-      List.fold_left
-	(function prev ->
-	  function (star,cv) ->
-	    Parse_aux.make_cv cv (Parse_aux.pointerify prev [star]))
-	(Parse_aux.make_cv cv ty) m }
+  full_ctype_and_ptr(all_basic_types)
+| full_ctype_and_ptr(signed_or_unsigned)
+    { Parse_aux.make_ctype_and_ptr $1 }
 | lp=TOPar0 t=midzero_list(ctype,ctype) rp=TCPar0
     { let (mids,code) = t in
       Ast0_cocci.wrap
@@ -1201,33 +1191,39 @@ ctype:
 	(Ast0_cocci.ConjType(Parse_aux.id2mcode lp,code,mids, Parse_aux.id2mcode rp)) }
 
 ctype_only_signable:
-  cv1=ioption(const_vol) ty=all_basic_types_signable cv2=ioption(const_vol) m=list(mul)
-    { let cv = match cv1,cv2 with
-        None, None -> None
-      | Some _, Some _ -> raise (Semantic_cocci.Semantic "duplicate const/volatile")
-      | Some x, None -> Some x
-      | None, Some x -> Some x in
-      List.fold_left
-	(function prev ->
-	  function (star,cv) ->
-	    Parse_aux.make_cv cv (Parse_aux.pointerify prev [star]))
-	(Parse_aux.make_cv cv ty) m }
-
+  full_ctype_and_ptr(all_basic_types_signable)
+    { Parse_aux.make_ctype_and_ptr $1 }
+| lp=TOPar0 t=midzero_list(ctype_only_signable,ctype_only_signable) rp=TCPar0
+    { let (mids,code) = t in
+      Ast0_cocci.wrap
+	(Ast0_cocci.DisjType(Parse_aux.id2mcode lp,code,mids, Parse_aux.id2mcode rp)) }
+| lp=TOPar0 t=andzero_list(ctype_only_signable,ctype_only_signable) rp=TCPar0
+    { let (mids,code) = t in
+      Ast0_cocci.wrap
+	(Ast0_cocci.ConjType(Parse_aux.id2mcode lp,code,mids, Parse_aux.id2mcode rp)) }
 
 ctype_only_non_signable:
-  cv1=ioption(const_vol) ty=all_basic_types_non_signable cv2=ioption(const_vol) m=list(mul)
-    { let cv = match cv1,cv2 with
-        None, None -> None
-      | Some _, Some _ -> raise (Semantic_cocci.Semantic "duplicate const/volatile")
-      | Some x, None -> Some x
-      | None, Some x -> Some x in
-      List.fold_left
-	(function prev ->
-	  function (star,cv) ->
-	    Parse_aux.make_cv cv (Parse_aux.pointerify prev [star]))
-	(Parse_aux.make_cv cv ty) m }
+  full_ctype_and_ptr(all_basic_types_non_signable)
+    { Parse_aux.make_ctype_and_ptr $1 }
+| lp=TOPar0 t=midzero_list(ctype_only_non_signable,ctype_only_non_signable) rp=TCPar0
+    { let (mids,code) = t in
+      Ast0_cocci.wrap
+	(Ast0_cocci.DisjType(Parse_aux.id2mcode lp,code,mids, Parse_aux.id2mcode rp)) }
+| lp=TOPar0 t=andzero_list(ctype_only_non_signable,ctype_only_non_signable) rp=TCPar0
+    { let (mids,code) = t in
+      Ast0_cocci.wrap
+	(Ast0_cocci.ConjType(Parse_aux.id2mcode lp,code,mids, Parse_aux.id2mcode rp)) }
 
-mul: a=TMul b=ioption(const_vol) { (a,b) }
+const_vol_attr_list:
+  /* empty */ { [] }
+| Tconst const_vol_attr_list
+  { Ast0.CV(Parse_aux.clt2mcode Ast_cocci.Const $1) :: $2 }
+| Tvolatile const_vol_attr_list
+  { Ast0.CV(Parse_aux.clt2mcode Ast_cocci.Volatile $1) :: $2 }
+| attr const_vol_attr_list
+  { Ast0.Attr $1 :: $2 }
+
+mul: a=TMul b=const_vol_attr_list { (a,b) }
 
 mctype:
 | TMeta { tmeta_to_type $1 }
@@ -1235,8 +1231,9 @@ mctype:
 
 /* signed, unsigned alone not allowed */
 typedef_ctype:
-  cv=ioption(const_vol) ty=all_basic_types m=list(TMul)
-    { Parse_aux.pointerify (Parse_aux.make_cv cv ty) m }
+  cv1=const_vol ty=all_basic_types cv2=const_vol_attr_list m=list(TMul)
+    { let cv1 = List.map (fun x -> Ast0.CV x) cv1 in
+      Parse_aux.pointerify (Parse_aux.make_cv cv1 ty cv2) m }
 | lp=TOPar0 t=midzero_list(mctype,mctype) rp=TCPar0
     { let (mids,code) = t in
       Ast0_cocci.wrap
@@ -1244,8 +1241,7 @@ typedef_ctype:
 | TMeta { tmeta_to_type $1 }
 
 typedef_ctype_only_signed:
-    ty=signable_types
-    { Parse_aux.pointerify (Parse_aux.make_cv None ty) [] }
+    ty=signable_types { ty }
 
 /* ---------------------------------------------------------------------- */
 
@@ -1275,12 +1271,12 @@ struct_decl_one:
     | t=ctype_only_non_signable d=direct_decl_option(type_ident) pv=TPtVirg
 	 { let (id,fn) = d in
 	 Ast0_cocci.wrap(Ast0_cocci.Field(fn t,id,None,Parse_aux.clt2mcode ";" pv)) }
-    | cv=ioption(const_vol) i=pure_ident_or_symbol
+    | cv=const_vol_attr_list i=pure_ident_or_symbol
       d=direct_decl_option(type_ident)
 	 bf=struct_bitfield?
 	 pv=TPtVirg
 	 { let (id,fn) = d in
-	 let idtype = Parse_aux.make_cv cv (Ast0_cocci.wrap (Ast0_cocci.TypeName(Parse_aux.id2mcode i))) in
+	 let idtype = Parse_aux.make_cv cv (Ast0_cocci.wrap (Ast0_cocci.TypeName(Parse_aux.id2mcode i))) [] in
 	 Ast0_cocci.wrap(Ast0_cocci.Field(fn idtype,id,bf,Parse_aux.clt2mcode ";" pv)) }
 
 struct_bitfield:
@@ -1588,7 +1584,7 @@ reverse_separated_nonempty_llist(separator, X):
     { x :: Nothing :: (Separator s) :: xs }
 
 funproto:
-  s=ioption(storage) i=ioption(Tinline) t=ctype ar=attr_list
+  s=ioption(storage) i=ioption(Tinline) t=ctype
   TFunProto id=fn_ident
   lp=TOPar arglist=arg_list(name_opt_decl) rp=TCPar pt=TPtVirg
       { let s = match s with None -> [] | Some s -> [Ast0_cocci.FStorage s] in
@@ -1600,11 +1596,11 @@ funproto:
         let (args,vararg) = arglist in
 	Ast0_cocci.wrap
 	  (Ast0_cocci.FunProto
-	     (s @ i @ t, ar, id,
+	     (s @ i @ t, id,
 	      Parse_aux.clt2mcode "(" lp, args, vararg,
 	      Parse_aux.clt2mcode ")" rp,
 	      Parse_aux.clt2mcode ";" pt)) }
-| i=Tinline s=storage t=ctype ar=attr_list
+| i=Tinline s=storage t=ctype
   TFunProto id=fn_ident
   lp=TOPar arglist=arg_list(name_opt_decl) rp=TCPar pt=TPtVirg
       { let s = [Ast0_cocci.FStorage s] in
@@ -1613,7 +1609,7 @@ funproto:
         let (args,vararg) = arglist in
 	Ast0_cocci.wrap
 	  (Ast0_cocci.FunProto
-	     (s @ i @ t, ar, id,
+	     (s @ i @ t, id,
 	      Parse_aux.clt2mcode "(" lp, args, vararg,
 	      Parse_aux.clt2mcode ")" rp,
 	      Parse_aux.clt2mcode ";" pt)) }
@@ -1654,12 +1650,7 @@ fninfo:
 	raise (Semantic_cocci.Semantic "duplicate inline")
       with Not_found ->
 	(Ast0_cocci.FInline(Parse_aux.clt2mcode "inline" $1))::$2 }
-  | a=attr    fninfo
-      { try
-	let _ =
-	  List.find (function Ast0_cocci.FAttr(_) -> true | _ -> false) $2 in
-	raise (Semantic_cocci.Semantic "multiple attributes")
-      with Not_found -> (Ast0_cocci.FAttr(a))::$2 }
+
 
 fninfo_nt:
     /* empty */ { [], [] }
@@ -1679,22 +1670,6 @@ fninfo_nt:
       with Not_found ->
 	(Ast0_cocci.FInline(Parse_aux.clt2mcode "inline" $1))::
 	(fst $2), snd $2 }
-  | a=attr    fninfo_nt
-      { try
-	let _ =
-	  List.find (function Ast0_cocci.FAttr(_) -> true | _ -> false)
-	    (fst $2) in
-	raise (Semantic_cocci.Semantic "duplicate init")
-      with Not_found -> (Ast0_cocci.FAttr(a))::(fst $2), snd $2 }
-  | a=attr m1=TMul m2=list(TMul) fninfo_nt
-      { try
-	let _ =
-	  List.find (function Ast0_cocci.FAttr(_) -> true | _ -> false)
-	    (fst $4) in
-	raise (Semantic_cocci.Semantic "duplicate init")
-      with Not_found ->
-	(Ast0_cocci.FAttr(a))::
-	(fst $4), (fun x -> Parse_aux.pointerify x (m1::m2))::snd $4 }
 
 storage:
          s=Tstatic      { Parse_aux.clt2mcode Ast_cocci.Static s }
@@ -1717,19 +1692,19 @@ storage:
        | s=Tregister    { Parse_aux.clt2mcode Ast_cocci.Register s }
        | s=Textern      { Parse_aux.clt2mcode Ast_cocci.Extern s }
 
-decl: t=ctype midar=attr_list d=direct_declarator(type_ident) endar=attr_list
+decl: t=ctype d=direct_declarator(type_ident) endar=attr_list
 	{ let (i,fn) = d in
-	Ast0_cocci.wrap(Ast0_cocci.Param(fn t, midar, Some i, endar)) }
-    | t=ctype midar1=attr midar2=attr_list m1=TMul m2=list(TMul)
-	d=direct_declarator(type_ident) endar=attr_list
-        { let (i,fn) = d in
-	Ast0_cocci.wrap
-	  (Ast0_cocci.Param
-	     (Parse_aux.pointerify (fn t) (m1::m2), midar1::midar2,
-	      Some i, endar)) }
-    | t=ctype ar=attr_list
+	Ast0_cocci.wrap(Ast0_cocci.Param(fn t, Some i, endar)) }
+    | t=pure_ident cv2=const_vol_attr_list m=list(mul) d=direct_declarator(type_ident) endar=attr_list
+	{ let ty = Ast0_cocci.wrap(Ast0_cocci.TypeName(Parse_aux.id2mcode t)) in
+	let ty = Parse_aux.make_ctype_and_ptr ([],ty,cv2,m) in
+        let (i,fn) = d in
+	!Data.add_type_name (fst t);
+	Data.add_special_name (fst t) Data.Type;
+	Ast0_cocci.wrap(Ast0_cocci.Param(fn ty, Some i, endar)) }
+    | t=ctype
         { (*verify in FunDecl*)
-          Ast0_cocci.wrap(Ast0_cocci.Param(t, [], None, ar)) }
+          Ast0_cocci.wrap(Ast0_cocci.Param(t, None, [])) }
     | TMetaParam
 	{ let (nm,cstr,pure,clt) = $1 in
 	Ast0_cocci.wrap
@@ -1739,8 +1714,10 @@ decl: t=ctype midar=attr_list d=direct_declarator(type_ident) endar=attr_list
 name_opt_decl:
       decl  { $1 }
 
+%inline
 const_vol:
-  Tconst       { [Parse_aux.clt2mcode Ast_cocci.Const $1] }
+  /* empty */  { [] }
+| Tconst       { [Parse_aux.clt2mcode Ast_cocci.Const $1] }
 | Tvolatile    { [Parse_aux.clt2mcode Ast_cocci.Volatile $1] }
 | Tconst Tvolatile    { [Parse_aux.clt2mcode Ast_cocci.Const $1;
                           Parse_aux.clt2mcode Ast_cocci.Volatile $2] }
@@ -1763,7 +1740,7 @@ statement:
 | TFor TOPar option(eexpr) TPtVirg option(eexpr) TPtVirg
     option(eexpr) TCPar single_statement
     { Parse_aux.forloop $1 $2 $3 $4 $5 $6 $7 $8 $9 }
-| TFor TOPar one_decl_var(TDotDot) option(eexpr) TPtVirg
+| TFor TOPar one_decl_var(TPtVirg) option(eexpr) TPtVirg
     option(eexpr) TCPar single_statement
     { Parse_aux.forloop2 $1 $2 $3 $4 $5 $6 $7 $8 }
 | TFor TOPar one_decl_var(TDotDot) eexpr TCPar single_statement
@@ -1870,50 +1847,52 @@ the language is ambiguous: what is foo * bar; */
 /* The AST DisjDecl cannot be generated because it would be ambiguous with
 a disjunction on a statement with a declaration in each branch */
 decl_var:
-    t=ctype ar=attr_list pv=TPtVirg
-      { [Ast0_cocci.wrap(Ast0_cocci.TyDecl(t,ar,Parse_aux.clt2mcode ";" pv))] }
+    t=ctype pv=TPtVirg
+      { [Ast0_cocci.wrap(Ast0_cocci.TyDecl(t,Parse_aux.clt2mcode ";" pv))] }
   | TMetaDecl { [Parse_aux.meta_decl $1] }
-  | s=ioption(storage) t=ctype midattrs=attr_list
+  | s=ioption(storage) t=ctype
       d=comma_list_attr(direct_declarator(type_ident)) pv=TPtVirg
       { let (vars,endattrs) = d in
         List.map
 	  (function (id,fn) ->
-	    Ast0_cocci.wrap(Ast0_cocci.UnInit(s,fn t,midattrs,id,endattrs,Parse_aux.clt2mcode ";" pv)))
+	    Ast0_cocci.wrap(Ast0_cocci.UnInit(s,fn t,id,endattrs,Parse_aux.clt2mcode ";" pv)))
 	  vars }
   | f=funproto { [f] }
-  | s=ioption(storage) t=ctype midattrs=attr_list d=direct_declarator(type_ident)
+  | s=ioption(storage) t=ctype d=direct_declarator(type_ident)
     endattrs=attr_list q=TEq e=initialize
       pv=TPtVirg
       {let (id,fn) = d in
       [Ast0_cocci.wrap
-	  (Ast0_cocci.Init(s,fn t,midattrs,id,endattrs,Parse_aux.clt2mcode "=" q,e,Parse_aux.clt2mcode ";" pv))]}
+	  (Ast0_cocci.Init(s,fn t,id,endattrs,Parse_aux.clt2mcode "=" q,e,Parse_aux.clt2mcode ";" pv))]}
   /* type is a typedef name */
-  | s=ioption(storage) cv=ioption(const_vol) i=pure_ident_or_symbol midattrs=attr_list
+  | s=ioption(storage) cv=const_vol i=pure_ident_or_symbol midattrs=const_vol_attr_list
       d=comma_list(d_ident) pv=TPtVirg
-      { List.map
+      { let cv = List.map (fun x -> Ast0.CV x) cv in
+        List.map
 	  (function (id,fn) ->
 	    let idtype =
-	      Parse_aux.make_cv cv (Ast0_cocci.wrap (Ast0_cocci.TypeName(Parse_aux.id2mcode i))) in
-	    Ast0_cocci.wrap(Ast0_cocci.UnInit(s,fn idtype,midattrs,id,[],Parse_aux.clt2mcode ";" pv)))
+	      Parse_aux.make_cv cv (Ast0_cocci.wrap (Ast0_cocci.TypeName(Parse_aux.id2mcode i))) midattrs in
+	    Ast0_cocci.wrap(Ast0_cocci.UnInit(s,fn idtype,id,[],Parse_aux.clt2mcode ";" pv)))
 	  d }
-  | s=ioption(storage) cv=ioption(const_vol) i=pure_ident_or_symbol midattrs=attr_list
+  | s=ioption(storage) cv=const_vol i=pure_ident_or_symbol midattrs=const_vol_attr_list
       d=d_ident endattrs=attr_list q=TEq e=initialize pv=TPtVirg
-      { let (id,fn) = d in
-      !Data.add_type_name (Parse_aux.id2name i);
-      let idtype = Parse_aux.make_cv cv (Ast0_cocci.wrap (Ast0_cocci.TypeName(Parse_aux.id2mcode i))) in
-      [Ast0_cocci.wrap(Ast0_cocci.Init(s,fn idtype,midattrs,id,endattrs,Parse_aux.clt2mcode "=" q,e,
-			   Parse_aux.clt2mcode ";" pv))] }
-  | s=ioption(storage) d=decl_ident o=TOPar e=eexpr_list_option c=TCPar
+      { let cv = List.map (fun x -> Ast0.CV x) cv in
+        let (id,fn) = d in
+	!Data.add_type_name (Parse_aux.id2name i);
+	let idtype = Parse_aux.make_cv cv (Ast0_cocci.wrap (Ast0_cocci.TypeName(Parse_aux.id2mcode i))) midattrs in
+	[Ast0_cocci.wrap(Ast0_cocci.Init(s,fn idtype,id,endattrs,Parse_aux.clt2mcode "=" q,e,
+					 Parse_aux.clt2mcode ";" pv))] }
+  | s=ioption(storage) prear=attr_list d=decl_ident o=TOPar e=eexpr_list_option c=TCPar
       ar=attr_list p=TPtVirg
-      { [Ast0_cocci.wrap(Ast0_cocci.MacroDecl(s,d,Parse_aux.clt2mcode "(" o,e,
+      { [Ast0_cocci.wrap(Ast0_cocci.MacroDecl(s,prear,d,Parse_aux.clt2mcode "(" o,e,
 				  Parse_aux.clt2mcode ")" c,ar,Parse_aux.clt2mcode ";" p))] }
-  | s=ioption(storage)
-      d=decl_ident o=TOPar e=eexpr_list_option c=TCPar q=TEq i=initialize
+  | s=ioption(storage) prear=attr_list
+      d=decl_ident o=TOPar e=eexpr_list_option c=TCPar ar=attr_list q=TEq i=initialize
       p=TPtVirg
       { [Ast0_cocci.wrap
 	    (Ast0_cocci.MacroDeclInit
-	       (s,d,Parse_aux.clt2mcode "(" o,e,
-		Parse_aux.clt2mcode ")" c,Parse_aux.clt2mcode "=" q,i,
+	       (s,prear,d,Parse_aux.clt2mcode "(" o,e,
+		Parse_aux.clt2mcode ")" c,ar,Parse_aux.clt2mcode "=" q,i,
 		Parse_aux.clt2mcode ";" p))] }
   | s=Ttypedef t=typedef_ctype
       d=comma_list(direct_declarator(typedef_ident)) pv=TPtVirg
@@ -1924,62 +1903,59 @@ decl_var:
 	  d }
 
 no_decl_var(ender):
-    t=ctype ar=attr_list pv=ender
-      { Ast0_cocci.wrap(Ast0_cocci.TyDecl(t,ar,Parse_aux.clt2mcode ";" pv)) }
-  | one_decl_var(ender) { $1 }
+    t=ctype pv=ender
+      { Ast0_cocci.wrap(Ast0_cocci.TyDecl(t,Parse_aux.clt2mcode ";" pv)) }
+  | TMetaDecl { Parse_aux.meta_decl $1 }
+  | one_decl_noender ender { $1 $2 }
 
+%inline
 one_decl_var(ender):
-    TMetaDecl { Parse_aux.meta_decl $1 }
-  | s=ioption(storage) t=ctype midattrs=attr_list
-      d=direct_declarator(type_ident) endattrs=attr_list pv=ender
-      { let (id,fn) = d in
-        Ast0_cocci.wrap
-	(Ast0_cocci.UnInit
-	   (s,fn t,midattrs,id,endattrs,Parse_aux.clt2mcode ";" pv)) }
+  | TMetaDecl { Parse_aux.meta_decl $1 }
   | f=funproto { f }
-  | s=ioption(storage) t=ctype midattrs=attr_list d=direct_declarator(type_ident)
+  | one_decl_noender ender { $1 $2 }
+
+one_decl_noender:
+  | s=ioption(storage) t=ctype d=direct_declarator(type_ident)
+      endattrs=attr_list
+      { let (id,fn) = d in
+        fun pv ->
+        Ast0_cocci.wrap(Ast0_cocci.UnInit(s,fn t,id,endattrs,Parse_aux.clt2mcode ";" pv)) }
+  | s=ioption(storage) t=ctype d=direct_declarator(type_ident)
       endattrs=attr_list q=TEq e=initialize
-      pv=ender
       { let (id,fn) = d in
+        fun pv ->
       Ast0_cocci.wrap
-	(Ast0_cocci.Init
-	   (s,fn t,midattrs,id,endattrs,Parse_aux.clt2mcode "=" q,e,
-	    Parse_aux.clt2mcode ";" pv)) }
+	(Ast0_cocci.Init(s,fn t,id,endattrs,Parse_aux.clt2mcode "=" q,e,Parse_aux.clt2mcode ";" pv)) }
   /* type is a typedef name */
-  | s=ioption(storage) cv=ioption(const_vol) i=pure_ident_or_symbol midattrs=attr_list
-      d=d_ident endattrs=attr_list pv=ender
-      { let (id,fn) = d in
-        let idtype =
-	  Parse_aux.make_cv cv
-	    (Ast0_cocci.wrap (Ast0_cocci.TypeName(Parse_aux.id2mcode i))) in
+  | s=ioption(storage) cv=const_vol i=pure_ident_or_symbol midattrs=const_vol_attr_list
+      d=d_ident endattrs=attr_list
+      { let cv = List.map (fun x -> Ast0.CV x) cv in
+	let (id,fn) = d in
+        let idtype = Parse_aux.make_cv cv (Ast0_cocci.wrap (Ast0_cocci.TypeName(Parse_aux.id2mcode i))) midattrs in
+        fun pv ->
+	Ast0_cocci.wrap(Ast0_cocci.UnInit(s,fn idtype,id,endattrs,Parse_aux.clt2mcode ";" pv)) }
+  | s=ioption(storage) cv=const_vol i=pure_ident_or_symbol midattrs=const_vol_attr_list
+      d=d_ident a=attr_list q=TEq e=initialize
+      { let cv = List.map (fun x -> Ast0.CV x) cv in
+	let (id,fn) = d in
+	!Data.add_type_name (Parse_aux.id2name i);
+	let idtype = Parse_aux.make_cv cv (Ast0_cocci.wrap (Ast0_cocci.TypeName(Parse_aux.id2mcode i))) midattrs in
+        fun pv ->
+	Ast0_cocci.wrap(Ast0_cocci.Init(s,fn idtype,id,a,Parse_aux.clt2mcode "=" q,e,
+					Parse_aux.clt2mcode ";" pv)) }
+  | s=ioption(storage) par=attr_list d=decl_ident o=TOPar e=eexpr_list_option c=TCPar
+      ar=attr_list
+      { fun pv ->
+	  Ast0_cocci.wrap(Ast0_cocci.MacroDecl(s,par,d,Parse_aux.clt2mcode "(" o,e,
+				  Parse_aux.clt2mcode ")" c,ar,Parse_aux.clt2mcode ";" pv)) }
+  | s=ioption(storage) par=attr_list
+      d=decl_ident o=TOPar e=eexpr_list_option c=TCPar ar=attr_list q=TEq i=initialize
+      { fun pv ->
 	Ast0_cocci.wrap
-	  (Ast0_cocci.UnInit
-	     (s,fn idtype,midattrs,id,endattrs,Parse_aux.clt2mcode ";" pv)) }
-  | s=ioption(storage) cv=ioption(const_vol)
-      i=pure_ident_or_symbol midattrs=attr_list
-      d=d_ident a=attr_list q=TEq e=initialize pv=ender
-      { let (id,fn) = d in
-      !Data.add_type_name (Parse_aux.id2name i);
-      let idtype =
-	Parse_aux.make_cv cv
-	  (Ast0_cocci.wrap (Ast0_cocci.TypeName(Parse_aux.id2mcode i))) in
-      Ast0_cocci.wrap
-	(Ast0_cocci.Init(s,fn idtype,midattrs,id,a,Parse_aux.clt2mcode "=" q,e,
-			 Parse_aux.clt2mcode ";" pv)) }
-  | s=ioption(storage) d=decl_ident o=TOPar e=eexpr_list_option c=TCPar
-      ar=attr_list p=ender
-      { Ast0_cocci.wrap
-	  (Ast0_cocci.MacroDecl
-	     (s,d,Parse_aux.clt2mcode "(" o,e,
-	      Parse_aux.clt2mcode ")" c,ar,Parse_aux.clt2mcode ";" p)) }
-  | s=ioption(storage)
-      d=decl_ident o=TOPar e=eexpr_list_option c=TCPar q=TEq i=initialize
-      p=ender
-      { Ast0_cocci.wrap
             (Ast0_cocci.MacroDeclInit
-               (s,d,Parse_aux.clt2mcode "(" o,e,
-                Parse_aux.clt2mcode ")" c,Parse_aux.clt2mcode "=" q,i,
-                Parse_aux.clt2mcode ";" p)) }
+               (s,par,d,Parse_aux.clt2mcode "(" o,e,
+                Parse_aux.clt2mcode ")" c,ar,Parse_aux.clt2mcode "=" q,i,
+                Parse_aux.clt2mcode ";" pv)) }
 
 
 direct_declarator(ident_type):
@@ -2027,9 +2003,11 @@ direct_declarator(ident_type):
 
 
 direct_abstract_d:
-    o=TOPar m=list(TMul) d=direct_abstract_d c=TCPar
+    o=TOPar m=list(mul) d=direct_abstract_d c=TCPar
       { function t ->
-          let ty = d (Parse_aux.pointerify t m) in
+	  let mty =
+	    Parse_aux.make_ctype_and_ptr ([],t,[],m) in
+          let ty = d mty in
           let _ =
            match Ast0_cocci.unwrap ty with
             Ast0_cocci.Pointer(ty1,_) ->
@@ -2385,12 +2363,11 @@ arith_expr_bis:
 
 cast_expr(r,pe):
     unary_expr(r,pe)                      { $1 }
-  | lp=TOPar t=ctype ar=attr_list rp=TCPar e=cast_expr(r,pe)
-      { Ast0_cocci.wrap(Ast0_cocci.Cast (Parse_aux.clt2mcode "(" lp, t, ar,
+  | lp=TOPar t=ctype rp=TCPar e=cast_expr(r,pe)
+      { Ast0_cocci.wrap(Ast0_cocci.Cast (Parse_aux.clt2mcode "(" lp, t,
                              Parse_aux.clt2mcode ")" rp, e)) }
-  | lp=TOPar t=ctype d=direct_abstract_d ar=attr_list rp=TCPar
-    e=cast_expr(r,pe)
-      { Ast0_cocci.wrap(Ast0_cocci.Cast (Parse_aux.clt2mcode "(" lp, d t, ar,
+  | lp=TOPar t=ctype d=direct_abstract_d rp=TCPar e=cast_expr(r,pe)
+      { Ast0_cocci.wrap(Ast0_cocci.Cast (Parse_aux.clt2mcode "(" lp, d t,
 			     Parse_aux.clt2mcode ")" rp, e)) }
 
 unary_expr(r,pe):
@@ -2857,12 +2834,13 @@ cstr_ident:
 | op=operator_constraint { Ast_cocci.CstrOperator op }
 
 ctype_or_ident:
-| cv=ioption(const_vol) c=all_basic_types_or_ident m=list(mul)
-    { match cv, c, m with
-	None, Common.Right ident, [] -> Common.Right ident
+| ctype_and_ptr(all_basic_types_or_ident)
+    { let (cv1,ty,cv2,m) = $1 in
+      match cv1, ty, cv2, m with
+	[], Common.Right ident, [], [] -> Common.Right ident
       | _ ->
 	  let ty =
-	    match c with
+	    match ty with
 	      Common.Left ty -> ty
 	    | Common.Right (None, p) ->
 		Ast0_cocci.wrap(Ast0_cocci.TypeName(Ast0_cocci.make_mcode p))
@@ -2872,8 +2850,7 @@ ctype_or_ident:
 		Ast0_cocci.wrap(
 		  Ast0_cocci.MetaType(Ast0_cocci.make_mcode nm,Ast_cocci.CstrTrue,
 				Ast0_cocci.Impure (*will be ignored*))) in
-	  let f prev (star,cv) = Parse_aux.make_cv cv (Parse_aux.pointerify prev [star]) in
-	  Common.Left (List.fold_left f (Parse_aux.make_cv cv ty) m) }
+	  Common.Left (Parse_aux.make_ctype_and_ptr (cv1,ty,cv2,m)) }
 | ty=signed_or_unsigned { Common.Left ty }
 
 all_basic_types_or_ident:
@@ -3747,3 +3724,4 @@ anything: /* used for script code */
  | TRightIso { "=>" }
 
  | TUnderscore { "_" }
+

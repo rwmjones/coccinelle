@@ -455,7 +455,7 @@ let rec expression e =
     | Ast_c.RecordPtAccess (e, name) -> postfix
     | Ast_c.SizeOfExpr (e) -> unary
     | Ast_c.SizeOfType (t) -> unary
-    | Ast_c.Cast (t, a, e) -> cast
+    | Ast_c.Cast (t, e) -> cast
     | Ast_c.StatementExpr (statxs, _) -> top
     | Ast_c.Constructor (t, init) -> unary
     | Ast_c.ParenExpr (e) -> primary
@@ -503,9 +503,8 @@ let rec expression e =
       loop exp postfix; mcode print_string pt; ident field
   | Ast.RecordPtAccess(exp,ar,field) ->
       loop exp postfix; mcode print_string ar; ident field
-  | Ast.Cast(lp,ty,attr,rp,exp) ->
+  | Ast.Cast(lp,ty,rp,exp) ->
       mcode print_string_box lp; fullType ty; close_box();
-      print_attribute_list attr;
       mcode print_string rp; loop exp cast
   | Ast.SizeOfExpr(sizeof,exp) ->
       mcode print_string sizeof; loop exp unary
@@ -534,7 +533,7 @@ let rec expression e =
 
   | Ast.MetaExpr (name,_,_,_typedontcare,_formdontcare,_,_bitfield) ->
       handle_metavar name (function
-        | Ast_c.MetaExprVal ((((e, _), _) as exp),_,_) ->
+        | Ast_c.MetaExprVal (_,(((e, _), _) as exp),_,_) ->
 	    if prec_of_c e < prec then
 	      begin
 		print_text "(";
@@ -548,7 +547,7 @@ let rec expression e =
 
   | Ast.MetaExprList (name,_,_,_,_) ->
       handle_metavar name (function
-        | Ast_c.MetaExprListVal args ->
+        | Ast_c.MetaExprListVal(_,args) ->
             pretty_print_c.Pretty_print_c.arg_list args
 	| Ast_c.MetaParamListVal _ ->
 	    failwith "have meta param list matching meta exp list\n";
@@ -707,25 +706,23 @@ and sz2c = function
 
 and fullType ft =
   match Ast.unwrap ft with
-    Ast.Type(_,cv,ty) ->
-      (match Ast.unwrap ty with
-	Ast.Pointer(_,_) ->
-          typeC ty;
-          param_print_between (function _ -> ()) (fun c -> pr_space();
-          mcode const_vol c) cv
-      | _ ->
-          param_print_between (function _ -> pr_space()) (mcode const_vol) cv;
-          typeC ty)
-
+    Ast.Type(_,cvbefore,ty,cvafter) ->
+      let do_cvattr = function
+	  Ast.CV cv -> mcode const_vol cv
+	| Ast.Attr attr -> print_attribute attr in
+      print_between pr_space do_cvattr cvbefore;
+      (if cvbefore <> [] then print_text " ");
+      typeC (cvafter <> []) ty;
+      (if cvafter <> [] then print_text " ");
+      print_between pr_space do_cvattr cvafter
   | Ast.AsType(ty, asty) -> fullType ty
   | Ast.DisjType _ | Ast.ConjType _ -> raise CantBeInPlus
   | Ast.OptType(_) -> raise CantBeInPlus
 
 and print_fninfo = function
     Ast.FStorage(stg) -> mcode storage stg
-  | Ast.FType(ty) -> fullType ty
+  | Ast.FType(ty) -> fullType ty; pr_space()
   | Ast.FInline(inline) -> mcode print_string inline; pr_space()
-  | Ast.FAttr(attr) -> print_attribute attr; pr_space()
 
 and print_attribute_list ?(befspace=true) ?(aftspace=false) attrs =
   if befspace && not (attrs = []) then pr_space();
@@ -752,19 +749,20 @@ and print_attr_arg arg =
   | Ast.MetaAttr(name,_,_,_) ->
       handle_metavar name
 	(function
-	    Ast_c.MetaAttrArgVal a ->
+	    Ast_c.MetaAttrArgVal(_,a) ->
               pretty_print_c.Pretty_print_c.attr_arg a
           | _ -> error name arg "attr_arg value expected")
 
-and typeC ty =
+and typeC endattrs ty =
   match Ast.unwrap ty with
     Ast.BaseType(ty,strings) ->
       print_between pr_space (mcode print_string) strings
-  | Ast.SignedT(sgn,ty) -> mcode sign sgn; print_option_prespace typeC ty
+  | Ast.SignedT(sgn,ty) -> mcode sign sgn; print_option_prespace (typeC endattrs) ty
   | Ast.Pointer(ty,star) ->
-      fullType ty; ft_space ty; mcode print_string star; eatspace()
+      fullType ty; ft_space ty; mcode print_string star;
+      if not endattrs then eatspace()
   | Ast.ParenType(lp,ty,rp) ->
-      print_parentype (lp,[],ty,rp) (function _ -> ())
+      print_parentype (lp,ty,rp) (function _ -> ())
   | Ast.FunctionType(ty,lp,params,rp) ->
       fullType ty;
       mcode print_string lp;
@@ -809,8 +807,8 @@ and typeC ty =
   | Ast.AutoType(auto) -> mcode print_string auto
   | Ast.MetaType(name,_,_,_) ->
       handle_metavar name  (function
-          Ast_c.MetaTypeVal exp ->
-            pretty_print_c.Pretty_print_c.ty exp
+          Ast_c.MetaTypeVal(_,ty) ->
+            pretty_print_c.Pretty_print_c.ty ty
         | _ -> error name ty "type value expected")
 
 and baseType ty = print_string (Ast.string_of_baseType ty ^ " ")
@@ -846,27 +844,26 @@ and storage = function
 (* --------------------------------------------------------------------- *)
 (* ParenType *)
 
-and print_parentype (lp,midattr,ty,rp) fn =
+and print_parentype (lp,ty,rp) fn =
   let function_pointer ty1 array_dec =
     match Ast.unwrap ty1 with
-     Ast.Type(_,_,fty1) ->
+     Ast.Type(_,_,fty1,_) ->
       (match Ast.unwrap fty1 with
         Ast.Pointer(ty2,star) ->
          (match Ast.unwrap ty2 with
-           Ast.Type(_,_,fty3) ->
+           Ast.Type(_,_,fty3,_) ->
             (match Ast.unwrap fty3 with
               Ast.FunctionType(ty3,lp3,params,rp3) ->
                fullType ty3;
-               print_attribute_list midattr ~befspace:true ~aftspace:true;
                mcode print_string lp;
                mcode print_string star;
                fn();
                let _ =
                  match array_dec with
                    Some(lb1,size,rb1) ->
-                    mcode print_string lb1;
-                    print_option expression size;
-                    mcode print_string rb1
+                     mcode print_string lb1;
+                     print_option expression size;
+                     mcode print_string rb1
                  | None -> () in
                mcode print_string rp;
                mcode print_string lp3;
@@ -877,7 +874,7 @@ and print_parentype (lp,midattr,ty,rp) fn =
        | _ -> failwith "ParenType Unparse_cocci")
      | _ -> failwith "ParenType Unparse_cocci" in
   match Ast.unwrap ty with
-    Ast.Type(_,_,fty1) ->
+    Ast.Type(_,_,fty1,_) ->
       (match Ast.unwrap fty1 with
         Ast.Array(ty1,lb1,size,rb1) ->
           function_pointer ty1 (Some(lb1,size,rb1))
@@ -889,25 +886,31 @@ and print_parentype (lp,midattr,ty,rp) fn =
 (* --------------------------------------------------------------------- *)
 (* Variable declaration *)
 
-and print_named_type ty midattr id =
+and print_named_type ty id =
   match Ast.unwrap ty with
-    Ast.Type(_,[],ty1) ->
+    Ast.Type(_,[],ty1,[]) ->
       (match Ast.unwrap ty1 with
         Ast.Array(_,_,_,_) ->
 	  let rec loop ty k =
 	    match Ast.unwrap ty with
 	      Ast.Array(ty,lb,size,rb) ->
 		(match Ast.unwrap ty with
-		  Ast.Type(_,cv,ty) ->
-		    param_print_between (function _ -> pr_space()) (mcode const_vol) cv;
+		  Ast.Type(_,cvbefore,ty,cvafter) ->
+		    let do_cvattr = function
+			Ast.CV cv -> mcode const_vol cv
+		      | Ast.Attr attr -> print_attribute attr in
+		    print_between (function _ -> pr_space()) do_cvattr cvbefore;
+		    (if cvbefore <> [] then pr_space());
 		    loop ty
 		      (function _ ->
 			k ();
 			mcode print_string lb;
 			print_option expression size;
-			mcode print_string rb)
+			mcode print_string rb);
+		    (if cvafter <> [] then pr_space());
+		    print_between (function _ -> pr_space()) do_cvattr cvafter;
 		| _ -> failwith "complex array types not supported")
-	    | _ -> typeC ty; ty_space ty; print_attribute_list midattr ~befspace:false ~aftspace:true; id(); k () in
+	    | _ -> typeC false ty; ty_space ty; id(); k () in
 	  loop ty1 (function _ -> ())
       | Ast.MetaType(name,_,_,_) ->
           (* MetaType with an array and a pointer have to be treated specially.
@@ -928,24 +931,24 @@ and print_named_type ty midattr id =
            *)
           let (a,info,b,c) = name in
           let (res,name_string,line,lcol,rcol) = lookup_metavar name in
-          let (info_new,straft) = match res with
-              Some (Ast_c.MetaTypeVal ty) ->
-                let (qu, iiqu), (tyy, iity) = ty in
+          let (info_new,straft) =
+	    match res with
+              Some (Ast_c.MetaTypeVal(_,ty)) ->
+                let (qu, iiqu), attrs, (tyy, iity) = ty in
                 (match tyy with
                     Ast_c.Pointer _
-                  | Ast_c.Array _ -> {info with Ast.straft = [] },info.Ast.straft
+                  | Ast_c.Array _ ->
+		      {info with Ast.straft = [] },info.Ast.straft
                   | _ -> info,[])
             | _ -> error name ty "type value expected" in
           handle_metavar (a,info_new,b,c) (function
-              Ast_c.MetaTypeVal ty ->
+              Ast_c.MetaTypeVal(_,ty) ->
 		pretty_print_c.Pretty_print_c.type_with_ident ty
-                  (function _ -> print_attribute_list midattr ~befspace:false ~aftspace:false)
 		  (function _ -> id())
             | _ -> error name ty "type value expected")
       | Ast.ParenType(lp,ty,rp) ->
-          print_parentype (lp,midattr,ty,rp) (function _ -> id())
+          print_parentype (lp,ty,rp) (function _ -> id())
       | Ast.FunctionType(ty,lp,params,rp) ->
-          assert (midattr = []);
           fullType ty;
           id();
           mcode print_string lp;
@@ -954,18 +957,26 @@ and print_named_type ty midattr id =
     (*| should have a case here for pointer to array or function type
         that would put ( * ) around the variable.  This makes one wonder
         why we really need a special case for function pointer *)
-      | _ -> fullType ty; ft_space ty; print_attribute_list midattr ~befspace:false ~aftspace:true; id())
-  | _ -> fullType ty; ft_space ty; print_attribute_list midattr ~befspace:false ~aftspace:true; id()
+      | _ -> fullType ty; ft_space ty; id())
+  | _ -> fullType ty; ft_space ty; id()
 
 and ty_space ty =
   match Ast.unwrap ty with
     Ast.Pointer(_,_) -> ()
+  | Ast.MetaType(name,_,_,_) ->
+      handle_metavar name (function
+          Ast_c.MetaTypeVal(_,(_,_,ty)) ->
+	    (match Ast_c.unwrap ty with
+	      Ast_c.Pointer _ -> ()
+	    | _ -> pr_space())
+        | _ -> error name ty "type value expected")
   | _ -> pr_space()
 
 and ft_space ty =
   match Ast.unwrap ty with
-    Ast.Type(_,cv,ty) ->
+    Ast.Type(_,cvbefore,ty,cvafter) ->
       let isptr =
+	cvafter = [] &&
 	match Ast.unwrap ty with
 	  Ast.Pointer(_,_) -> true
 	| Ast.MetaType(name,_,_,_) ->
@@ -975,9 +986,9 @@ and ft_space ty =
 		failwith
 		  (Printf.sprintf "variable %s not known on SP line %d\n"
 		     name_string line)
-	    | Some (Ast_c.MetaTypeVal (tq,ty)) ->
+	    | Some (Ast_c.MetaTypeVal(_,(tq,attrs,ty))) ->
 		(match Ast_c.unwrap ty with
-		  Ast_c.Pointer(_,_) ->  true
+		  Ast_c.Pointer(_,_,_) ->  true
 		| _ -> false)
 	    | _ -> false)
 	| _ -> false in
@@ -995,22 +1006,21 @@ and declaration d =
 
   | Ast.AsDecl(decl,asdecl) -> declaration decl
 
-  | Ast.Init(stg,ty,midattr,id,endattr,eq,ini,sem) ->
+  | Ast.Init(stg,ty,id,endattr,eq,ini,sem) ->
       print_option (mcode storage) stg;
       print_option (function _ -> pr_space()) stg;
-      print_named_type ty midattr (fun _ -> ident id);
+      print_named_type ty (fun _ -> ident id);
       print_attribute_list endattr;
       pr_space(); mcode print_string eq;
       pr_space(); initialiser true ini; mcode print_string sem
-  | Ast.UnInit(stg,ty,midattr,id,endattr,sem) ->
+  | Ast.UnInit(stg,ty,id,endattr,sem) ->
       print_option (mcode storage) stg;
       print_option (function _ -> pr_space()) stg;
-      print_named_type ty midattr (fun _ -> ident id);
+      print_named_type ty (fun _ -> ident id);
       print_attribute_list endattr;
       mcode print_string sem
-  | Ast.FunProto (fninfo,attr,name,lp1,params,va,rp1,sem) ->
+  | Ast.FunProto (fninfo,name,lp1,params,va,rp1,sem) ->
       List.iter print_fninfo fninfo;
-      print_attribute_list attr ~befspace:false ~aftspace:true;
       ident name; mcode print_string_box lp1;
       parameter_list params;
       begin match va with
@@ -1021,29 +1031,31 @@ and declaration d =
       end;
       close_box(); mcode print_string rp1;
       mcode print_string sem
-  | Ast.MacroDecl(stg,name,lp,args,rp,attr,sem) ->
+  | Ast.MacroDecl(stg,preattr,name,lp,args,rp,attr,sem) ->
       print_option (mcode storage) stg;
       print_option (function _ -> pr_space()) stg;
+      print_attribute_list preattr;
       ident name; mcode print_string_box lp;
       dots (function _ -> ()) arg_expression args;
       close_box(); mcode print_string rp;
       print_attribute_list attr;
       mcode print_string sem
-  | Ast.MacroDeclInit(stg,name,lp,args,rp,eq,ini,sem) ->
+  | Ast.MacroDeclInit(stg,preattr,name,lp,args,rp,attr,eq,ini,sem) ->
       print_option (mcode storage) stg;
       print_option (function _ -> pr_space()) stg;
+      print_attribute_list preattr;
       ident name; mcode print_string_box lp;
       dots (function _ -> ()) arg_expression args;
       close_box(); mcode print_string rp;
+      print_attribute_list attr;
       pr_space(); mcode print_string eq;
       pr_space(); initialiser true ini; mcode print_string sem
-  | Ast.TyDecl(ty,attr,sem) ->
+  | Ast.TyDecl(ty,sem) ->
       fullType ty;
-      print_attribute_list attr;
       mcode print_string sem
   | Ast.Typedef(stg,ty,id,sem) ->
       mcode print_string stg; pr_space();
-      print_named_type ty [] (fun _ -> typeC id);
+      print_named_type ty (fun _ -> typeC false id);
       mcode print_string sem
   | Ast.DisjDecl(_) | Ast.ConjDecl(_) -> raise CantBeInPlus
   | Ast.OptDecl(decl) -> raise CantBeInPlus
@@ -1060,21 +1072,21 @@ and field d =
     Ast.MetaField(name,_,_,_) ->
       handle_metavar name
 	(function
-	    Ast_c.MetaFieldVal f ->
+	    Ast_c.MetaFieldVal(_,f) ->
 	      pretty_print_c.Pretty_print_c.field f
 	  | _ -> error name d "field value expected")
 
   | Ast.MetaFieldList(name,_,_,_,_) ->
       handle_metavar name
 	(function
-	    Ast_c.MetaFieldListVal f ->
+	    Ast_c.MetaFieldListVal(_,f) ->
 	      print_between force_newline pretty_print_c.Pretty_print_c.field f
 	  | _ -> error name d "field list value expected")
   | Ast.Field(ty,id,bf,sem) ->
       begin
 	match id with
 	  None -> fullType ty
-        | Some id -> print_named_type ty [] (fun _ -> ident id)
+        | Some id -> print_named_type ty (fun _ -> ident id)
       end;
       let bitfield (c, e) =
 	mcode print_string c;
@@ -1115,7 +1127,7 @@ and oneline i =
     Ast.MetaInitList(name,_,_,_,_) ->
       let (res,name_string,line,lcol,rcol) = lookup_metavar name in
       (match res with
-	Some (Ast_c.MetaInitListVal (newlines,ini)) ->
+	Some (Ast_c.MetaInitListVal (newlines,_,ini)) ->
 	  newlines = Ast_c.Compress
       | _ -> false)
   | _ -> true
@@ -1124,12 +1136,12 @@ and initialiser nlcomma i =
   match Ast.unwrap i with
     Ast.MetaInit(name,_,_,_) ->
       handle_metavar name  (function
-          Ast_c.MetaInitVal ini ->
+          Ast_c.MetaInitVal(_,ini) ->
             pretty_print_c.Pretty_print_c.init ini
         | _ -> error name i "initialiser value expected")
   | Ast.MetaInitList(name,_,_,_,_) ->
       handle_metavar name  (function
-          Ast_c.MetaInitListVal (newlines,ini) ->
+          Ast_c.MetaInitListVal (newlines,_,ini) ->
 	    pretty_print_c.Pretty_print_c.init_list (newlines,ini)
         | _ -> error name i "initialiser list value expected")
   | Ast.AsInit(init,asinit) -> initialiser nlcomma init
@@ -1193,23 +1205,22 @@ and designator = function
 
 and parameterTypeDef p =
   match Ast.unwrap p with
-    Ast.Param(ty,midattr,Some id,attr) ->
-      print_named_type ty midattr (fun _ -> ident id);
+    Ast.Param(ty,Some id,attr) ->
+      print_named_type ty (fun _ -> ident id);
       print_attribute_list attr;
-  | Ast.Param(ty,midattr,None,attr) ->
+  | Ast.Param(ty,None,attr) ->
       fullType ty;
-      assert (midattr = []);
       print_attribute_list attr;
   | Ast.MetaParam(name,_,_,_) ->
       handle_metavar name
 	(function
-	    Ast_c.MetaParamVal p ->
+	    Ast_c.MetaParamVal(_,p) ->
               pretty_print_c.Pretty_print_c.param p
           | _ -> error name p "parameter value expected")
   | Ast.MetaParamList(name,_,_,_,_) ->
       handle_metavar name
 	(function
-	    Ast_c.MetaParamListVal p ->
+	    Ast_c.MetaParamListVal(_,p) ->
               pretty_print_c.Pretty_print_c.paramlist p
           | _ -> error name p "parameter list value expected")
 
@@ -1361,7 +1372,7 @@ and rule_elem arity re =
 
   | Ast.MetaStmtList(name,_,_,_,_) ->
       handle_metavar name (function
-        | Ast_c.MetaStmtListVal(statxs,_) ->
+        | Ast_c.MetaStmtListVal(_,statxs,_) ->
             pretty_print_c.Pretty_print_c.statement_seq_list statxs
         | _ -> error name re "statement list value expected")
   | Ast.AsRe(re,asre) -> rule_elem arity re
@@ -1573,7 +1584,7 @@ in
 
 let if_open_brace  = function "{" | "else" -> true | _ -> false in
 
-(* boolean result indicates whether an indent is needed *)
+(* boolean result indicates whether a newline is needed *)
 let pp_any = function
   (* assert: normally there is only CONTEXT NOTHING tokens in any *)
     Ast.FullTypeTag(x) -> fullType x; false
@@ -1596,7 +1607,7 @@ let pp_any = function
   | Ast.LogicalOpTag(x) -> logicalOp x unknown unknown; false
 
   | Ast.InitTag(x) -> initialiser false x; false
-  | Ast.DeclarationTag(x) -> declaration x; false
+  | Ast.DeclarationTag(x) -> declaration x; true
   | Ast.FieldTag(x) -> field x; false
   | Ast.EnumDeclTag(x) -> enum_decl x; false
 
@@ -1604,7 +1615,7 @@ let pp_any = function
   | Ast.IncFileTag(x) -> inc_file x unknown unknown; false
 
   | Ast.Rule_elemTag(x) -> rule_elem "" x; false
-  | Ast.StatementTag(x) -> statement "" x; false
+  | Ast.StatementTag(x) -> statement "" x; true
   | Ast.ForInfoTag(x) -> forinfo x; false
   | Ast.CaseLineTag(x) -> case_line "" x; false
   | Ast.StringFragmentTag(x) -> string_fragment x; false
@@ -1657,7 +1668,7 @@ let pp_any = function
   | Ast.EnumDeclDotsTag(x) -> dots force_newline enum_decl x; false
   | Ast.DefParDotsTag(x) -> dots (fun _ -> ()) print_define_param x; false
 
-  | Ast.TypeCTag(x) -> typeC x; false
+  | Ast.TypeCTag(x) -> typeC false x; false
   | Ast.ParamTag(x) -> parameterTypeDef x; false
   | Ast.SgrepStartTag(x) -> failwith "unexpected start tag"
   | Ast.SgrepEndTag(x) -> failwith "unexpected end tag"
@@ -1706,7 +1717,7 @@ in
       (* print a newline at the beginning, if needed *)
       newline_before();
       (* print a newline before each of the rest *)
-      let rec loop leading_newline indent_needed = function
+      let rec loop leading_newline space_after = function
 	  [] -> ()
 	| x::xs ->
 	    (if leading_newline then force_newline());
@@ -1742,18 +1753,18 @@ in
 		    Ast.EComma _ -> false (* due to hint *)
 		  | _ -> true)
 	      |	t -> true in
-	    let indent_needed =
-	      let rec loop space_after indent_needed = function
-		  [] -> indent_needed
+	    let space_after =
+	      let rec loop space_after inner_newline_needed = function
+		  [] -> space_after
 		| x::xs ->
-		    (if indent_needed (* for open brace *)
+		    (if inner_newline_needed
 		    then force_newline()
 		    else if space_after && space_needed_before x
 		    then pr_space());
-		    let indent_needed = pp_any x in
+		    let inner_newline_needed = pp_any x in
 		    let space_after = space_needed_after x in
-		    loop space_after indent_needed xs in
-	      loop false false x in
+		    loop space_after inner_newline_needed xs in
+	      loop space_after false x in
 	    let newline_needed =
 	      (* tokens don't group into multiline terms, so may need to avoid
 		 adding newline *)
@@ -1764,7 +1775,7 @@ in
 		  (* should never be followed by a newline *)
 		  false
 	      |	_ -> true in
-	    loop newline_needed indent_needed xs in
+	    loop newline_needed (not newline_needed && space_after) xs in
       loop false false (x::xs);
       (* print a newline at the end, if needed *)
       newline_after()
@@ -1788,4 +1799,3 @@ let pp_list_list_any (envs, pr, pr_celem, pr_cspace, pr_space, pr_arity,
 		  indent, unindent, eatspace)
 	    generating xxs before)
 	rest
-      

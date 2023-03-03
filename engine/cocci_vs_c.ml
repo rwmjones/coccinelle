@@ -46,6 +46,7 @@ let (need_unordered_initialisers : B.initialiser B.wrap2 list -> bool) =
        -> true
      | B.InitExpr _
      | B.InitList _
+     | B.InitListNoBrace _
        -> false)
 
 (* For the #include <linux/...> in the .cocci, need to find where is
@@ -221,14 +222,14 @@ let equal_metavarval valu valu' =
    * just isomorphisms). => TODO call isomorphism_c_c instead of
    * =. Maybe would be easier to transform ast_c in ast_cocci
    * and call the iso engine of julia. *)
-  | Ast_c.MetaExprVal (a,_,_), Ast_c.MetaExprVal (b,_,_) ->
+  | Ast_c.MetaExprVal (a,_,_,_), Ast_c.MetaExprVal (b,_,_,_) ->
       Lib_parsing_c.al_expr a = Lib_parsing_c.al_expr b
-  | Ast_c.MetaExprListVal a, Ast_c.MetaExprListVal b ->
+  | Ast_c.MetaExprListVal(a,_), Ast_c.MetaExprListVal(b,_) ->
       Lib_parsing_c.al_arguments a = Lib_parsing_c.al_arguments b
 
   | Ast_c.MetaFmtVal a, Ast_c.MetaFmtVal b ->
       Lib_parsing_c.al_string_format a = Lib_parsing_c.al_string_format b
-  | Ast_c.MetaAttrArgVal a, Ast_c.MetaAttrArgVal b ->
+  | Ast_c.MetaAttrArgVal(a,_), Ast_c.MetaAttrArgVal(b,_) ->
       Lib_parsing_c.al_attr_arg a = Lib_parsing_c.al_attr_arg b
   | Ast_c.MetaFragListVal a, Ast_c.MetaFragListVal b ->
       Lib_parsing_c.al_string_fragments a =
@@ -236,30 +237,30 @@ let equal_metavarval valu valu' =
 
   | Ast_c.MetaDeclVal(a,_), Ast_c.MetaDeclVal(b,_) ->
       Lib_parsing_c.al_declaration a = Lib_parsing_c.al_declaration b
-  | Ast_c.MetaFieldVal a, Ast_c.MetaFieldVal b ->
+  | Ast_c.MetaFieldVal(a,_), Ast_c.MetaFieldVal(b,_) ->
       Lib_parsing_c.al_field a = Lib_parsing_c.al_field b
-  | Ast_c.MetaFieldListVal a, Ast_c.MetaFieldListVal b ->
+  | Ast_c.MetaFieldListVal(a,_), Ast_c.MetaFieldListVal(b,_) ->
       Lib_parsing_c.al_fields a = Lib_parsing_c.al_fields b
   | Ast_c.MetaStmtVal(a,_,_), Ast_c.MetaStmtVal(b,_,_) ->
       Lib_parsing_c.al_statement a = Lib_parsing_c.al_statement b
-  | Ast_c.MetaStmtListVal(a,_), Ast_c.MetaStmtListVal(b,_) ->
+  | Ast_c.MetaStmtListVal(a,_,_), Ast_c.MetaStmtListVal(b,_,_) ->
       Lib_parsing_c.al_statement_seq_list a =
       Lib_parsing_c.al_statement_seq_list b
-  | Ast_c.MetaInitVal a, Ast_c.MetaInitVal b ->
+  | Ast_c.MetaInitVal(a,_), Ast_c.MetaInitVal(b,_) ->
       Lib_parsing_c.al_init a = Lib_parsing_c.al_init b
-  | Ast_c.MetaInitListVal (_,a), Ast_c.MetaInitListVal (_,b) ->
+  | Ast_c.MetaInitListVal (_,a,_), Ast_c.MetaInitListVal (_,b,_) ->
       (* hope that the newline hints are the same, because no way
 	 to change the existing binding *)
       Lib_parsing_c.al_inits a = Lib_parsing_c.al_inits b
-  | Ast_c.MetaTypeVal a, Ast_c.MetaTypeVal b ->
+  | Ast_c.MetaTypeVal(a,_), Ast_c.MetaTypeVal(b,_) ->
       (* old: Lib_parsing_c.al_type a = Lib_parsing_c.al_type b *)
       C_vs_c.eq_type a b
 
   | Ast_c.MetaListlenVal a, Ast_c.MetaListlenVal b -> a = b
 
-  | Ast_c.MetaParamVal a, Ast_c.MetaParamVal b ->
+  | Ast_c.MetaParamVal(a,_), Ast_c.MetaParamVal(b,_) ->
       Lib_parsing_c.al_param a = Lib_parsing_c.al_param b
-  | Ast_c.MetaParamListVal a, Ast_c.MetaParamListVal b ->
+  | Ast_c.MetaParamListVal(a,_), Ast_c.MetaParamListVal(b,_) ->
       Lib_parsing_c.al_params a = Lib_parsing_c.al_params b
   | Ast_c.MetaDParamListVal a, Ast_c.MetaDParamListVal b ->
       Lib_parsing_c.al_define_params a = Lib_parsing_c.al_define_params b
@@ -315,17 +316,17 @@ let equal_inh_metavarval valu valu'=
    * just isomorphisms). => TODO call isomorphism_c_c instead of
    * =. Maybe would be easier to transform ast_c in ast_cocci
    * and call the iso engine of julia. *)
-  | Ast_c.MetaExprVal (a,_,ty1), Ast_c.MetaExprVal (b,_,ty2) ->
+  | Ast_c.MetaExprVal (a,_,_,ty1), Ast_c.MetaExprVal (b,_,_,ty2) ->
       if ty1 = Ast_c.WITHOUT_TYPES || ty2 = Ast_c.WITHOUT_TYPES
       then Lib_parsing_c.real_al_expr a = Lib_parsing_c.real_al_expr b
       else Lib_parsing_c.al_inh_expr a = Lib_parsing_c.al_inh_expr b
-  | Ast_c.MetaExprListVal a, Ast_c.MetaExprListVal b ->
+  | Ast_c.MetaExprListVal(a,_), Ast_c.MetaExprListVal(b,_) ->
       Lib_parsing_c.al_inh_arguments a = Lib_parsing_c.al_inh_arguments b
 
   | Ast_c.MetaFmtVal a, Ast_c.MetaFmtVal b ->
       Lib_parsing_c.al_inh_string_format a =
       Lib_parsing_c.al_inh_string_format b
-  | Ast_c.MetaAttrArgVal a, Ast_c.MetaAttrArgVal b ->
+  | Ast_c.MetaAttrArgVal(a,_), Ast_c.MetaAttrArgVal(b,_) ->
       Lib_parsing_c.al_inh_attr_arg a = Lib_parsing_c.al_inh_attr_arg b
   | Ast_c.MetaFragListVal a, Ast_c.MetaFragListVal b ->
       Lib_parsing_c.al_inh_string_fragments a =
@@ -333,16 +334,16 @@ let equal_inh_metavarval valu valu'=
 
   | Ast_c.MetaDeclVal(a,_), Ast_c.MetaDeclVal(b,_) ->
       Lib_parsing_c.al_inh_declaration a = Lib_parsing_c.al_inh_declaration b
-  | Ast_c.MetaFieldVal a, Ast_c.MetaFieldVal b ->
+  | Ast_c.MetaFieldVal(a,_), Ast_c.MetaFieldVal(b,_) ->
       Lib_parsing_c.al_inh_field a = Lib_parsing_c.al_inh_field b
-  | Ast_c.MetaFieldListVal a, Ast_c.MetaFieldListVal b ->
+  | Ast_c.MetaFieldListVal(a,_), Ast_c.MetaFieldListVal(b,_) ->
       Lib_parsing_c.al_inh_field_list a = Lib_parsing_c.al_inh_field_list b
   | Ast_c.MetaStmtVal(a,orig_a,ty1), Ast_c.MetaStmtVal(b,orig_b,ty2) ->
       if ty1 = Ast_c.WITHOUT_TYPES || ty2 = Ast_c.WITHOUT_TYPES
       then
 	Lib_parsing_c.real_al_statement a = Lib_parsing_c.real_al_statement b
       else Lib_parsing_c.al_inh_statement a = Lib_parsing_c.al_inh_statement b
-  | Ast_c.MetaStmtListVal(a,ty1), Ast_c.MetaStmtListVal(b,ty2) ->
+  | Ast_c.MetaStmtListVal(a,_,ty1), Ast_c.MetaStmtListVal(b,_,ty2) ->
       if ty1 = Ast_c.WITHOUT_TYPES || ty2 = Ast_c.WITHOUT_TYPES
       then
 	Lib_parsing_c.real_al_statement_seq_list a =
@@ -350,21 +351,21 @@ let equal_inh_metavarval valu valu'=
       else
 	Lib_parsing_c.al_inh_statement_seq_list a =
 	Lib_parsing_c.al_inh_statement_seq_list b
-  | Ast_c.MetaInitVal a, Ast_c.MetaInitVal b ->
+  | Ast_c.MetaInitVal(a,_), Ast_c.MetaInitVal(b,_) ->
       Lib_parsing_c.al_inh_init a = Lib_parsing_c.al_inh_init b
-  | Ast_c.MetaInitListVal (_,a), Ast_c.MetaInitListVal (_,b) ->
+  | Ast_c.MetaInitListVal (_,a,_), Ast_c.MetaInitListVal (_,b,_) ->
       (* hope that the newline hints are the same, because no way
 	 to change the existing binding *)
       Lib_parsing_c.al_inh_inits a = Lib_parsing_c.al_inh_inits b
-  | Ast_c.MetaTypeVal a, Ast_c.MetaTypeVal b ->
+  | Ast_c.MetaTypeVal(a,_), Ast_c.MetaTypeVal(b,_) ->
       (* old: Lib_parsing_c.al_inh_type a = Lib_parsing_c.al_inh_type b *)
       C_vs_c.eq_type a b
 
   | Ast_c.MetaListlenVal a, Ast_c.MetaListlenVal b -> a = b
 
-  | Ast_c.MetaParamVal a, Ast_c.MetaParamVal b ->
+  | Ast_c.MetaParamVal(a,_), Ast_c.MetaParamVal(b,_) ->
       Lib_parsing_c.al_param a = Lib_parsing_c.al_param b
-  | Ast_c.MetaParamListVal a, Ast_c.MetaParamListVal b ->
+  | Ast_c.MetaParamListVal(a,_), Ast_c.MetaParamListVal(b,_) ->
       Lib_parsing_c.al_params a = Lib_parsing_c.al_params b
   | Ast_c.MetaDParamListVal a, Ast_c.MetaDParamListVal b ->
       Lib_parsing_c.al_define_params a = Lib_parsing_c.al_define_params b
@@ -442,7 +443,7 @@ let split_signb_baseb_ii (baseb, ii) =
 
 	| B.CInt, ["",i1] -> (* no type is specified at all *)
 	    (match i1.B.pinfo with
-	      B.FakeTok(_,_) -> []
+	      B.FakeTok _ -> []
 	    | _ -> error [i1] ("unrecognized signed int: "^
 			      (String.concat " "(List.map fst iis))))
 
@@ -530,12 +531,12 @@ and unsplit_initialiser_bis comma_before = function
 (* coupling: same in type_annotater_c.ml *)
 let structdef_to_struct_name ty =
   match ty with
-  | qu, (B.StructUnion (su, sopt, base_classes, fields), iis) ->
+  | qu, attr, (B.StructUnion (su, sopt, base_classes, fields), iis) ->
       (match sopt,iis with
       | Some s , [i1;i2;i3;i4;i5] ->
-          qu, (B.StructUnionName (su, s), [i1;i2])
+          qu, attr, (B.StructUnionName (su, s), [i1;i2])
       | Some s , [i1;i2;i3;i4] ->
-          qu, (B.StructUnionName (su, s), [i1;i2])
+          qu, attr, (B.StructUnionName (su, s), [i1;i2])
       | None, _ ->
           ty
 
@@ -1141,7 +1142,7 @@ let rec (expression: (A.expression, Ast_c.expression) matcher) =
        * differentiate between different cases *)
       let rec matches_id = function
 	  B.Ident(name) -> true
-	| B.Cast(ty,a,e) -> matches_id (B.unwrap_expr e)
+	| B.Cast(ty,e) -> matches_id (B.unwrap_expr e)
 	| _ -> false in
       let form_ok =
 	match (form,expr) with
@@ -1157,7 +1158,7 @@ let rec (expression: (A.expression, Ast_c.expression) matcher) =
 		    true
                   end
                   else false
-	      | B.Cast(ty,a,e) -> matches (B.unwrap_expr e)
+	      | B.Cast(ty,e) -> matches (B.unwrap_expr e)
 	      |	B.Unary(e,B.UnMinus) -> matches (B.unwrap_expr e)
 	      | B.SizeOfExpr(exp) -> true
 	      | B.SizeOfType(ty) -> true
@@ -1194,7 +1195,7 @@ let rec (expression: (A.expression, Ast_c.expression) matcher) =
 	| Some bitfield', Some tb ->
 	    begin
 	      match fst tb with
-		(_, (Ast_c.FieldType (_, _, Some be), _)) ->
+		(_, _, (Ast_c.FieldType (_, _, Some be), _)) ->
 		  begin
 		    match fst (fst be) with
 		      Ast_c.Constant (Ast_c.Int (value, _)) ->
@@ -1209,11 +1210,11 @@ let rec (expression: (A.expression, Ast_c.expression) matcher) =
 	  ) >>=
 	(fun () () ->
 	  (* wraps on C code, so has types *)
-	  let meta_expr_val l x = Ast_c.MetaExprVal(x,l,Ast_c.WITH_TYPES) in
+	  let meta_expr_val l x = Ast_c.MetaExprVal(x,x,l,Ast_c.WITH_TYPES) in
 	  begin
 	    let l, constraints' = extract_sub_constraints constraints in
 	    check_constraints constraints' ida
-	      (B.MetaExprVal (eb, [], B.WITH_TYPES))
+	      (B.MetaExprVal (eb, eb, [], B.WITH_TYPES))
 	      (fun () -> return (meta_expr_val l,()))
 	  end)
 	  >>=
@@ -1545,33 +1546,18 @@ let rec (expression: (A.expression, Ast_c.expression) matcher) =
    *    by trying | ea, B.Case (typb, eb) -> match_e_e ea eb ?
    *)
 
-  | A.Cast (ia1, typa, attrsa, ia2, ea),
-    ((B.Cast (typb, attrsb, eb), typ),ii) ->
-
-      let attr_allminus =
-        let attr_is_not_context a =
-          let attr_arg_is_not_context a =
-            match A.unwrap a with
-              A.MacroAttr(_,_,A.CONTEXT(_,_),_) -> false
-            | A.MetaAttr((_,_,A.CONTEXT(_,_),_),_,_,_) -> false
-            | _ -> true in
-          match A.unwrap a with
-          | A.Attribute arg -> attr_arg_is_not_context arg
-          | A.GccAttribute((_,_,A.CONTEXT(_,_),_),_,_,_,_,_) -> false
-          | _ -> true in
-        check_allminus.Visitor_ast.combiner_fullType typa &&
-        List.for_all attr_is_not_context attrsa in
+  | A.Cast (ia1, typa, ia2, ea),
+    ((B.Cast (typb, eb), typ),ii) ->
 
       let (ib1, ib2) = tuple_of_list2 ii in
       fullType typa typb >>= (fun typa typb ->
-      attribute_list attr_allminus attrsa attrsb >>= (fun attrsa attrsb ->
       expression ea eb >>= (fun ea eb ->
       tokenf ia1 ib1 >>= (fun ia1 ib1 ->
       tokenf ia2 ib2 >>= (fun ia2 ib2 ->
         return (
-          ((A.Cast (ia1, typa, attrsa, ia2, ea))) +> wa,
-          ((B.Cast (typb, attrsb, eb),typ),[ib1;ib2])
-        ))))))
+          ((A.Cast (ia1, typa, ia2, ea))) +> wa,
+          ((B.Cast (typb, eb),typ),[ib1;ib2])
+        )))))
 
   | A.SizeOfExpr (ia1, ea), ((B.SizeOfExpr (eb), typ),ii) ->
       let ib1 = tuple_of_list1 ii in
@@ -1761,7 +1747,7 @@ let rec (expression: (A.expression, Ast_c.expression) matcher) =
 
 
   | _,
-     (((B.Cast (_, _, _)|B.ParenExpr _|B.SizeOfType _|B.SizeOfExpr _|
+     (((B.Cast ( _, _)|B.ParenExpr _|B.SizeOfType _|B.SizeOfExpr _|
      B.Constructor (_, _)|
      B.RecordPtAccess (_, _)|
      B.RecordAccess (_, _)|B.ArrayAccess (_, _)|
@@ -2120,7 +2106,7 @@ and arguments_bis = fun eas ebs ->
     | _ -> None in
   let build_metalist _ (ida,leninfo,constraints,keep,inherited) =
     A.MetaExprList(ida,leninfo,constraints,keep,inherited) in
-  let mktermval v = Ast_c.MetaExprListVal v in
+  let mktermval v = Ast_c.MetaExprListVal(v,v) in
   let special_cases ea eas ebs = None in
   list_matcher match_dots build_dots match_comma build_comma
     match_metalist build_metalist mktermval
@@ -2133,7 +2119,7 @@ and argument arga argb =
   | A.TypeExp tya,
     Right (B.ArgType
             {B.p_register=b,iib; p_namei=sopt;p_type=tyb;
-             p_attr=attrs;p_midattr=midattrs;p_endattr=endattrs}) ->
+             p_endattr=endattrs}) ->
       if b || sopt <> None
       then
         (* failwith "the argument have a storage and ast_cocci does not have"*)
@@ -2146,8 +2132,6 @@ and argument arga argb =
             (Right (B.ArgType {B.p_register=(b,iib);
                                p_namei=sopt;
                                p_type=tyb;
-                               p_attr=attrs;
-                               p_midattr=midattrs;
                                p_endattr=endattrs;}))
         ))
 
@@ -2197,14 +2181,15 @@ and parameters_bis eas ebs =
 	| _ ->
 	    let extra vl max_min k =
 	      let vl =
-		Ast_c.MetaExprListVal
-		     (List.map
-			(function (v,i) ->
-			  match v.Ast_c.p_namei with
-			    Some name ->
-			      (Left(Ast_c.mk_e (B.Ident name) Ast_c.noii),i)
-			  | None -> failwith "no name in parameter list")
-			vl) in
+		let v =
+		  List.map
+		    (function (v,i) ->
+		      match v.Ast_c.p_namei with
+			Some name ->
+			  (Left(Ast_c.mk_e (B.Ident name) Ast_c.noii),i)
+		      | None -> failwith "no name in parameter list")
+		    vl in
+		Ast_c.MetaExprListVal(v,v) in
 	      let rec loop = function
 		  [] -> k ()
 		| x::xs ->
@@ -2231,7 +2216,7 @@ and parameters_bis eas ebs =
 		    (build_metalist p (ida,leninfo,constraints,keep,inherited)),
 		  e)
     | _ -> failwith "parameters: build metalist: not possible" in
-  let mktermval v = Ast_c.MetaParamListVal v in
+  let mktermval v = Ast_c.MetaParamListVal(v,v) in
   let special_cases ea eas ebs = None in
   list_matcher match_dots build_dots match_comma build_comma
     match_metalist build_metalist mktermval
@@ -2254,7 +2239,7 @@ and parameter = fun parama paramb ->
     A.MetaParam (ida,constraints,keep,inherited), eb ->
       (* todo: use quaopt, hasreg ? *)
       let max_min _ = Lib_parsing_c.ii_of_param eb in
-      let mn = Ast_c.MetaParamVal eb in
+      let mn = Ast_c.MetaParamVal(eb,eb) in
       check_constraints constraints ida mn
 	(fun () ->
 	  X.envf keep inherited (ida,mn,max_min) (fun () ->
@@ -2263,58 +2248,36 @@ and parameter = fun parama paramb ->
 	      return
 		(A.MetaParam(ida,constraints,keep,inherited)+>
 		 A.rewrap parama,eb)))
-  | A.Param (typa, midattrsa, idaopt, attrsa), eb ->
+  | A.Param (typa, idaopt, attrsa), eb ->
       let {B.p_register = (hasreg,iihasreg);
 	    p_namei = nameidbopt;
 	    p_type = typb;
-            p_attr = attrsb;
-            p_midattr = midattrsb;
             p_endattr = endattrsb;} = paramb in
 
-      let attr_allminus =
-        check_allminus.Visitor_ast.combiner_parameter parama in
-
       fullType typa typb >>= (fun typa typb ->
-      attribute_list attr_allminus midattrsa midattrsb >>= (fun midattrsa midattrsb ->
-      attribute_list attr_allminus attrsa endattrsb >>= (fun attrsa attrsb ->
+	attribute_list false attrsa endattrsb >>= (fun attrsa endattrsb ->
 	match idaopt, nameidbopt with
 	| Some ida, Some nameidb ->
       (* todo: if minus on ida, should also minus the iihasreg ? *)
 	    ident_cpp DontKnow ida nameidb >>= (fun ida nameidb ->
               return (
-              A.Param (typa, midattrsa, Some ida, attrsa)+> A.rewrap parama,
+              A.Param (typa, Some ida, attrsa)+> A.rewrap parama,
               {B.p_register = (hasreg, iihasreg);
 		p_namei = Some (nameidb);
-                p_type = typb;
-                p_attr = attrsb;
-                p_midattr = midattrsb;
+		p_type = typb;
                 p_endattr = endattrsb;}
 		))
 
 	| None, None ->
 	    return (
-            A.Param (typa, midattrsa, None, attrsa)+> A.rewrap parama,
+            A.Param (typa, None, attrsa)+> A.rewrap parama,
             {B.p_register=(hasreg,iihasreg);
               p_namei = None;
               p_type = typb;
-              p_attr = attrsb;
-              p_midattr = midattrsb;
               p_endattr = endattrsb;}
 	      )
-  (* why handle this case ? because of transform_proto ? we may not
-   * have an ident in the proto.
-   * If have some plus on ida ? do nothing about ida ?
-   *)
- (* not anymore !!! now that julia is handling the proto.
-  | _, Right iihasreg ->
-      return (
-        (idaopt, typa),
-        ((hasreg, None, typb), iihasreg)
-      )
- *)
-
 	| Some _, None -> fail
-	| None, Some _ -> fail)))
+	| None, Some _ -> fail))
   | A.OptParam _, _ ->
       failwith "not handling Opt for Param"
   | _ -> fail
@@ -2439,8 +2402,8 @@ and (declaration: (A.mcodekind * bool * A.declaration,B.declaration) matcher) =
 	      fail
 	end
 
-  | A.MacroDecl (stoa,sa,lpa,eas,rpa,attrsa,enda),
-	B.MacroDecl ((stob,sb,ebs,attrsb,true),ii) ->
+  | A.MacroDecl (stoa,preattrsa,sa,lpa,eas,rpa,attrsa,enda),
+	B.MacroDecl ((stob,preattrsb,sb,ebs,attrsb,true),ii) ->
       let (iisb, lpb, rpb, iiendb, iifakestart, iistob) =
         (match ii with
         | iisb::lpb::rpb::iiendb::iifakestart::iisto ->
@@ -2449,6 +2412,7 @@ and (declaration: (A.mcodekind * bool * A.declaration,B.declaration) matcher) =
         ) in
         storage_optional_allminus allminus
           stoa ((stob, false), iistob) >>= (fun stoa ((stob, _), iistob) ->
+	attribute_list allminus preattrsa preattrsb >>= (fun preattrsa preattrsb ->
         X.tokenf_mck mckstart iifakestart >>= (fun mckstart iifakestart ->
 	ident DontKnow sa (sb, iisb) >>= (fun sa (sb, iisb) ->
 	attribute_list allminus attrsa attrsb >>= (fun attrsa attrsb ->
@@ -2460,13 +2424,13 @@ and (declaration: (A.mcodekind * bool * A.declaration,B.declaration) matcher) =
 
           return (
             (mckstart, allminus,
-            (A.MacroDecl (stoa,sa,lpa,eas,rpa,attrsa,enda)) +> A.rewrap decla),
-            (B.MacroDecl ((stob,sb,ebs,attrsb,true),
+            (A.MacroDecl (stoa,preattrsa,sa,lpa,eas,rpa,attrsa,enda)) +> A.rewrap decla),
+            (B.MacroDecl ((stob,preattrsb,sb,ebs,attrsb,true),
                          [iisb;lpb;rpb;iiendb;iifakestart] @ iistob))
-          )))))))))
+          ))))))))))
 
-  | A.MacroDecl (None,sa,lpa,eas,rpa,attrsa,enda),
-      B.MacroDecl ((B.NoSto,sb,ebs,attrsb,false),ii) ->
+  | A.MacroDecl (None,[],sa,lpa,eas,rpa,attrsa,enda),
+      B.MacroDecl ((B.NoSto,[],sb,ebs,attrsb,false),ii) ->
 	(* This is for macrodecls with no semicolons, which come from
 	   a parsing rule that deals with function prototypes with no
 	   return type.  That parsing rule would have a conflict if there
@@ -2493,14 +2457,14 @@ and (declaration: (A.mcodekind * bool * A.declaration,B.declaration) matcher) =
 		  return (
 		  (mckstart, allminus,
 		   (A.MacroDecl
-                     (None,sa,lpa,eas,rpa,attrsa,enda)) +> A.rewrap decla),
-		  (B.MacroDecl ((B.NoSto,sb,ebs,attrsb,false),
+                     (None,[],sa,lpa,eas,rpa,attrsa,enda)) +> A.rewrap decla),
+		  (B.MacroDecl ((B.NoSto,[],sb,ebs,attrsb,false),
 				[iisb;lpb;rpb;iifakestart]))
 		  )))))))
       | _ -> fail)
 
-  | A.MacroDeclInit (stoa,sa,lpa,eas,rpa,weqa,inia,enda),
-      B.MacroDeclInit ((stob,sb,ebs,inib),ii) ->
+  | A.MacroDeclInit (stoa,preattrsa,sa,lpa,eas,rpa,attrsa,weqa,inia,enda),
+      B.MacroDeclInit ((stob,preattrsb,sb,ebs,attrsb,inib),ii) ->
       let (iisb, lpb, rpb, weqb, iiendb, iifakestart, iistob) =
         (match ii with
         |  iisb::lpb::rpb::weqb::iiendb::iifakestart::iisto ->
@@ -2509,6 +2473,7 @@ and (declaration: (A.mcodekind * bool * A.declaration,B.declaration) matcher) =
         ) in
         storage_optional_allminus allminus
           stoa ((stob, false), iistob) >>= (fun stoa ((stob, _), iistob) ->
+	attribute_list allminus preattrsa preattrsb >>= (fun preattrsa preattrsb ->
         X.tokenf_mck mckstart iifakestart >>= (fun mckstart iifakestart ->
         ident DontKnow sa (sb, iisb) >>= (fun sa (sb, iisb) ->
         tokenf lpa lpb >>= (fun lpa lpb ->
@@ -2516,19 +2481,20 @@ and (declaration: (A.mcodekind * bool * A.declaration,B.declaration) matcher) =
         tokenf weqa weqb >>= (fun weqa weqb ->
         tokenf enda iiendb >>= (fun enda iiendb ->
         arguments (seqstyle eas) (A.unwrap eas) ebs >>= (fun easunwrap ebs ->
+	attribute_list allminus attrsa attrsb >>= (fun attrsa attrsb ->
 	initialiser inia inib >>= (fun inia inib ->
         let eas = A.rewrap eas easunwrap in
 
           return (
             (mckstart, allminus,
-             (A.MacroDeclInit(stoa,sa,lpa,eas,rpa,weqa,inia,enda)) +>
+             (A.MacroDeclInit(stoa,preattrsa,sa,lpa,eas,rpa,attrsa,weqa,inia,enda)) +>
 	     A.rewrap decla),
-            (B.MacroDeclInit ((stob,sb,ebs,inib),
+            (B.MacroDeclInit ((stob,preattrsb,sb,ebs,attrsb,inib),
                          [iisb;lpb;rpb;iiendb;iifakestart] @ iistob))
-          ))))))))))
+          ))))))))))))
 
 
-  | A.MacroDeclInit (stoa,sa,lpa,eas,rpa,weqa,inia,enda), _ -> fail
+  | A.MacroDeclInit (stoa,preattrs,sa,lpa,eas,rpa,attrs,weqa,inia,enda), _ -> fail
 
   | _, (B.MacroDecl _ |B.MacroDeclInit _ |B.DeclList _) -> fail
 
@@ -2550,20 +2516,20 @@ and onedecl = fun allminus decla (declb, iiptvirgb, iistob) ->
   * T { }; that we want to match against typedef struct { } xx_t;
   *)
 
- | A.TyDecl (tya0, attra, ptvirga),
+ | A.TyDecl (tya0, ptvirga),
    ({B.v_namei = Some (nameidb, B.NoInit);
      B.v_type = typb0;
      B.v_storage = (B.StoTypedef, inl);
      B.v_local = local;
-     B.v_attr = attrs;
-     B.v_midattr = midattrs;
-     B.v_endattr = endattrs;
+     B.v_attr = []; (* no var, so attrs in type *)
+     B.v_endattr = [];
      B.v_type_bis = typb0bis;
    }, iivirg) ->
 
    (match A.unwrap tya0, typb0 with
-   | A.Type(allminus,cv1,tya1), ((qu,il),typb1) ->
-       (* allminus doesn't seem useful here - nothing done with cv1 *)
+   | A.Type(allminus,cvbefore,tya1,cvafter), ((qu,il),attrb,typb1) ->
+       (* allminus doesn't seem useful here - nothing done with
+	  cvbefore, cvafter *)
 
      (match A.unwrap tya1, typb1 with
      | A.StructUnionDef(tya2, lba, declsa, rba),
@@ -2585,52 +2551,50 @@ and onedecl = fun allminus decla (declb, iiptvirgb, iistob) ->
        in
        let structnameb =
          structdef_to_struct_name
-           (Ast_c.nQ, (B.StructUnion (sub, sbopt, base_classes, declsb), ii))
+           (Ast_c.nQ, [], (B.StructUnion (sub, sbopt, base_classes, declsb), ii))
        in
        let fake_typeb =
-         Ast_c.nQ,((B.TypeName (nameidb, Some
+         Ast_c.nQ,[],((B.TypeName (nameidb, Some
            (Lib_parsing_c.al_type structnameb))), [])
        in
 
        struct_fields (A.unwrap declsa) declsb >>= (fun undeclsa declsb ->
-         attribute_list allminus attra endattrs >>= (fun attra endattrs ->
          tokenf ptvirga iiptvirgb >>= (fun ptvirga iiptvirgb ->
          tokenf lba lbb >>= (fun lba lbb ->
          tokenf rba rbb >>= (fun rba rbb ->
          let declsa = A.rewrap declsa undeclsa in
 
          (match A.unwrap tya2 with
-         | A.Type(allminus, cv3, tya3) -> (* again allminus not used *)
+         | A.Type(allminus, cvbefore3, tya3, cvafter3) -> (* again allminus not used *)
            (match A.unwrap tya3 with
            | A.MetaType(ida, cstr, keep, inherited) ->
 
                fullType tya2 fake_typeb >>= (fun tya2 fake_typeb ->
 		 let tya1 =
 		   A.StructUnionDef(tya2,lba,declsa,rba)+> A.rewrap tya1 in
-		 let tya0 = A.Type(allminus, cv1, tya1) +> A.rewrap tya0 in
+		 let tya0 = A.Type(allminus, cvbefore, tya1, cvafter) +> A.rewrap tya0 in
 
 
 		 let typb1 = B.StructUnion (sub,sbopt,base_classes,declsb),
                    [iisub] @ iisbopt @ [lbb;rbb] in
-		 let typb0 = ((qu, il), typb1) in
+		 let typb0 = ((qu, il), attrb, typb1) in
 
 		 match fake_typeb with
-		 | _nQ, ((B.TypeName (nameidb, typ)),[]) ->
+		 | _nQ, [], ((B.TypeName (nameidb, typ)),[]) ->
 		     begin
 		       match typ with
 			 Some typ' ->
-			   check_constraints cstr ida (B.MetaTypeVal typ')
+			   check_constraints cstr ida (B.MetaTypeVal(typ',typ'))
 			     (fun () ->
 			       return (
-			       (A.TyDecl (tya0, attra, ptvirga))
+			       (A.TyDecl (tya0, ptvirga))
 			        +> A.rewrap decla,
 			       (({B.v_namei = Some (nameidb, B.NoInit);
 				  B.v_type = typb0;
 				  B.v_storage = (B.StoTypedef, inl);
 				  B.v_local = local;
-				  B.v_attr = attrs;
-				  B.v_midattr = midattrs;
-				  B.v_endattr = endattrs;
+				  B.v_attr = [];
+				  B.v_endattr = [];
 				  B.v_type_bis = typb0bis;
 				},
 				 iivirg),iiptvirgb,iistob)
@@ -2646,24 +2610,23 @@ and onedecl = fun allminus decla (declb, iiptvirgb, iistob) ->
 
                let tya1 = A.StructUnionDef(tya2,lba,declsa,rba)+> A.rewrap tya1
                in
-               let tya0 = A.Type(allminus, cv1, tya1) +> A.rewrap tya0 in
+               let tya0 = A.Type(allminus, cvbefore, tya1, cvafter) +> A.rewrap tya0 in
 
                match structnameb with
-               | _nQ, (B.StructUnionName (sub, s), [iisub;iisbopt]) ->
+               | _nQ, [], (B.StructUnionName (sub, s), [iisub;iisbopt]) ->
 
                    let typb1 = B.StructUnion (sub,sbopt,base_classes,declsb),
                      [iisub;iisbopt;lbb;rbb] in
-                   let typb0 = ((qu, il), typb1) in
+                   let typb0 = ((qu, il), attrb, typb1) in
 
                    return (
-                     (A.TyDecl (tya0, attra, ptvirga)) +> A.rewrap decla,
+                     (A.TyDecl (tya0, ptvirga)) +> A.rewrap decla,
                      (({B.v_namei = Some (nameidb, B.NoInit);
                         B.v_type = typb0;
                         B.v_storage = (B.StoTypedef, inl);
                         B.v_local = local;
-                        B.v_attr = attrs;
-                        B.v_midattr = midattrs;
-                        B.v_endattr = endattrs;
+                        B.v_attr = [];
+                        B.v_endattr = [];
                         B.v_type_bis = typb0bis;
                      },
                       iivirg),iiptvirgb,iistob)
@@ -2673,61 +2636,57 @@ and onedecl = fun allminus decla (declb, iiptvirgb, iistob) ->
            | _ -> raise (Impossible 31)
            )
          | _ -> fail
-       ))))))
+       )))))
      | _ -> fail
      )
    | _ -> fail
    )
 
-   | A.UnInit (stoa, typa, midattra, ida, endattra, ptvirga),
+   | A.UnInit (stoa, typa, ida, endattra, ptvirga),
      ({B.v_namei= Some (nameidb, _);B.v_storage= (B.StoTypedef,_);}, iivirg)
      -> fail
 
-   | A.Init (stoa, typa, midattra, ida, endattra, eqa, inia, ptvirga),
+   | A.Init (stoa, typa, ida, endattra, eqa, inia, ptvirga),
      ({B.v_namei=Some(nameidb, _);B.v_storage=(B.StoTypedef,_);}, iivirg)
        -> fail
 
 
 
     (* could handle iso here but handled in standard.iso *)
-   | A.UnInit (stoa, typa, midattrsa, ida, endattrsa, ptvirga),
+   | A.UnInit (stoa, typa, ida, endattrsa, ptvirga),
      ({B.v_namei = Some (nameidb, B.NoInit);
        B.v_type = typb;
        B.v_storage = stob;
        B.v_local = local;
        B.v_attr = attrs;
-       B.v_midattr = midattrs;
        B.v_endattr = endattrs;
        B.v_type_bis = typbbis;
      }, iivirg) ->
        ident_cpp DontKnow ida nameidb >>= (fun ida nameidb ->
        tokenf ptvirga iiptvirgb >>= (fun ptvirga iiptvirgb ->
        fullType typa typb >>= (fun typa typb ->
-       attribute_list allminus midattrsa midattrs >>= (fun midattrsa middattrs ->
        attribute_list allminus endattrsa endattrs >>= (fun endattrsa endattrs ->
        storage_optional_allminus allminus stoa (stob, iistob) >>=
         (fun stoa (stob, iistob) ->
          return (
-           (A.UnInit (stoa, typa, midattrsa, ida, endattrsa, ptvirga)) +>  A.rewrap decla,
+           (A.UnInit (stoa, typa, ida, endattrsa, ptvirga)) +>  A.rewrap decla,
            (({B.v_namei = Some (nameidb, B.NoInit);
               B.v_type = typb;
               B.v_storage = stob;
               B.v_local = local;
               B.v_attr = attrs;
-              B.v_midattr = midattrs;
               B.v_endattr = endattrs;
               B.v_type_bis = typbbis;
            },iivirg),
 	    iiptvirgb,iistob)
-         )))))))
+         ))))))
 
-   | A.Init (stoa, typa, midattrsa, ida, endattrsa, eqa, inia, ptvirga),
+   | A.Init (stoa, typa, ida, endattrsa, eqa, inia, ptvirga),
      ({B.v_namei = Some(nameidb, B.ValInit (iieqb, inib));
        B.v_type = typb;
        B.v_storage = stob;
        B.v_local = local;
        B.v_attr = attrs;
-       B.v_midattr = midattrs;
        B.v_endattr = endattrs;
        B.v_type_bis = typbbis;
      },iivirg) ->
@@ -2735,46 +2694,42 @@ and onedecl = fun allminus decla (declb, iiptvirgb, iistob) ->
        tokenf ptvirga iiptvirgb >>= (fun ptvirga iiptvirgb ->
        tokenf eqa iieqb >>= (fun eqa iieqb ->
        fullType typa typb >>= (fun typa typb ->
-       attribute_list allminus midattrsa midattrs >>= (fun midattrsa midattrs ->
        attribute_list allminus endattrsa endattrs >>= (fun endattrsa endattrs ->
        storage_optional_allminus allminus stoa (stob, iistob) >>=
        (fun stoa (stob, iistob) ->
        initialiser inia inib >>= (fun inia inib ->
          return (
-           (A.Init (stoa,typa,midattrsa,ida,endattrsa,eqa,inia,ptvirga)) +> A.rewrap decla,
+           (A.Init (stoa,typa,ida,endattrsa,eqa,inia,ptvirga)) +> A.rewrap decla,
            (({B.v_namei = Some(nameidb, B.ValInit (iieqb, inib));
               B.v_type = typb;
               B.v_storage = stob;
               B.v_local = local;
               B.v_attr = attrs;
-              B.v_midattr = midattrs;
               B.v_endattr = endattrs;
               B.v_type_bis = typbbis;
            },iivirg),
            iiptvirgb,iistob)
-         )))))))))
+         ))))))))
 
-   | A.Init (stoa, typa, midattra, ida, endattra, eqa, inia, ptvirga),
+   | A.Init (stoa, typa, ida, endattra, eqa, inia, ptvirga),
      ({B.v_namei = Some(nameidb, B.ConstrInit _);
        B.v_type = typb;
        B.v_storage = stob;
        B.v_local = local;
        B.v_attr = attrs;
-       B.v_midattr = midattrs;
        B.v_endattr = endattrs;
        B.v_type_bis = typbbis;
      },iivirg)
        -> fail (* C++ constructor declaration not supported in SmPL *)
 
-   | A.FunProto(fninfoa,attra,ida,lpa,paramsa,va,rpa,sema),
+   | A.FunProto(fninfoa,ida,lpa,paramsa,va,rpa,sema),
      ({B.v_namei = Some (idb, B.NoInit);
        B.v_type =
-	((({B.const = false; B.volatile = false; B.restrict = false},[]) as q),
+	((({B.const = false; B.volatile = false; B.restrict = false},[]) as q),[],
 	 (B.FunctionType(tyb, (paramsb, (isvaargs, iidotsb))), ii));
        B.v_storage = stob;
        B.v_local = local;
-       B.v_attr = attrs;
-       B.v_midattr = midattrs;
+       B.v_attr = attrs; (* should be []? *)
        B.v_endattr = endattrs;
        B.v_type_bis = typbbis;
      }, iivirg) ->
@@ -2793,41 +2748,37 @@ and onedecl = fun allminus decla (declb, iiptvirgb, iistob) ->
         tokenf lpa lpb >>= (fun lpa lpb ->
         tokenf rpa rpb >>= (fun rpa rpb ->
         tokenf sema iiptvirgb >>= (fun sema iiptvirgb ->
-	let (stoa,tya,inla,attras) = get_fninfo fninfoa in
+	let (stoa,tya,inla) = get_fninfo fninfoa in
         inline_optional_allminus allminus
           inla (stob, iistob) >>= (fun inla (stob, iistob) ->
         storage_optional_allminus allminus
           stoa (stob, iistob) >>= (fun stoa (stob, iistob) ->
-        attribute_list allminus attras attrs >>= (fun attras attrs ->
-        attribute_list allminus attra midattrs >>= (fun attra midattrs ->
         fullType_optional_allminus allminus tya tyb >>= (fun tya tyb ->
-	let fninfoa = put_fninfo stoa tya inla attras in
+	let fninfoa = put_fninfo stoa tya inla in
         parameters (seqstyle paramsa) (A.unwrap paramsa) paramsb >>=
           (fun paramsaunwrap paramsb ->
             let paramsa = A.rewrap paramsa paramsaunwrap in
             return (
-              (A.FunProto(fninfoa,attra,ida,lpa,paramsa,va,rpa,sema) +> A.rewrap decla,
+              (A.FunProto(fninfoa,ida,lpa,paramsa,va,rpa,sema) +> A.rewrap decla,
 	       (({B.v_namei = Some (idb, B.NoInit);
 		  B.v_type =
-		  (q,
+		  (q,[],
 		   (B.FunctionType(tyb, (paramsb, (isvaargs, iidotsb))),
 		    [lpb; rpb]));
 		  B.v_storage = stob;
 		  B.v_local = local;
 		  B.v_attr = attrs;
-		  B.v_midattr = midattrs;
 		  B.v_endattr = endattrs;
 		  B.v_type_bis = typbbis;
 		}, iivirg), iiptvirgb, iistob))))
-	      ))))))))))
+	      ))))))))
 
    (* do iso-by-absence here ? allow typedecl and var ? *)
-   | A.TyDecl (typa, attra, ptvirga),
+   | A.TyDecl (typa, ptvirga),
      ({B.v_namei = None; B.v_type = typb;
        B.v_storage = stob;
        B.v_local = local;
        B.v_attr = attrs;
-       B.v_midattr = midattrs;
        B.v_endattr = endattrs;
        B.v_type_bis = typbbis;
      }, iivirg)  ->
@@ -2835,20 +2786,18 @@ and onedecl = fun allminus decla (declb, iiptvirgb, iistob) ->
        if stob = (B.NoSto, false)
        then
          fullType typa typb >>= (fun typa typb ->
-         attribute_list allminus attra (attrs @  midattrs @ endattrs) >>= (fun attra endattrs ->
          tokenf ptvirga iiptvirgb >>= (fun ptvirga iiptvirgb ->
            return (
-             (A.TyDecl (typa, attra, ptvirga)) +> A.rewrap decla,
+             (A.TyDecl (typa, ptvirga)) +> A.rewrap decla,
              (({B.v_namei = None;
                 B.v_type = typb;
                 B.v_storage = stob;
                 B.v_local = local;
                 B.v_attr = attrs;
-                B.v_midattr = midattrs;
                 B.v_endattr = endattrs;
                 B.v_type_bis = typbbis;
              }, iivirg), iiptvirgb, iistob)
-           ))))
+           )))
        else fail
         (* (attrs @ endattrs) above is a workaround.
          * Current Coccinelle is having a problem with attrs and endattrs in C parser.
@@ -2891,7 +2840,6 @@ and onedecl = fun allminus decla (declb, iiptvirgb, iistob) ->
        B.v_storage = (B.StoTypedef,inline);
        B.v_local = local;
        B.v_attr = attrs;
-       B.v_midattr = midattrs;
        B.v_endattr = endattrs;
        B.v_type_bis = typbbis;
      },iivirg) ->
@@ -2909,11 +2857,11 @@ and onedecl = fun allminus decla (declb, iiptvirgb, iistob) ->
        | A.MetaType(_,_,_,_) ->
 
            let fake_typeb =
-             Ast_c.nQ, ((B.TypeName (nameidb, Ast_c.noTypedefDef())), [])
+             Ast_c.nQ, [], ((B.TypeName (nameidb, Ast_c.noTypedefDef())), [])
            in
            fullTypebis ida fake_typeb >>= (fun ida fake_typeb ->
              match fake_typeb with
-             | _nQ, ((B.TypeName (nameidb, _typ)), []) ->
+             | _nQ, [], ((B.TypeName (nameidb, _typ)), []) ->
                  return (ida, nameidb)
              | _ -> raise (Impossible 32)
            )
@@ -2947,7 +2895,6 @@ and onedecl = fun allminus decla (declb, iiptvirgb, iistob) ->
               B.v_storage = (B.StoTypedef,inline);
               B.v_local = local;
               B.v_attr = attrs;
-              B.v_midattr = midattrs;
               B.v_endattr = endattrs;
               B.v_type_bis = typbbis;
            },
@@ -2995,13 +2942,13 @@ and onefield = fun allminus decla (declb, iiptvirgb) ->
  X.all_bound (A.get_inherited decla) >&&>
  match A.unwrap decla, declb with
    A.Field (typa, ida, None, ptvirga),
-   (B.Simple (nameidb, typb), iivirg) ->
+   (B.Simple (nameidb, typb, attrs), iivirg) ->
      match_option (ident_cpp DontKnow) ida nameidb >>= (fun ida nameidb ->
      tokenf ptvirga iiptvirgb >>= (fun ptvirga iiptvirgb ->
      fullType typa typb >>= (fun typa typb ->
        return (
        (A.Field (typa, ida, None, ptvirga) +>  A.rewrap decla),
-       ((B.Simple (nameidb, typb),iivirg), iiptvirgb)))))
+       ((B.Simple (nameidb, typb, attrs),iivirg), iiptvirgb)))))
  | A.Field (typa, ida, Some (ca, ea), ptvirga),
      (B.BitField (nameidb, typb, info, eb), iivirg) ->
      match_option (ident_cpp DontKnow) ida nameidb >>= (fun ida nameidb ->
@@ -3031,25 +2978,12 @@ and get_fninfo fninfoa =
   let inla =
     match List.filter (function A.FInline(i) -> true | _ -> false) fninfoa
     with [A.FInline(i)] -> Some i | _ -> None in
+  (stoa,tya,inla)
 
-  let attras =
-    match List.filter (function A.FAttr(a) -> true | _ -> false) fninfoa
-    with
-      [] -> [] |(* _ -> failwith "matching of attributes not supported"*)
-	(* The following provides matching of one attribute against one
-	   attribute.  But the problem is that in the C ast there are no
-	   attributes in the attr field.  The attributes are all comments.
-	   So there is nothing to match against. *)
-	(**)  [A.FAttr(a)] -> [a]
-	(*| [] -> None*)
-	| _ -> failwith "only one attr match allowed" (**) in
-  (stoa,tya,inla,attras)
-
-and put_fninfo stoa tya inla attras =
+and put_fninfo stoa tya inla =
   (match stoa  with Some st -> [A.FStorage st] | None -> []) @
     (match inla   with Some i -> [A.FInline i] | None -> []) @
-    (match tya    with Some t -> [A.FType t] | None -> []) @
-    (List.map (fun x -> A.FAttr x) attras)
+    (match tya    with Some t -> [A.FType t] | None -> [])
 
 (* ------------------------------------------------------------------------- *)
 
@@ -3059,7 +2993,7 @@ and (initialiser: (A.initialiser, Ast_c.initialiser) matcher) =  fun ia ib ->
 
     | (A.MetaInit(ida,constraints,keep,inherited), ib) ->
 	let max_min _ = Lib_parsing_c.ii_of_ini ib in
-	let mv = Ast_c.MetaInitVal ib in
+	let mv = Ast_c.MetaInitVal(ib,ib) in
 	check_constraints constraints ida mv
 	  (fun () ->
 	    X.envf keep inherited (ida, mv, max_min)
@@ -3177,7 +3111,8 @@ and (initialiser: (A.initialiser, Ast_c.initialiser) matcher) =  fun ia ib ->
     | _, (B.InitIndexOld (_, _), _) -> fail
     | _, (B.InitFieldOld (_, _), _) -> fail
 
-    | _, ((B.InitDesignators (_, _)|B.InitList _|B.InitExpr _), _)
+    | _, ((B.InitDesignators (_, _)|
+           B.InitList _|B.InitListNoBrace _|B.InitExpr _), _)
         -> fail
 
 and designators dla dlb =
@@ -3294,7 +3229,7 @@ and initialisers_ordered2 = fun ias ibs ->
       if first + (List.length nocomma) - 1 <= last
       then B.Keep
       else B.Compress in
-    Ast_c.MetaInitListVal (newlines,v) in
+    Ast_c.MetaInitListVal (newlines,v,v) in
   let special_cases ea eas ebs = None in
   let no_ii x = failwith "initialisers: no ii: not possible" in
   list_matcher match_dots build_dots match_comma build_comma
@@ -3369,7 +3304,7 @@ and (struct_fields: (A.annotated_field list, B.field list) matcher) =
   let mktermval v =
     (* drop empty ii information, because nothing between elements *)
     let v = List.map Ast_c.unwrap v in
-    Ast_c.MetaFieldListVal v in
+    Ast_c.MetaFieldListVal(v,v) in
   let special_cases ea eas ebs = None in
   let no_ii x = failwith "struct_fields: no ii: not possible" in
   let make_ebs ebs = List.map (function x -> Left x) ebs in
@@ -3443,7 +3378,7 @@ and (struct_field: (A.annotated_field, B.field) matcher) =
 	    (* not really fields *) fail
 	| A.MetaField (ida,cstr,keep,inherited), _ ->
 	    let max_min _ = Lib_parsing_c.ii_of_field fb in
-	    let mv = Ast_c.MetaFieldVal fb in
+	    let mv = Ast_c.MetaFieldVal(fb,fb) in
 	    check_constraints cstr ida mv
 	      (fun () ->
 		X.envf keep inherited (ida, mv, max_min)
@@ -3574,74 +3509,79 @@ and enum_field ida idb =
 (* ------------------------------------------------------------------------- *)
 and (fullType: (A.fullType, Ast_c.fullType) matcher) =
  fun typa typb ->
-   X.optional_qualifier_flag (fun optional_qualifier ->
    X.all_bound (A.get_inherited typa) >&&>
    match A.unwrap typa, typb with
-   | A.Type(allminus,cv,ty1), ((qu,il),ty2) ->
+   | A.Type(allminus,cvbefore,ty1,cvafter), ((qu,il),attrb,ty2) ->
         (* todo: can be __const__ ? can be const & volatile so
          * should filter instead ?
          *)
-       (match cv with
-       (* "iso-by-absence" *)
-       | [] ->
-           let do_stuff () =
-             fullTypebis ty1 ((qu,il), ty2) >>= (fun ty1 ((qu,il), ty2) ->
-             (if allminus
-	     then minusize_list il
-	     else return ((), il)
-	     ) >>= (fun () il ->
-	       return (
-                 (A.Type(allminus, [], ty1)) +> A.rewrap typa,
-                 ((qu,il), ty2)
-               )))
-           in
-           (match optional_qualifier, qu.B.const || qu.B.volatile || qu.B.restrict with
-           | false, false -> do_stuff ()
-           | false, true -> fail
-           | true, false -> do_stuff ()
-           | true, true ->
-               if !FlagM.show_misc
-               then pr2_once "USING optional_qualifier builtin isomorphism";
-               do_stuff()
-           )
-
-       | [x] -> (* restrict not checked because not support by SmPL *)
-           (match term x, il, qu.B.const, qu.B.volatile with
-           | A.Const, [i1], true, _
-           | A.Volatile, [i1], _, true ->
-               tokenf x i1 >>= (fun x i1 ->
-               fullTypebis ty1 (Ast_c.nQ,ty2) >>= (fun ty1 (_, ty2) ->
-                 return (
-                   (A.Type(allminus, [x], ty1)) +> A.rewrap typa,
-                   ((qu, [i1]), ty2)
-                 )))
-           | _ -> fail
-           )
-
-       | [x;y] ->
-           (* i1, i2 are const and volatile information respectively.
-            * These are in parsing_c/parser_c.mly *)
-           (match term x, term y, il with
-           | A.Const, A.Volatile, [i1;i2] when qu.B.volatile && qu.B.const ->
-             fullTypebis ty1 (Ast_c.nQ,ty2) >>= (fun ty1 (_, ty2) ->
-             tokenf x i1 >>= (fun x i1 ->
-             tokenf y i2 >>= (fun y i2 ->
-               return (
-                 (A.Type(allminus, [x;y], ty1)) +> A.rewrap typa,
-                 ((qu, [i1;i2]), ty2)
-               ))))
-           | A.Volatile, A.Const, [i1;i2] when qu.B.volatile && qu.B.const ->
-             fullTypebis ty1 (Ast_c.nQ,ty2) >>= (fun ty1 (_, ty2) ->
-             tokenf x i2 >>= (fun x i2 ->
-             tokenf y i1 >>= (fun y i1 ->
-               return (
-                 (A.Type(allminus, [x;y], ty1)) +> A.rewrap typa,
-                 ((qu, [i1;i2]), ty2)
-               ))))
-           | _ -> fail
-           )
-       | _ -> failwith "Duplicate const/volatile"
-       )
+       X.optional_qualifier_flag (fun optional_qualifier ->
+       X.optional_attributes_flag (fun optional_attributes ->
+       let metatype =
+	 match A.unwrap ty1 with
+	   A.MetaType _ -> true
+	 | _ -> false in
+       let rec cvattr_align cvattrs (qu,il) attrb =
+	 match cvattrs with
+	   [] ->
+             if not optional_qualifier && il <> []
+             then fail
+             else if not optional_attributes && attrb <> []
+             then fail
+             else if metatype
+	     then return ([], ([],[],il,attrb))
+	     else if allminus
+	     then
+	       minusize_list il >>= (fun () il ->
+	       allminus_attrs attrb >>= (fun _ attrb ->
+	       return ([], (il,attrb,[],[]))))
+	     else return ([], (il,attrb,[],[]))
+	 | A.CV cv :: rest ->
+	     (match term cv with
+	       A.Const when qu.B.const ->
+		 let rec loop acc = function
+		     [] -> failwith "no token for const"
+		   | i::ii ->
+		       if Ast_c.str_of_info i = "const"
+		       then
+			 tokenf cv i >>= (fun cv i ->
+			   cvattr_align rest ({qu with B.const = false}, ((List.rev acc) @ ii)) attrb >>=
+                           (fun cvattrs (ii, attrb, restii, restattrb) ->
+			     return (A.CV cv :: cvattrs, (i :: ii, attrb, restii, restattrb))))
+		       else loop (i :: acc) ii in
+		 loop [] il
+	     | A.Volatile when qu.B.volatile ->
+		 let rec loop acc = function
+		     [] -> failwith "no token for volatile"
+		   | i::ii ->
+		       if Ast_c.str_of_info i = "volatile"
+		       then
+			 tokenf cv i >>= (fun cv i ->
+			   cvattr_align rest ({qu with B.volatile = false}, ((List.rev acc) @ ii)) attrb >>=
+                           (fun cvattrs (ii, attrb, restii, restattrb) ->
+			     return (A.CV cv :: cvattrs, (i :: ii, attrb, restii, restattrb))))
+		       else loop (i :: acc) ii in
+		 loop [] il
+	     | _ -> fail)
+	 | A.Attr attr :: rest ->
+             let rec loop acc = function
+                 [] -> fail
+	       | attrb :: attrbs ->
+                   (function tin ->
+                     (attribute allminus attr attrb >>= (fun attr attrb ->
+		       cvattr_align rest (qu,il) ((List.rev acc)@attrbs) >>=
+		       (fun cvattrs (il, attrbs, restii, restattrb) ->
+			 return (A.Attr attr :: cvattrs, (il,attrb :: attrbs, restii, restattrb)))))
+		       tin) >||>
+		       loop (attrb :: acc) attrbs in
+	     loop [] attrb in
+       cvattr_align (cvbefore@cvafter) (qu,il) attrb >>=
+       (fun cvattrs (il,attrb,restii,restattrb) ->
+         fullTypebis ty1 ((qu,restii),restattrb,ty2) >>= (fun ty1 ((qu,restii),restattrb,ty2) ->
+           return (
+           (A.Type(allminus, cvattrs, ty1, [])) +> A.rewrap typa,
+           ((qu, il@restii), attrb@restattrb, ty2)
+         )))))
 
   | A.AsType(ty,asty), tyb ->
       fullType ty tyb >>= (fun ty tyb ->
@@ -3663,8 +3603,6 @@ and (fullType: (A.fullType, Ast_c.fullType) matcher) =
       loop [] typb typas
 
    | A.OptType(_), _ -> failwith "not handling Opt on type"
-   )
-
 
 (*
  * Why not (A.typeC, Ast_c.typeC) matcher ?
@@ -3681,7 +3619,7 @@ and (fullTypebis: (A.typeC, Ast_c.fullType) matcher) =
   (* cas general *)
   | A.MetaType(ida,cstr,keep, inherited),  typb ->
       let type_present =
-	let (tyq, (ty, tyii)) = typb in
+	let (tyq, attr, (ty, tyii)) = typb in
 	match ty with
 	  B.NoType -> false
 	| _ -> true in
@@ -3689,7 +3627,7 @@ and (fullTypebis: (A.typeC, Ast_c.fullType) matcher) =
 	match A.get_pos_var ida with
 	  [] -> false
 	| _ ->
-	    let (tyq, (ty, tyii)) = typb in
+	    let (tyq, attr, (ty, tyii)) = typb in
 	    let tyii =
 	      match ty with
 		B.TypeName(name,typ) ->
@@ -3701,18 +3639,18 @@ and (fullTypebis: (A.typeC, Ast_c.fullType) matcher) =
       if type_present && not position_required_but_unavailable
       then
 	let max_min _ = Lib_parsing_c.ii_of_type typb in
-	check_constraints cstr ida (B.MetaTypeVal typb)
+	check_constraints cstr ida (B.MetaTypeVal(typb,typb))
 	  (fun () ->
-	    X.envf keep inherited (ida, B.MetaTypeVal typb, max_min) (fun () ->
+	    X.envf keep inherited (ida, B.MetaTypeVal(typb,typb), max_min) (fun () ->
 	      X.distrf_type ida typb >>= (fun ida typb ->
 		return (
 		A.MetaType(ida, cstr, keep, inherited) +> A.rewrap ta,
 		typb)))
 	      )
       else fail (* K&R, or macro, or C++? *)
-  | unwrap, (qub, typb) ->
+  | unwrap, (qub, attrb, typb) ->
       typeC ta typb >>= (fun ta typb ->
-        return (ta, (qub, typb))
+        return (ta, (qub, attrb, typb))
       )
 
 and simulate_signed ta basea stringsa signaopt tb baseb ii rebuilda =
@@ -3874,11 +3812,11 @@ and simulate_signed_meta ta basea signaopt tb baseb ii rebuilda =
 
       let match_to_type rebaseb =
 	sign signaopt signbopt >>= (fun signaopt iisignbopt ->
-          let fta = A.rewrap basea (A.Type(false(*don't know*),[],basea)) in
-	let ftb = Ast_c.nQ,(B.BaseType (rebaseb), iibaseb) in
-	fullType fta ftb >>= (fun fta (_,tb) ->
+          let fta = A.rewrap basea (A.Type(false(*don't know*),[],basea,[])) in
+	let ftb = Ast_c.nQ,[],(B.BaseType (rebaseb), iibaseb) in
+	fullType fta ftb >>= (fun fta (_,_,tb) ->
 	  (match A.unwrap fta,tb with
-	    A.Type(_,_,basea), (B.BaseType baseb, ii) ->
+	    A.Type(_,_,basea,_), (B.BaseType baseb, ii) ->
 	      return (
 	      (rebuilda (basea, signaopt)) +> A.rewrap ta,
 	      (B.BaseType (baseb), iisignbopt @ ii)
@@ -3918,11 +3856,12 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
 		   Some (A.rewrap basea (A.BaseType (basea1,strings1))))
 		| _ -> failwith "typeC: signed: base: not possible")
 	| A.MetaType(ida, cstr, keep, inherited) ->
-	    check_constraints cstr ida (B.MetaTypeVal (Ast_c.nQ, tb))
+	    let ft = (Ast_c.nQ, [], tb) in
+	    check_constraints cstr ida (B.MetaTypeVal(ft,ft))
 	      (fun () ->
 		simulate_signed_meta ta basea (Some signaopt) tb baseb ii
-		  (function (basea, Some signaopt) ->
-		    A.SignedT(signaopt,Some basea)
+		  (function
+		      (basea, Some signaopt) -> A.SignedT(signaopt,Some basea)
 		    | _ -> failwith "typeC: signed: meta: not possible")
 		  )
 	| _ -> failwith "typeC: signed: not possible")
@@ -4056,7 +3995,7 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
 		the part that matched *)
 	     let rec loop s =
 	       match A.unwrap s with
-                 A.Type(allminus,[],ty) ->
+                 A.Type(allminus,[],ty,[]) ->
 		   (match A.unwrap ty with
 		     A.StructUnionName(sua, None) ->
 		       (match (term sua, sub) with
@@ -4067,7 +4006,8 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
 			 tokenf sua iisub >>= (fun sua iisub ->
 			   let ty =
                              A.Type(allminus,[],
-				    A.StructUnionName(sua, None) +> A.rewrap ty)
+				    A.StructUnionName(sua, None) +> A.rewrap ty,
+				    [])
 			       +> A.rewrap s in
 			   return (ty,[iisub])))
 		   | _ -> fail)
@@ -4080,11 +4020,11 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
          | (Some sb,Common.Right (iisub,iisb)) ->
 
              (* build a StructUnionName from a StructUnion *)
-             let fake_su = B.nQ, (B.StructUnionName (sub, sb), [iisub;iisb]) in
+             let fake_su = B.nQ, [], (B.StructUnionName (sub, sb), [iisub;iisb]) in
 
              fullType ty fake_su >>= (fun ty fake_su ->
                match fake_su with
-               | _nQ, (B.StructUnionName (sub, sb), [iisub;iisb]) ->
+               | _nQ, [], (B.StructUnionName (sub, sb), [iisub;iisb]) ->
                    return (ty,  [iisub; iisb])
                | _ -> raise (Impossible 46))
 	 | _ -> fail in
@@ -4149,8 +4089,8 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
            | B.CppConcatenatedName _ | B.CppVariadicName _ |B.CppIdentBuilder _
                -> raise Todo
         )
-    | _, (B.FieldType (tyb, _, _), _) ->
-	typeC ta (snd tyb)
+    | _, (B.FieldType ((_,_,tyb), _, _), _) ->
+	typeC ta tyb
 
     | _, (B.NoType, ii) -> fail
     | _, (B.TypeOfExpr e, ii) -> fail
@@ -4398,21 +4338,14 @@ and attribute_list attras attrbs =
 	(function x -> Some x) attras attrbs >>=
       (fun attras attrbs -> return (Some attras, attrbs))) *)
 
-(* The cheap hackish version.  No wrapping requires... *)
+(* The cheap hackish version.  No wrapping required... *)
 
 and attribute_list allminus attras attrbs =
   X.optional_attributes_flag (fun optional_attributes ->
   match attras,attrbs with
     [], _ when optional_attributes || attrbs = [] ->
       if allminus
-      then
-        let rec loop = function
-            [] -> return ([],[])
-          | ib::ibs ->
-              X.distrf_attr minusizer ib >>= (fun _ ib ->
-                  loop ibs >>= (fun l ibs ->
-                    return([],ib::ibs))) in
-        loop attrbs
+      then allminus_attrs attrbs
       else return ([], attrbs)
   | [], _ -> fail
   | [attra], [attrb] ->
@@ -4421,6 +4354,15 @@ and attribute_list allminus attras attrbs =
     )
   | [attra], attrb -> fail
   | _ -> failwith "only one attribute allowed in SmPL")
+
+and allminus_attrs attrbs =
+  let rec loop = function
+      [] -> return ([],[])
+    | ib::ibs ->
+        X.distrf_attr minusizer ib >>= (fun _ ib ->
+        loop ibs >>= (fun l ibs ->
+	return([],ib::ibs))) in
+  loop attrbs
 
 and attribute = fun allminus ea eb ->
     match A.unwrap ea, eb with
@@ -4483,7 +4425,7 @@ and attr_arg = fun allminus ea eb ->
   | A.MetaAttr (ida,constraints,keep,inherited), _ ->
       (* todo: use quaopt, hasreg ? *)
       let max_min _ = Lib_parsing_c.ii_of_attr_arg eb in
-      let mn = Ast_c.MetaAttrArgVal eb in
+      let mn = Ast_c.MetaAttrArgVal(eb,eb) in
       check_constraints constraints ida mn
 	(fun () ->
 	  X.envf keep inherited (ida,mn,max_min) (fun () ->
@@ -4530,23 +4472,25 @@ and compatible_base_type a signa b =
   | _, (B.Void|B.FloatType _|B.IntType _
         |B.SizeType|B.SSizeType|B.PtrDiffType) -> fail
 
-and compatible_base_type_meta a signa qua b ii local =
+and compatible_base_type_meta a signa qua attr b ii local =
   let fullType_of_baseType b = Ast_c.mk_ty (Ast_c.BaseType b) [] in
   match A.unwrap a, b with
     A.MetaType(ida, cstr, keep, inherited),
     B.IntType (B.Si (signb, B.CChar2)) ->
-      check_constraints cstr ida (B.MetaTypeVal (fullType_of_baseType b))
+      let ft = fullType_of_baseType b in
+      check_constraints cstr ida (B.MetaTypeVal(ft,ft))
 	(fun () ->
 	  compatible_sign signa signb >>= fun _ _ ->
-	    let newb = ((qua, (B.BaseType (B.IntType B.CChar),ii)),local) in
+	    let newb = ((qua, attr, (B.BaseType (B.IntType B.CChar),ii)),local) in
 	    compatible_typeC a newb
 	    )
   | A.MetaType(ida, cstr, keep, inherited), B.IntType (B.Si (signb, ty)) ->
-      check_constraints cstr ida (B.MetaTypeVal (fullType_of_baseType b))
+      let ft = fullType_of_baseType b in
+      check_constraints cstr ida (B.MetaTypeVal(ft,ft))
 	(fun () ->
 	  compatible_sign signa signb >>= fun _ _ ->
 	    let newb =
-	      ((qua, (B.BaseType (B.IntType (B.Si (B.Signed, ty))),ii)),
+	      ((qua, attr, (B.BaseType (B.IntType (B.Si (B.Signed, ty))),ii)),
 	       local) in
 	    compatible_typeC a newb
 	    )
@@ -4559,18 +4503,22 @@ and compatible_base_type_meta a signa qua b ii local =
 
 and compatible_type a (b,local) =
   match A.unwrap a, b with
-    A.Type (false, [], a'), _ ->
+    A.Type (false, [], a', []), _ ->
       compatible_typeC a' (b, local)
-  | A.Type (false, const_vol, a'), (qub, b') ->
-      if
-        (match List.map  A.unwrap_mcode const_vol with
-        | [A.Const] -> (fst qub).B.const
-        | [A.Volatile] -> (fst qub).B.volatile
-        | [A.Const;A.Volatile] -> (fst qub).B.const && (fst qub).B.volatile
-        | [A.Volatile;A.Const] -> (fst qub).B.volatile && (fst qub).B.const
-        | _ -> failwith "Cocci_vs_c.compatible_type: Duplicate const/volatile"
-        )
-      then compatible_typeC a' ((Ast_c.nQ, b'), local)
+  | A.Type (false, cvbefore, a', cvafter), (qub, [], b') ->
+      let cvattrs = cvbefore @ cvafter in
+      let hasconst =
+        List.exists
+	  (function A.CV cv -> A.unwrap_mcode cv = A.Const | _ -> false)
+	  cvattrs in
+      let hasvol =
+        List.exists
+	  (function A.CV cv -> A.unwrap_mcode cv = A.Volatile | _ -> false)
+	  cvattrs in
+      if (not hasconst || (fst qub).B.const) &&
+	 (not hasvol || (fst qub).B.volatile) &&
+	 true (* should check for attributes also *)
+      then compatible_typeC a' ((Ast_c.nQ, [], b'), local)
       else fail
   | _ ->
       failwith "Cocci_vs_c.compatible_type: unimplemented"
@@ -4579,38 +4527,38 @@ and compatible_typeC a (b,local) =
 
   let rec loop tya tyb =
     match A.unwrap tya, tyb with
-    | _, (qua, (B.NoType, _)) ->
+    | _, (qua, attra, (B.NoType, _)) ->
 	failwith "compatible_type: matching with NoType"
   (* for metavariables of type expression *^* *)
   (* must be before the general BaseType case *)
     | A.BaseType (A.Unknown, _) , _ -> ok
-    | A.BaseType (a, _), (qua, (B.BaseType b,ii)) ->
+    | A.BaseType (a, _), (qua, attra, (B.BaseType b,ii)) ->
 	compatible_base_type a None b
 
-    | A.SignedT (signa,None), (qua, (B.BaseType b,ii)) ->
+    | A.SignedT (signa,None), (qua, attra, (B.BaseType b,ii)) ->
         compatible_base_type A.IntType (Some signa) b
 
-    | A.SignedT (signa,Some ty), (qua, (B.BaseType b,ii)) ->
+    | A.SignedT (signa,Some ty), (qua, attra, (B.BaseType b,ii)) ->
         (match A.unwrap ty with
           A.BaseType (ty, _) ->
 	    compatible_base_type ty (Some signa) b
         | A.MetaType(ida, cstr, keep, inherited) ->
-	    check_constraints cstr ida (B.MetaTypeVal tyb)
+	    check_constraints cstr ida (B.MetaTypeVal(tyb,tyb))
 	      (fun () ->
-		compatible_base_type_meta ty (Some signa) qua b ii local
+		compatible_base_type_meta ty (Some signa) qua attra b ii local
 		  )
 	| _ -> failwith "compatible_typeC: not possible")
 
-    | A.Pointer (a, _), (qub, (B.Pointer b, ii)) ->
+    | A.Pointer (a, _), (qub, attra, (B.Pointer b, ii)) ->
 	compatible_type a (b, local)
-    | A.ParenType (_, a, _), (qub, (B.ParenType b, ii)) ->
+    | A.ParenType (_, a, _), (qub, attra, (B.ParenType b, ii)) ->
 	compatible_type a (b, local)
-    | A.FunctionType (a, _, _, _), (qub, (B.FunctionType (b,_), ii)) ->
+    | A.FunctionType (a, _, _, _), (qub, attra, (B.FunctionType (b,_), ii)) ->
 	compatible_type a (b, local)
-    | A.Array (a, _, _, _), (qub, (B.Array (eopt, b),ii)) ->
+    | A.Array (a, _, _, _), (qub, attra, (B.Array (eopt, b),ii)) ->
       (* no size info for cocci *)
 	compatible_type a (b, local)
-    | A.Decimal(_, _, e1, _, e2, _), (qub, (B.Decimal(l,p),ii)) ->
+    | A.Decimal(_, _, e1, _, e2, _), (qub, attra, (B.Decimal(l,p),ii)) ->
 	(match X.mode with
 	  TransformMode -> ok (* nothing to do here *)
 	| PatternMode ->
@@ -4627,12 +4575,12 @@ and compatible_typeC a (b,local) =
                       (fun _ _ -> (* no transformation to record *)
                         ok)))
     | A.StructUnionName (sua, name),
-	(qub, (B.StructUnionName (sub, sb),ii)) ->
+	(qub, attrb, (B.StructUnionName (sub, sb),ii)) ->
 	  if equal_structUnion_type_cocci sua sub
 	  then structure_type_name name sb ii
 	  else fail
     | A.EnumName (_, sta, name),
-	(qub, (B.EnumName (stb, Some sb),ii)) ->
+	(qub, attrb, (B.EnumName (stb, Some sb),ii)) ->
 	  let tmp =
 	    (match sta, stb with
 	    None, None -> true
@@ -4643,7 +4591,7 @@ and compatible_typeC a (b,local) =
 	      structure_type_name name sb ii
 	    else
 	      fail
-    | A.TypeName sa, (qub, (B.TypeName (namesb, _typb),noii)) ->
+    | A.TypeName sa, (qub, attrb, (B.TypeName (namesb, _typb),noii)) ->
         let sb = Ast_c.str_of_name namesb in
 	if A.unwrap_mcode sa = sb
 	then ok
@@ -4652,27 +4600,27 @@ and compatible_typeC a (b,local) =
     | A.MetaType (ida, cstr, keep, inherited), typb ->
 	let max_min _ = Lib_parsing_c.ii_of_type typb in
         let ida' = A.make_mcode (A.unwrap_mcode ida) in
-      check_constraints cstr ida (B.MetaTypeVal typb)
+      check_constraints cstr ida (B.MetaTypeVal(typb,typb))
 	(fun () ->
-          X.envf keep inherited (ida', B.MetaTypeVal typb, max_min)
+          X.envf keep inherited (ida', B.MetaTypeVal(typb,typb), max_min)
 	    (fun () -> ok
             )
 	    )
-    | _, (_, (B.FieldType (typb, _, _), _)) ->
+    | _, (_, _, (B.FieldType (typb, _, _), _)) ->
 	loop tya typb
 
-    | _, (_, (B.ParenType typb, _)) ->
+    | _, (_, _, (B.ParenType typb, _)) ->
 	loop tya typb
 
   (* subtil: must be after the MetaType case *)
-    | a, (qub, (B.TypeName (_namesb, Some b), noii)) ->
+    | a, (qub, attrb, (B.TypeName (_namesb, Some b), noii)) ->
       (* kind of typedef iso *)
 	loop tya b
 
-    | A.AutoType _, (_, (B.AutoType, _)) -> ok
+    | A.AutoType _, (_, _, (B.AutoType, _)) -> ok
 
     | (_,
-      (_,
+      (_,_,
       ((
        B.AutoType| B.TemplateType _|
        B.TypeOfType _|B.TypeOfExpr _|
@@ -4840,8 +4788,8 @@ and define_parameter = fun parama paramb ->
       let s =
 	match idb with
 	  B.MetaIdVal s -> Some s
-	| B.MetaExprVal (e, _, _) -> Some (string_of_expression e)
-	| B.MetaTypeVal t -> Some (Pretty_print_c.string_of_fullType t)
+	| B.MetaExprVal (e, _, _, _) -> Some (string_of_expression e)
+	| B.MetaTypeVal(_,t) -> Some (Pretty_print_c.string_of_fullType t)
 	| B.MetaAssignOpVal op ->
 	    Some (A.string_of_assignOp (A.make_term (get_assignOp op)))
 	| B.MetaBinaryOpVal op ->
@@ -4853,7 +4801,7 @@ and define_parameter = fun parama paramb ->
     let check_int f =
       let i =
 	match idb with
-	  B.MetaExprVal (e, _, _) ->
+	  B.MetaExprVal (e, _, _, _) ->
 	    begin
 	      match B.unwrap_expr e with
 		B.Constant (B.Int (i, _)) -> Some i
@@ -4920,7 +4868,7 @@ and define_parameter = fun parama paramb ->
     | A.CstrExpr e ->
 	begin
 	  match idb with
-	    B.MetaExprVal (e', _, _) ->
+	    B.MetaExprVal (e', _, _, _) ->
 	      expression e e' >>= (fun _ _ -> return ((), ()))
 	  | _ ->
 	      match A.string_of_expression e with
@@ -4931,7 +4879,7 @@ and define_parameter = fun parama paramb ->
     | A.CstrType ty ->
 	begin
 	  match idb with
-	    B.MetaTypeVal ty' ->
+	    B.MetaTypeVal(ty',_) ->
 	      fullType ty ty' >>= (fun _ _ -> return ((), ()))
 	  | _ -> fail
 	end in
@@ -4997,7 +4945,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
               (* DEAD CODE NOW ? only useful in -no_cocci_vs_c_3 ?
                  if mcode_contain_plus (mcodekind mcode)
                  then
-                 let fake_info = Ast_c.fakeInfo() in
+                 let fake_info = Ast_c.fakeAfterInfo() in
                  distrf distrf_node (mcodekind mcode)
                  (F.EndStatement (Some fake_info))
                  else return unwrap_node
@@ -5073,7 +5021,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
 	  match_len stb leninfo
 	    (fun _ ->
 	      let max_min _ = Lib_parsing_c.ii_of_stmtseqlist stb in
-	      let mv = Ast_c.MetaStmtListVal(stb,Ast_c.WITH_TYPES) in
+	      let mv = Ast_c.MetaStmtListVal(stb,stb,Ast_c.WITH_TYPES) in
 	      X.check_constraints (A.unwrap_mcode ida) mv cstr
 		(fun () ->
 		  X.envf keep inherited
@@ -5194,7 +5142,6 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
                   f_type = (retb, (paramsb, (isvaargs, iidotsb)));
                   f_storage = stob;
 		  f_constr_inherited = constr_inh;
-                  f_attr = attrs;
                   f_endattr = endattrs;
                   f_body = body;
                   f_old_c_style = oldstyle;
@@ -5204,7 +5151,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
       if oldstyle <> None
       then pr2 "OLD STYLE DECL NOT WELL SUPPORTED";
 
-      let (stoa,tya,inla,attras) = get_fninfo fninfoa in
+      let (stoa,tya,inla) = get_fninfo fninfoa in
 
       (match ii with
       | ioparenb::icparenb::iifakestart::iistob ->
@@ -5233,7 +5180,6 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
             inla (stob, iistob) >>= (fun inla (stob, iistob) ->
           storage_optional_allminus allminus
             stoa (stob, iistob) >>= (fun stoa (stob, iistob) ->
-          attribute_list allminus attras attrs >>= (fun attras attrs ->
           attribute_list allminus endattras endattrs >>= (fun endattras endattrs ->
               (
                 if isvaargs
@@ -5248,7 +5194,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
 
            fullType_optional_allminus allminus tya retb >>= (fun tya retb ->
 
-             let fninfoa = put_fninfo stoa tya inla attras in
+             let fninfoa = put_fninfo stoa tya inla in
 
              return (
                A.FunHeader(mckstart,allminus,fninfoa,ida,oparen,
@@ -5257,14 +5203,13 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
                              f_type = (retb, (paramsb, (isvaargs, iidotsb)));
                              f_storage = stob;
 			     f_constr_inherited = constr_inh;
-                             f_attr = attrs;
                              f_endattr = endattrs;
                              f_body = body;
                              f_old_c_style = oldstyle; (* TODO *)
                            },
                            ioparenb::icparenb::iifakestart::iidotdotb@iistob)
                 )
-              )))))))))))
+              ))))))))))
       | _ -> raise (Impossible 49)
       )
 
@@ -5687,6 +5632,9 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
   | _,
     (F.MacroStmt (_, _)| F.DefineDoWhileZeroHeader _| F.EndNode|F.TopNode)
       -> fail
+
+  | _, F.DefineAttr eb  -> fail (* not supported in SmPL *)
+
   | _,
     (F.Label (_, _, _)|F.Break (_, _, _)|F.Continue (_, _)|F.Default (_, _)|
     F.Case (_, _)|F.Include _|F.Goto _|F.ExprStatement _|F.Exec _|

@@ -61,7 +61,8 @@ replacements with certainty.  Anyway, iteration doesn't seem to be needed
 on - code for the moment.  Although it may be confusing that there can be
 iterated addition of code before context code where the context code is
 immediately followed by removed code. *)
-and adjacency = ALLMINUS | ADJ of int
+and adj = { counter : int; mutable ender : bool; }
+and adjacency = ALLMINUS | ADJ of adj
 and mcodekind =
     MINUS       of pos * int list * adjacency * anything replacement
   | CONTEXT     of pos * anything befaft
@@ -195,7 +196,7 @@ and base_expression =
 	              string mcode (* ] *)
   | RecordAccess   of expression * string mcode (* . *) * ident
   | RecordPtAccess of expression * string mcode (* -> *) * ident
-  | Cast           of string mcode (* ( *) * fullType * attr list *
+  | Cast           of string mcode (* ( *) * fullType *
                       string mcode (* ) *) * expression
   | SizeOfExpr     of string mcode (* sizeof *) * expression
   | SizeOfType     of string mcode (* sizeof *) * string mcode (* ( *) *
@@ -339,8 +340,7 @@ and isWchar = IsWchar | IsUchar | Isuchar | Isu8char | IsChar
 (* Types *)
 
 and base_fullType =
-    Type            of bool (* true if all minus *) *
-	               const_vol mcode list * typeC
+    Type            of bool (* true if all minus *) * cvattr list * typeC * cvattr list
   | AsType          of fullType * fullType (* as type, always metavar *)
   | DisjType        of fullType list
   | ConjType        of fullType list
@@ -397,23 +397,23 @@ and const_vol = Const | Volatile
    split out into multiple declarations of a single variable each. *)
 
 and base_declaration =
-  | Init of storage mcode option * fullType * attr list * ident *
+  | Init of storage mcode option * fullType * ident *
         attr list * string mcode (*=*) * initialiser * string mcode (*;*)
-  | UnInit of storage mcode option * fullType * attr list * ident *
+  | UnInit of storage mcode option * fullType * ident *
 	attr list * string mcode (* ; *)
   | FunProto of
-	fninfo list * attr list * ident (* name *) *
+	fninfo list * ident (* name *) *
 	string mcode (* ( *) * parameter_list *
 	(string mcode (* , *) * string mcode (* ...... *) ) option *
 	string mcode (* ) *) * string mcode (* ; *)
-  | TyDecl of fullType * attr list * string mcode (* ; *)
-  | MacroDecl of storage mcode option *
+  | TyDecl of fullType * string mcode (* ; *)
+  | MacroDecl of storage mcode option * attr list *
 	ident (* name *) * string mcode (* ( *) *
         expression dots * string mcode (* ) *) *
         attr list * string mcode (* ; *)
-  | MacroDeclInit of storage mcode option *
+  | MacroDeclInit of storage mcode option * attr list *
 	ident (* name *) * string mcode (* ( *) *
-        expression dots * string mcode (* ) *) * string mcode (*=*) *
+        expression dots * string mcode (* ) *) * attr list * string mcode (*=*) *
         initialiser * string mcode (* ; *)
   | Typedef of string mcode (*typedef*) * fullType *
                typeC (* either TypeName or metavar *) * string mcode (*;*)
@@ -499,7 +499,7 @@ and initialiser = base_initialiser wrap
 (* Parameter *)
 
 and base_parameterTypeDef =
-    Param         of fullType * attr list * ident option * attr list
+    Param         of fullType * ident option * attr list
 
   | MetaParam     of meta_name mcode * constraints * keep_binding * inherited
   | MetaParamList of meta_name mcode * listlen * constraints * keep_binding *
@@ -634,7 +634,10 @@ and fninfo =
     FStorage of storage mcode
   | FType of fullType
   | FInline of string mcode
-  | FAttr of attr
+
+and cvattr =
+    CV of const_vol mcode
+  | Attr of attr
 
 and base_attr =
     Attribute of attr_arg
@@ -1115,8 +1118,9 @@ let string_of_baseType = function
   | BoolType -> "bool"
   | Unknown -> "unknown"
 
-let string_of_const_vol cv = String.concat " "
-  (List.map (function Const -> "const" | Volatile -> "volatile") cv)
+let string_of_const_vol = function
+    Const -> "const"
+  | Volatile -> "volatile"
 
 let string_of_meta_name (_, name) = name
 
@@ -1178,9 +1182,15 @@ let rec string_of_typeC ty =
   | MetaType (m, _, _, _) -> string_of_meta_name (unwrap_mcode m) ^ " "
 and string_of_fullType ty =
   match unwrap ty with
-    Type (_, [], ty') -> string_of_typeC ty'
-  | Type (_, const_vol, ty') ->
-      string_of_const_vol (List.map unwrap_mcode const_vol) ^ " " ^ string_of_typeC ty'
+    Type (_, cvbefore, ty', cvafter) ->
+      let do_cvattr = function
+	  CV cv -> string_of_const_vol (unwrap_mcode cv)
+	| Attr attr -> "TODO: attrs" in
+      (String.concat " " (List.map do_cvattr cvbefore)) ^
+      (if cvbefore = [] then "" else " ") ^
+      (string_of_typeC ty') ^
+      (if cvbefore = [] then "" else " ") ^
+      (String.concat " " (List.map do_cvattr cvafter))
   | AsType (ty', _) -> string_of_fullType ty'
   | DisjType l -> String.concat "|" (List.map string_of_fullType l)
   | ConjType l -> String.concat "&" (List.map string_of_fullType l)
@@ -1188,7 +1198,7 @@ and string_of_fullType ty =
 
 let typeC_of_fullType_opt ty =
   match unwrap ty with
-    Type (_, [], ty') -> Some ty'
+    Type (_, [], ty', []) -> Some ty'
   | _ -> None
 
 let ident_of_expression_opt expression =
@@ -1222,7 +1232,7 @@ let empty_transformer = {
 let rec fullType_map tr ty =
   rewrap ty begin
     match unwrap ty with
-      Type (a, b, ty') -> Type (a, b, typeC_map tr ty')
+      Type (a, b, ty', c) -> Type (a, b, typeC_map tr ty', c)
     | AsType (ty0, ty1) ->
         AsType (fullType_map tr ty0, fullType_map tr ty1)
     | DisjType l -> DisjType (List.map (fullType_map tr) l)
@@ -1288,7 +1298,7 @@ and typeC_map tr ty =
 
 let rec fullType_fold tr ty v =
   match unwrap ty with
-    Type (_, _, ty') -> typeC_fold tr ty' v
+    Type (_, _, ty', _) -> typeC_fold tr ty' v
   | AsType (ty0, ty1) ->
       let v' = fullType_fold tr ty0 v in
       fullType_fold tr ty1 v'

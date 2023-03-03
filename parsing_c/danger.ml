@@ -19,11 +19,11 @@ let undanger = update_danger nodanger
 
 let undanger_type = function
     (* undanger the right bits *)
-    (tq,(Ast_c.Array (sz,ty),ii)) ->
+    (tq,attr,(Ast_c.Array (sz,ty),ii)) ->
       List.iter (Visitor_c.vk_info undanger) ii;
       Common.do_option (Visitor_c.vk_expr undanger) sz
-  | (tq,(Ast_c.Pointer _,ii)) -> List.iter (Visitor_c.vk_info undanger) ii
-  | (tq,(Ast_c.FunctionType(ret,(params,(dots,dotsii))),ii)) ->
+  | (tq,attr,(Ast_c.Pointer _,ii)) -> List.iter (Visitor_c.vk_info undanger) ii
+  | (tq,attr,(Ast_c.FunctionType(ret,(params,(dots,dotsii))),ii)) ->
       List.iter (Visitor_c.vk_info undanger) ii;
       List.iter (Visitor_c.vk_info undanger) dotsii;
       Visitor_c.vk_param_list undanger params
@@ -46,12 +46,13 @@ let undanger_onedecl (onedecl,_ii) =
 
 let undanger_fieldkind (fieldkind,_ii) =
   match fieldkind with
-    Ast_c.Simple(None,_) | Ast_c.BitField(None,_,_,_) ->
+    Ast_c.Simple(None,_,_) | Ast_c.BitField(None,_,_,_) ->
       (* no name implies nothing to do *)
       ()
-  | Ast_c.Simple(Some name,ft) ->
+  | Ast_c.Simple(Some name,ft,attrs) ->
       Visitor_c.vk_name undanger name;
-      undanger_type ft
+      undanger_type ft;
+      attrs +> List.iter (Visitor_c.vk_attribute undanger)
   | Ast_c.BitField(Some name,ft,ii,ce) ->
       Visitor_c.vk_name undanger name;
       undanger_type ft;

@@ -138,7 +138,7 @@ let rec left_expression e =
   | Ast0.ArrayAccess(exp1,lb,exp2,rb) -> left_expression exp1
   | Ast0.RecordAccess(exp,pt,field) -> left_expression exp
   | Ast0.RecordPtAccess(exp,ar,field) -> left_expression exp
-  | Ast0.Cast(lp,ty,attr,rp,exp) -> modif_before_mcode lp
+  | Ast0.Cast(lp,ty,rp,exp) -> modif_before_mcode lp
   | Ast0.SizeOfExpr(szf,exp) -> modif_before_mcode szf
   | Ast0.SizeOfType(szf,lp,ty,rp) -> modif_before_mcode szf
   | Ast0.Delete(dlt,exp) -> modif_before_mcode dlt
@@ -161,10 +161,26 @@ let rec left_expression e =
 (* --------------------------------------------------------------------- *)
 (* Types *)
 
+and left_attr_arg a =
+  modif_before a ||
+  match Ast0.unwrap a with
+    Ast0.MacroAttr(arg) -> modif_before_mcode arg
+  | Ast0.MacroAttrArgs(nm,lp,exps,rp) -> modif_before_mcode nm
+  | Ast0.MetaAttr(nm,x,y) -> modif_before_mcode nm
+
+and left_attr a =
+  modif_before a ||
+  match Ast0.unwrap a with
+    Ast0.Attribute(arg) -> left_attr_arg arg
+  | Ast0.GccAttribute(attr,lp1,lp2,exps,rp2,rp1) ->
+      modif_before_mcode attr
+
 and left_typeC t =
   modif_before t ||
   match Ast0.unwrap t with
-    Ast0.ConstVol(cv,ty) -> modif_before_mcode (List.hd cv)
+    Ast0.ConstVol([],ty,cvafter) -> left_typeC ty
+  | Ast0.ConstVol((Ast0.CV cv)::_,ty,_) -> modif_before_mcode cv
+  | Ast0.ConstVol((Ast0.Attr attr)::_,ty,_) -> left_attr attr
   | Ast0.BaseType(ty,strings) -> modif_before_mcode (List.hd strings)
   | Ast0.Signed(sgn,ty) -> modif_before_mcode sgn
   | Ast0.Pointer(ty,star) -> left_typeC ty
@@ -196,19 +212,23 @@ and left_declaration d =
   modif_before d ||
   match Ast0.unwrap d with
     Ast0.MetaDecl(name,_,_) -> modif_before_mcode name
-  | Ast0.Init(Some stg,ty,midattr,id,endattr,eq,ini,sem) -> modif_before_mcode stg
-  | Ast0.Init(None,ty,midattr,id,endattr,eq,ini,sem) -> left_typeC ty
-  | Ast0.UnInit(Some stg,ty,midattr,id,endattr,sem) -> modif_before_mcode stg
-  | Ast0.UnInit(None,ty,midattr,id,endattr,sem) -> left_typeC ty
-  | Ast0.FunProto(fninfo,attr,name,lp1,params,va,rp1,sem) ->
+  | Ast0.Init(Some stg,ty,id,endattr,eq,ini,sem) -> modif_before_mcode stg
+  | Ast0.Init(None,ty,id,endattr,eq,ini,sem) -> left_typeC ty
+  | Ast0.UnInit(Some stg,ty,id,endattr,sem) -> modif_before_mcode stg
+  | Ast0.UnInit(None,ty,id,endattr,sem) -> left_typeC ty
+  | Ast0.FunProto(fninfo,name,lp1,params,va,rp1,sem) ->
       (* should not be nested in anything anyway *)
       false
-  | Ast0.MacroDecl(Some stg,name,lp,args,rp,attr,sem) -> modif_before_mcode stg
-  | Ast0.MacroDecl(None,name,lp,args,rp,attr,sem) -> left_ident name
-  | Ast0.MacroDeclInit(Some stg,name,lp,args,rp,eq,ini,sem) ->
+  | Ast0.MacroDecl(Some stg,preattr,name,lp,args,rp,attr,sem) -> modif_before_mcode stg
+  | Ast0.MacroDecl(None,[],name,lp,args,rp,attr,sem) -> left_ident name
+  | Ast0.MacroDecl(None,preattr::_,name,lp,args,rp,attr,sem) ->
+      left_attr preattr
+  | Ast0.MacroDeclInit(Some stg,preattr,name,lp,args,rp,attr,eq,ini,sem) ->
       modif_before_mcode stg
-  | Ast0.MacroDeclInit(None,name,lp,args,rp,eq,ini,sem) -> left_ident name
-  | Ast0.TyDecl(ty,attr,sem) -> left_typeC ty
+  | Ast0.MacroDeclInit(None,[],name,lp,args,rp,attr,eq,ini,sem) -> left_ident name
+  | Ast0.MacroDeclInit(None,preattr::_,name,lp,args,rp,attr,eq,ini,sem) ->
+      left_attr preattr
+  | Ast0.TyDecl(ty,sem) -> left_typeC ty
   | Ast0.Typedef(stg,ty,id,sem) -> modif_before_mcode stg
   | Ast0.DisjDecl(_,decls,_,_) -> List.exists left_declaration decls
   | Ast0.ConjDecl(_,decls,_,_) -> List.exists left_declaration decls
@@ -219,12 +239,12 @@ and right_declaration d =
   modif_before d ||
   match Ast0.unwrap d with
     Ast0.MetaDecl(name,_,_) -> modif_before_mcode name
-  | Ast0.Init(_,ty,midattr,id,eq,ini,endattr,sem) -> modif_after_mcode sem
-  | Ast0.UnInit(_,ty,midattr,id,endattr,sem) -> modif_after_mcode sem
-  | Ast0.FunProto(fninfo,attr,name,lp1,params,va,rp1,sem) -> modif_after_mcode sem
-  | Ast0.MacroDecl(_,name,lp,args,rp,attr,sem) -> modif_after_mcode sem
-  | Ast0.MacroDeclInit(_,name,lp,args,rp,eq,ini,sem) -> modif_after_mcode sem
-  | Ast0.TyDecl(ty,attr,sem) -> modif_after_mcode sem
+  | Ast0.Init(_,ty,id,eq,ini,endattr,sem) -> modif_after_mcode sem
+  | Ast0.UnInit(_,ty,id,endattr,sem) -> modif_after_mcode sem
+  | Ast0.FunProto(fninfo,name,lp1,params,va,rp1,sem) -> modif_after_mcode sem
+  | Ast0.MacroDecl(_,preattr,name,lp,args,rp,attr,sem) -> modif_after_mcode sem
+  | Ast0.MacroDeclInit(_,preattr,name,lp,args,rp,attr,eq,ini,sem) -> modif_after_mcode sem
+  | Ast0.TyDecl(ty,sem) -> modif_after_mcode sem
   | Ast0.Typedef(stg,ty,id,sem) -> modif_after_mcode sem
   | Ast0.DisjDecl(_,decls,_,_) -> List.exists right_declaration decls
   | Ast0.ConjDecl(_,decls,_,_) -> List.exists right_declaration decls

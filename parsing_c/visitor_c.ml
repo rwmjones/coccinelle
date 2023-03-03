@@ -240,7 +240,6 @@ type visitor_c =
    ktype:      (fullType    -> unit) * visitor_c -> fullType    -> unit;
 
    kdecl:      (declaration -> unit) * visitor_c -> declaration -> unit;
-   konedecl:   (onedecl -> unit)      * visitor_c -> onedecl -> unit;
    konedecl_opt: bool -> (onedecl -> unit) * visitor_c -> onedecl -> unit;
    kparam:  (parameterType -> unit)      * visitor_c -> parameterType -> unit;
    kdef:       (definition  -> unit) * visitor_c -> definition  -> unit;
@@ -273,7 +272,6 @@ let default_visitor_c =
     kstatement      = (fun (k,_) st -> k st);
     ktype           = (fun (k,_) t  -> k t);
     kdecl           = (fun (k,_) d  -> k d);
-    konedecl        = (fun (k,_) d  -> k d);
     konedecl_opt    = (fun _ (k,_) d  -> k d);
     kparam          = (fun (k,_) d  -> k d);
     kdef            = (fun (k,_) d  -> k d);
@@ -326,9 +324,8 @@ let rec vk_expr = fun bigf expr ->
 
     | SizeOfExpr  (e) -> exprf e
     | SizeOfType  (t) -> vk_type bigf t
-    | Cast    (t, a, e) ->
+    | Cast    (t, e) ->
         vk_type bigf t;
-        a +> List.iter (vk_attribute bigf);
         exprf e
 
     (* old: | StatementExpr (((declxs, statxs), is)), is2 ->
@@ -489,11 +486,12 @@ and vk_type = fun bigf t ->
 
   let rec typef x = bigf.ktype (k, bigf) x
   and k t =
-    let (q, t) = t in
+    let (q, a, t) = t in
     let (unwrap_q, iiq) = q in
     let (unwrap_t, iit) = t in
     iif iiq;
     iif iit;
+    a +> List.iter (vk_attribute bigf);
     match unwrap_t with
     | NoType -> ()
     | BaseType _ -> ()
@@ -574,13 +572,16 @@ and vk_decl = fun bigf d ->
         iif ii;
         vk_onedecl bigf x
       );
-    | MacroDecl ((_stob, s, args, attrs, ptvg),ii) ->
+    | MacroDecl ((_stob, preattrs, s, args, attrs, ptvg),ii) ->
         iif ii;
-        attrs +> List.iter (vk_attribute bigf);
-        vk_argument_list bigf args
-    | MacroDeclInit ((_stob, s, args, ini),ii) ->
-        iif ii;
+        preattrs +> List.iter (vk_attribute bigf);
         vk_argument_list bigf args;
+        attrs +> List.iter (vk_attribute bigf)
+    | MacroDeclInit ((_stob, preattrs, s, args, attrs, ini),ii) ->
+        iif ii;
+        preattrs +> List.iter (vk_attribute bigf);
+        vk_argument_list bigf args;
+        attrs +> List.iter (vk_attribute bigf);
 	vk_ini bigf ini
   in f (k, bigf) d
 
@@ -598,13 +599,11 @@ and vk_onedecl_opt process_type = fun bigf onedecl ->
       v_type_bis = tbis;
       v_storage = _sto;
       v_attr = attrs;
-      v_midattr = midattrs;
       v_endattr = endattrs})  ->
 
     (if process_type then vk_type bigf t);
     (* don't go in tbis *)
     attrs +> List.iter (vk_attribute bigf);
-    midattrs +> List.iter (vk_attribute bigf);
     var +> Common.do_option (fun (name, iniopt) ->
       vk_name bigf name;
       (match iniopt with
@@ -625,7 +624,7 @@ and vk_ini = fun bigf ini ->
     iif iini;
     match ini with
     | InitExpr e -> vk_expr bigf e
-    | InitList initxs ->
+    | InitList initxs | InitListNoBrace initxs ->
         initxs +> List.iter (fun (ini, ii) ->
           inif ini;
           iif ii;
@@ -700,9 +699,10 @@ and vk_struct_fieldkinds = fun bigf onefield_multivars ->
   onefield_multivars +> List.iter (fun (field, iicomma) ->
     iif iicomma;
     match field with
-    | Simple (nameopt, t) ->
+    | Simple (nameopt, t, attrs) ->
         Common.do_option (vk_name bigf) nameopt;
         vk_type bigf t;
+	attrs +> List.iter (vk_attribute bigf)
     | BitField (nameopt, t, info, expr) ->
         Common.do_option (vk_name bigf) nameopt;
         vk_info bigf info;
@@ -739,14 +739,12 @@ and vk_def = fun bigf d ->
        f_storage = sto;
        f_constr_inherited = constr_inh;
        f_body = statxs;
-       f_attr = attrs;
        f_endattr = endattrs;
        f_old_c_style = oldstyle;
       }, ii
         ->
         iif ii;
         iif iib;
-        attrs +> List.iter (vk_attribute bigf);
         endattrs +> List.iter (vk_attribute bigf);
         vk_type bigf returnt;
         vk_name bigf name;
@@ -926,6 +924,7 @@ and vk_define_val bigf defval =
       vk_ii bigf ii
   | DefineFunction def -> vk_def bigf def
   | DefineType ty -> vk_type bigf ty
+  | DefineAttr a -> a +> List.iter (vk_attribute bigf)
   | DefineText (s, ii) -> vk_ii bigf ii
   | DefineEmpty -> ()
   | DefineInit ini -> vk_ini bigf ini
@@ -1028,7 +1027,8 @@ and vk_node = fun bigf node ->
     | F.CaseNode i -> ()
 
     | F.DefineExpr e  -> vk_expr bigf e
-    | F.DefineType ft  -> vk_type bigf ft
+    | F.DefineType ft -> vk_type bigf ft
+    | F.DefineAttr a  -> a +> List.iter (vk_attribute bigf)
     | F.DefineHeader ((s,ii), (defkind))  ->
         iif ii;
         vk_define_kind bigf defkind;
@@ -1300,10 +1300,9 @@ let rec vk_expr_s = fun bigf expr ->
 
       | SizeOfExpr  (e) -> SizeOfExpr (exprf e)
       | SizeOfType  (t) -> SizeOfType (vk_type_s bigf t)
-      | Cast    (t, a, e)  ->
+      | Cast    (t, e)  ->
           Cast
             (vk_type_s bigf t,
-             a +> List.map (vk_attribute_s bigf),
              exprf e)
 
       | StatementExpr (statxs, is) ->
@@ -1529,11 +1528,12 @@ and vk_type_s = fun bigf t ->
   let rec typef t = bigf.ktype_s (k,bigf) t
   and iif ii = vk_ii_s bigf ii
   and k t =
-    let (q, t) = t in
+    let (q, a, t) = t in
     let (unwrap_q, iiq) = q in
     (* strip_info_visitor needs iiq to be processed before iit *)
     let iif_iiq = iif iiq in
     let q' = unwrap_q in
+    let a' = a +> List.map (vk_attribute_s bigf) in
     let (unwrap_t, iit) = t in
     let t' =
       match unwrap_t with
@@ -1547,7 +1547,7 @@ and vk_type_s = fun bigf t ->
           FunctionType(typef returnt,vk_paramst_s bigf paramst)
 
       | EnumDef  (sen, baset, enumt) ->
-          EnumDef (sen,
+          EnumDef (vk_type_s bigf sen,
 		   fmap (function baset -> baset) baset,
 		   vk_enum_fields_s bigf enumt)
       | StructUnion (sopt, su, base_classes, fields) ->
@@ -1571,6 +1571,7 @@ and vk_type_s = fun bigf t ->
 			 vk_argument_s bigf e, iif ii))
     in
     (q', iif_iiq),
+    a',
     (t', iif iit)
 
 
@@ -1611,18 +1612,23 @@ and vk_decl_s = fun bigf d ->
     | DeclList (xs, ii) ->
         DeclList (List.map (fun (x,ii) -> (vk_onedecl_s bigf x, iif ii)) xs,
 		  iif ii)
-    | MacroDecl ((stob, s, args, attrs, ptvg),ii) ->
+    | MacroDecl ((stob, preattrs, s, args, attrs, ptvg),ii) ->
         MacroDecl
-          ((stob, s,
-           args +> List.map (fun (e,ii) -> vk_argument_s bigf e, iif ii),
-           attrs +> List.map (vk_attribute_s bigf),
-           ptvg),
+          ((stob,
+            preattrs +> List.map (vk_attribute_s bigf),
+	    s,
+            args +> List.map (fun (e,ii) -> vk_argument_s bigf e, iif ii),
+            attrs +> List.map (vk_attribute_s bigf),
+            ptvg),
           iif ii)
-    | MacroDeclInit ((stob, s, args, ini),ii) ->
+    | MacroDeclInit ((stob, preattrs, s, args, attrs, ini),ii) ->
         MacroDeclInit
-          ((stob, s,
-           args +> List.map (fun (e,ii) -> vk_argument_s bigf e, iif ii),
-	   vk_ini_s bigf ini),
+          ((stob,
+            preattrs +> List.map (vk_attribute_s bigf),
+	    s,
+            args +> List.map (fun (e,ii) -> vk_argument_s bigf e, iif ii),
+            attrs +> List.map (vk_attribute_s bigf),
+	    vk_ini_s bigf ini),
           iif ii)
 
   in f (k, bigf) d
@@ -1633,7 +1639,6 @@ and vk_onedecl_opt_s process_type bigf {v_namei = var;
             v_storage = sto;
             v_local= local;
             v_attr = attrs;
-            v_midattr = midattrs;
             v_endattr = endattrs} =
   let iif ii = vk_ii_s bigf ii in
     {v_namei =
@@ -1654,7 +1659,6 @@ and vk_onedecl_opt_s process_type bigf {v_namei = var;
      v_storage = sto;
      v_local = local;
      v_attr = attrs +> List.map (vk_attribute_s bigf);
-     v_midattr = midattrs +> List.map (vk_attribute_s bigf);
      v_endattr = endattrs +> List.map (vk_attribute_s bigf);
     }
 
@@ -1672,6 +1676,10 @@ and vk_ini_s = fun bigf ini ->
       | InitExpr e -> InitExpr (vk_expr_s bigf e)
       | InitList initxs ->
           InitList (initxs +> List.map (fun (ini, ii) ->
+            inif ini, vk_ii_s bigf ii)
+          )
+      | InitListNoBrace initxs ->
+          InitListNoBrace (initxs +> List.map (fun (ini, ii) ->
             inif ini, vk_ii_s bigf ii)
           )
 
@@ -1708,9 +1716,10 @@ and vk_struct_fieldkinds_s = fun bigf onefield_multivars ->
 
   onefield_multivars +> List.map (fun (field, iicomma) ->
     (match field with
-    | Simple (nameopt, t) ->
+    | Simple (nameopt, t, attrs) ->
         Simple (Common.map_option (vk_name_s bigf) nameopt,
-               vk_type_s bigf t)
+		vk_type_s bigf t,
+		attrs +> List.map (vk_attribute_s bigf))
     | BitField (nameopt, t, info, expr) ->
         BitField (Common.map_option (vk_name_s bigf) nameopt,
                  vk_type_s bigf t,
@@ -1773,7 +1782,6 @@ and vk_def_s = fun bigf d ->
        f_storage = sto;
        f_constr_inherited = constr_inh;
        f_body = statxs;
-       f_attr = attrs;
        f_endattr = endattrs;
        f_old_c_style = oldstyle;
       }, ii
@@ -1787,8 +1795,6 @@ and vk_def_s = fun bigf d ->
               vk_expr_s bigf elem, iif iicomma);
          f_body =
             vk_statement_sequencable_list_s bigf statxs;
-         f_attr =
-            attrs +> List.map (vk_attribute_s bigf);
          f_endattr =
             endattrs +> List.map (vk_attribute_s bigf);
          f_old_c_style =
@@ -1966,6 +1972,8 @@ and vk_define_val_s = fun bigf x ->
         DefineDoWhileZero ((st',e'), iif ii)
     | DefineFunction def -> DefineFunction (vk_def_s bigf def)
     | DefineType ty -> DefineType (vk_type_s bigf ty)
+    | DefineAttr a ->
+	DefineAttr (a +> List.map (vk_attribute_s bigf))
     | DefineText (s, ii) -> DefineText (s, iif ii)
     | DefineEmpty -> DefineEmpty
     | DefineInit ini -> DefineInit (vk_ini_s bigf ini)
@@ -2083,6 +2091,8 @@ and vk_node_s = fun bigf node ->
 
     | F.DefineExpr e -> F.DefineExpr (vk_expr_s bigf e)
     | F.DefineType ft -> F.DefineType (vk_type_s bigf ft)
+    | F.DefineAttr a ->
+	F.DefineAttr (a +> List.map (vk_attribute_s bigf))
     | F.DefineDoWhileZeroHeader ((),ii) ->
         F.DefineDoWhileZeroHeader ((),iif ii)
     | F.DefineInit i -> F.DefineInit (vk_ini_s bigf i)
@@ -2163,14 +2173,10 @@ and vk_param_s = fun bigf param ->
     {p_namei = swrapopt;
      p_register = (b, iib);
      p_type=ft;
-     p_attr = attrs;
-     p_midattr = midattrs;
      p_endattr = endattrs} = param in
   { p_namei = swrapopt +> Common.map_option (vk_name_s bigf);
     p_register = (b, iif iib);
     p_type = vk_type_s bigf ft;
-    p_attr = attrs +> List.map (vk_attribute_s bigf);
-    p_midattr = midattrs +> List.map (vk_attribute_s bigf);
     p_endattr = endattrs +> List.map (vk_attribute_s bigf);
   }
 

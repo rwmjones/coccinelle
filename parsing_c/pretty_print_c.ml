@@ -27,7 +27,7 @@ let pr2, pr2_once = Common.mk_pr2_wrappers Flag_parsing_c.verbose_unparsing
 (* Types *)
 (*****************************************************************************)
 
-type type_with_ident = Ast_c.fullType -> (unit -> unit) -> (unit -> unit) -> unit
+type type_with_ident = Ast_c.fullType -> (unit -> unit) -> unit
 type type_with_ident_rest = Ast_c.fullType -> (unit -> unit) -> unit
 
 type 'a printer = 'a -> unit
@@ -81,10 +81,10 @@ let mk_pretty_printers
  =
   let start_block () = pr_nl(); pr_indent() in
   let end_block   () = pr_unindent(); pr_nl() in
+  let pr_text s = pr_elem (Ast_c.fakeInfo Ast_c.After +> Ast_c.rewrap_str s) in
 (*
   let pr_nl_slash _ = (* multiline macro *)
-    let slash = (Ast_c.fakeInfo() +> Ast_c.rewrap_str " \\") in
-    pr_elem slash; pr_nl() in
+    pr_text " \\"; pr_nl() in
 *)
   let indent_if_needed st f =
     match Ast_c.unwrap_st st with
@@ -155,8 +155,8 @@ let mk_pretty_printers
 	pp_expression e
     | SizeOfType  (t),     [i1;i2;i3] ->
         pr_elem i1; pr_elem i2; pp_type t; pr_elem i3
-    | Cast    (t, a, e),   [i1;i2] ->
-        pr_elem i1; pp_type t; pp_attributes a;
+    | Cast    (t, e),   [i1;i2] ->
+        pr_elem i1; pp_type t;
         pr_elem i2; pp_expression e;
 
     | StatementExpr (statxs, [ii1;ii2]),  [i1;i2] ->
@@ -215,7 +215,7 @@ let mk_pretty_printers
     | CondExpr (_,_,_) | Sequence (_,_) | Assignment (_,_,_)
     | Postfix (_,_) | Infix (_,_) | Unary (_,_) | Binary (_,_,_)
     | ArrayAccess (_,_) | RecordAccess (_,_) | RecordPtAccess (_,_)
-    | SizeOfExpr (_) | SizeOfType (_) | Cast (_,_,_)
+    | SizeOfExpr (_) | SizeOfType (_) | Cast (_,_)
     | StatementExpr (_) | Constructor _
     | ParenExpr (_) | New (_) | Delete (_,_)
     | Defined (_)),_ -> raise (Impossible 95)
@@ -223,7 +223,7 @@ let mk_pretty_printers
 
     if !Flag_parsing_c.pretty_print_type_info
     then begin
-      pr_elem (Ast_c.fakeInfo() +> Ast_c.rewrap_str "/*");
+      pr_text "/*";
       !typ +>
       (fun (ty,_test) -> ty +>
 	Common.do_option
@@ -231,8 +231,8 @@ let mk_pretty_printers
 	    let s = match l with
 	      Ast_c.LocalVar _ -> ", local"
 	    | _ -> "" in
-	    pr_elem (Ast_c.fakeInfo() +> Ast_c.rewrap_str s)));
-      pr_elem (Ast_c.fakeInfo() +> Ast_c.rewrap_str "*/");
+	    pr_text s));
+      pr_text "*/"
     end
 
   and pr_assignOp (_,ii) =
@@ -406,11 +406,7 @@ and pp_string_format (e,ii) =
         pr_elem i1; pr_space();
         pr_elem i2;
 
-        es +> List.iter (fun (e, opt) ->
-          assert (List.length opt <= 1);
-          opt +> List.iter pr_elem;
-          pp_argument e;
-        );
+	pp_arg_list es;
 
         pr_elem i3;
         indent_if_needed st (function _ -> pp_statement st);
@@ -561,44 +557,80 @@ and pp_string_format (e,ii) =
 *)
   and (pp_type_with_ident:
 	 (unit -> unit) option -> (storage * il) option ->
-	   fullType -> (unit -> unit) option -> attribute list ->
-	   attribute list ->  unit) =
-    fun ident sto ft midattr attrs endattrs ->
-      pp_base_type ft  sto;
-      Common.do_option (fun f -> f()) midattr;
-      (match (ident, Ast_c.unwrap_typeC ft) with
-	(Some _,_) | (_,Pointer _) -> pr_space()
-      |	_ -> ());
-      pp_type_with_ident_rest ident ft attrs endattrs
+	   fullType -> attribute list ->  unit) =
+    fun ident sto ft endattrs ->
+      pp_base_type ft sto;
+      let hastype =
+	match (Ast_c.unwrap_typeC ft,sto) with
+	  (NoType,(None|Some((NoSto,false),[]))) ->
+	    false
+	| (FunctionType((_,_,(NoType,_)),_),
+	   (None|Some((NoSto,false),[]))) ->
+	    false
+	| (FunctionType((_,_,(_,[ity])),_),
+	   (None|Some((NoSto,false),[]))) ->
+	    str_of_info ity <> ""
+	| _ -> true in
+      (if hastype
+      then
+	if ident <> None
+	then pr_space()
+	else
+	  let rec ptrfront ft =
+	    match Ast_c.unwrap_typeC ft with
+	      Pointer _ -> pr_space()
+	    | Array(_,t) -> ptrfront t
+	    | _ -> () (* doesn't start with * *) in
+	  ptrfront ft);
+      pp_type_with_ident_rest ident ft [] endattrs
 
 
   and (pp_base_type: fullType -> (storage * il) option -> unit) =
-    fun (qu, (ty, iity)) sto ->
-      let get_sto sto =
-        match sto with
-        | None -> [] | Some (s, iis) -> (*assert (List.length iis = 1);*) iis
-      in
-      let print_sto_qu (sto, (qu, iiqu)) =
-        let all_ii = get_sto sto @ iiqu in
-        all_ii
-          +> List.sort Ast_c.compare_pos
-          +> Common.print_between pr_space pr_elem
+    fun (qu, attr, (ty, iity)) sto ->
+      let ii_is_before =
+	if iity = []
+	then
+	  let iis =
+	    Lib_parsing_c.ii_of_type(nQ,[],(ty, iity)) in
+	  if iis = []
+	  then (fun ii -> true)
+	  else
+	    let ii0 = List.hd iis in
+	    (fun ii -> Ast_c.compare_pos ii ii0 < 0)
+	else
+	  let ii0 = List.hd iity in
+	  (fun ii -> Ast_c.compare_pos ii ii0 < 0) in
+      let get_aux_positions sto (qu, iiqu) attrs =
+	let sto_info =
+	  match sto with
+	    None -> []
+	  | Some (s,iis) ->
+	      List.map (fun i -> (i,fun _ -> pr_elem i)) iis in
+	let qu_info =
+	  List.map (fun i -> (i,fun _ -> pr_elem i)) iiqu in
+	let attr_info =
+	  List.map
+	    (function attr ->
+	      let iis = Lib_parsing_c.ii_of_attr attr in
+	      (List.hd iis, fun _ -> pp_attribute attr))
+	    attrs in
+	(* separate before type and after type *)
+	List.partition (fun (ii',fn) -> ii_is_before ii')
+	  (sto_info @ qu_info @ attr_info) in
 
-      in
-      let print_sto_qu_ty (sto, (qu, iiqu), iity) =
-        let all_ii = get_sto sto @ iiqu @ iity in
-        let all_ii2 = all_ii +> List.sort Ast_c.compare_pos in
+      let print_ii_list info =
+	List.sort (fun (i1,_) (i2,_) -> Ast_c.compare_pos i1 i2) info +>
+	Common.print_between pr_space (fun (_,pr) -> pr()) in
 
-        if all_ii <> all_ii2
-        then begin
-            (* TODO in fact for pointer, the qualifier is after the type
-             * cf -test strangeorder
-             *)
-          pr2 "STRANGEORDER";
-          all_ii2 +> Common.print_between pr_space pr_elem
-        end
-        else all_ii2 +> Common.print_between pr_space pr_elem
-      in
+      let print_sto_qu print_type =
+	let (beforeii,afterii) = get_aux_positions sto qu attr in
+	print_ii_list beforeii; print_type();
+	(if afterii <> [] then pr_space());
+	print_ii_list afterii in
+
+      let print_order_ty ii =
+	let ty = List.map (fun i -> (i,fun _ -> pr_elem i)) ii in
+	print_ii_list ty in
 
       match ty, iity with
       |	(NoType,_) -> ()
@@ -609,34 +641,32 @@ and pp_string_format (e,ii) =
           pp_base_type returnt sto
 
       | (StructUnion (su, sopt, base_classes, fields),iis) ->
-          print_sto_qu (sto, qu);
+          print_sto_qu
+	    (fun _ ->
+              (match sopt,iis with
+              | Some s , [su;id;dotdot;lb;rb] ->
+		  pr_elem su; pr_space(); pr_elem id; pr_space(); pr_elem dotdot;
+		  pp_list pp_base_class base_classes; pr_space(); pr_elem lb
+              | Some s , [su;id;lb;rb] ->
+		  pr_elem su; pr_space(); pr_elem id; pr_space(); pr_elem lb;
+              | None , [su;dotdot;lb;rb] ->
+		  pr_elem su; pr_space(); pr_elem dotdot; pr_space(); pr_elem lb;
+              | None, [su;lb;rb] ->
+		  pr_elem su; pr_space(); pr_elem lb;
+              | x -> raise (Impossible 101));
 
-          (match sopt,iis with
-          | Some s , [su;id;dotdot;lb;rb] ->
-              pr_elem su; pr_space(); pr_elem id; pr_space(); pr_elem dotdot;
-	      pp_list pp_base_class base_classes; pr_space(); pr_elem lb
-          | Some s , [su;id;lb;rb] ->
-              pr_elem su; pr_space(); pr_elem id; pr_space(); pr_elem lb;
-          | None , [su;dotdot;lb;rb] ->
-              pr_elem su; pr_space(); pr_elem dotdot; pr_space(); pr_elem lb;
-          | None, [su;lb;rb] ->
-              pr_elem su; pr_space(); pr_elem lb;
-          | x -> raise (Impossible 101)
-	  );
+              fields +> List.iter (fun x -> pr_nl(); pr_indent(); pp_field x);
+	      pr_nl();
 
-          fields +> List.iter (fun x -> pr_nl(); pr_indent(); pp_field x);
-	  pr_nl();
+              (match sopt,iis with
+              | Some s , [i1;i2;i3;i4;i5] -> pr_elem i5
+              | Some s , [i1;i2;i3;i4] ->    pr_elem i4
+              | None, [i1;i2;i3;i4] ->       pr_elem i4
+              | None, [i1;i2;i3] ->          pr_elem i3
+              | x -> raise (Impossible 102)))
 
-          (match sopt,iis with
-          | Some s , [i1;i2;i3;i4;i5] -> pr_elem i5
-          | Some s , [i1;i2;i3;i4] ->    pr_elem i4
-          | None, [i1;i2;i3;i4] ->       pr_elem i4
-          | None, [i1;i2;i3] ->          pr_elem i3
-          | x -> raise (Impossible 102)
-	  )
-
-      | (EnumDef  (enident, base, enumt), iis) ->
-	  pp_base_type (qu, snd enident) sto;
+      | (EnumDef  ((_qu,_attr,enident), base, enumt), iis) ->
+	  pp_base_type (qu, attr, enident) sto;
 
 	  let rest = 
 	    match (base, iis) with
@@ -646,6 +676,7 @@ and pp_string_format (e,ii) =
 
 	  (match rest with
 	    lb::rb::ii ->
+	      pr_space();
 	      pr_elem lb;
 	      enumt +> List.iter (fun ((name, eopt), iicomma) ->
 		assert (List.length iicomma <= 1);
@@ -662,59 +693,60 @@ and pp_string_format (e,ii) =
 	  |  _ -> raise (Impossible 1031))
 
       | (BaseType _, iis) ->
-          print_sto_qu_ty (sto, qu, iis);
+          print_sto_qu (fun _ -> print_order_ty iis)
 
       | (StructUnionName (s, structunion), iis) ->
           assert (List.length iis = 2);
-          print_sto_qu_ty (sto, qu, iis);
+          print_sto_qu (fun _ -> print_order_ty iis)
 
-      | (EnumName  (key, s), ii) ->
-          print_sto_qu_ty (sto, qu, ii)
+      | (EnumName  (key, s), iis) ->
+          print_sto_qu (fun _ -> print_order_ty iis)
   
       | (Decimal(l,p), [dec;lp;cm;rp]) ->
-	  (* hope that sto before qu is right... cf print_sto_qu_ty *)
-	  let stoqulp = get_sto sto @ (snd qu) @ [dec] in
-	  Common.print_between pr_space pr_elem stoqulp;
+          print_sto_qu (fun _ -> print_order_ty [dec]);
 	  pr_elem lp; pp_expression l; pr_elem cm;
 	  do_option pp_expression p; pr_elem rp
 
       | (TypeName (name,typ), noii) ->
           assert (noii = []);
           let (_s, iis) = get_s_and_info_of_name name in
-          print_sto_qu_ty (sto, qu, [iis]);
+          print_sto_qu
+	    (fun _ ->
+	      print_order_ty [iis];
 
-          if !Flag_parsing_c.pretty_print_typedef_value
-          then begin
-            pr_elem (Ast_c.fakeInfo() +> Ast_c.rewrap_str "{*");
-            typ +> Common.do_option (fun typ ->
-                pp_type typ;
-            );
-            pr_elem (Ast_c.fakeInfo() +> Ast_c.rewrap_str "*}");
-          end;
+              if !Flag_parsing_c.pretty_print_typedef_value
+              then begin
+		pr_text "{*";
+		typ +> Common.do_option (fun typ ->
+                  pp_type typ;
+		  );
+		pr_text "*}"
+              end)
 
       | (FieldType (t, _, _), iis) ->
 	  pp_base_type t sto
 
       | (TypeOfExpr (e), iis) ->
-          print_sto_qu (sto, qu);
-          (match iis with
-          | [itypeof;iopar;icpar] ->
-              pr_elem itypeof; pr_elem iopar;
-              pp_expression e;
-              pr_elem icpar;
-          | _ -> raise (Impossible 105)
-          )
+          print_sto_qu
+	    (fun _ ->
+              match iis with
+              | [itypeof;iopar;icpar] ->
+		  pr_elem itypeof; pr_elem iopar;
+		  pp_expression e;
+		  pr_elem icpar;
+              | _ -> raise (Impossible 105))
 
       | (TypeOfType (t), iis) ->
-          print_sto_qu (sto, qu);
-          (match iis with
-          | [itypeof;iopar;icpar] ->
-              pr_elem itypeof; pr_elem iopar;
-              pp_type t;
-              pr_elem icpar;
-          | _ -> raise (Impossible 106)
-	  )
-      | (AutoType, iis) -> print_sto_qu_ty (sto, qu, iis)
+          print_sto_qu
+	    (fun _ ->
+              match iis with
+              | [itypeof;iopar;icpar] ->
+		  pr_elem itypeof; pr_elem iopar;
+		  pp_type t;
+		  pr_elem icpar;
+              | _ -> raise (Impossible 106))
+      | (AutoType, iis) ->
+          print_sto_qu (fun _ -> print_order_ty iis)
 
       | (TemplateType(name,es),ii) ->
 	  let (i1,i2) = Common.tuple_of_list2 ii in
@@ -739,7 +771,7 @@ and pp_string_format (e,ii) =
                first var, we print the whole type *)
 
 	    (match x with
-	      (Simple (nameopt, typ)), iivirg ->
+	      (Simple (nameopt, typ, attrs)), iivirg ->
               (* first var cannot have a preceding ',' *)
 		assert (List.length iivirg = 0);
 		let identinfo =
@@ -747,8 +779,7 @@ and pp_string_format (e,ii) =
 		  | None -> None
                   | Some name -> Some (function _ -> pp_name name)
                 in
-		pp_type_with_ident identinfo None typ None
-		  Ast_c.noattr Ast_c.noattr;
+		pp_type_with_ident identinfo None typ attrs;
 
 	    | (BitField (nameopt, typ, iidot, expr)), iivirg ->
                       (* first var cannot have a preceding ',' *)
@@ -758,7 +789,7 @@ and pp_string_format (e,ii) =
 		    pp_type typ;
 		| Some name ->
 		    pp_type_with_ident (Some (function _ -> pp_name name))
-		      None typ None Ast_c.noattr Ast_c.noattr;
+		      None typ Ast_c.noattr;
 		    );
                 pr_elem iidot;
 		pp_expression expr
@@ -767,15 +798,14 @@ and pp_string_format (e,ii) =
 
                       (* for other vars *)
 	    xs +> List.iter (function
-	      | (Simple (nameopt, typ)), iivirg ->
+	      | (Simple (nameopt, typ, attrs)), iivirg ->
 		  iivirg +> List.iter pr_elem;
 		  let identinfo =
 		    match nameopt with
 		    | None -> None
 		    | Some name -> Some (function _ -> pp_name name)
 		  in
-		  pp_type_with_ident_rest identinfo typ
-		    Ast_c.noattr Ast_c.noattr
+		  pp_type_with_ident_rest identinfo typ Ast_c.noattr attrs
 
 	      | (BitField (nameopt, typ, iidot, expr)), iivirg ->
 		  iivirg +> List.iter pr_elem;
@@ -810,12 +840,7 @@ and pp_string_format (e,ii) =
 	pr_elem ifakestart;
 	pr_elem iis;
 	pr_elem lp;
-	es +> List.iter (fun (e, opt) ->
-          assert (List.length opt <= 1);
-          opt +> List.iter pr_elem;
-          pp_argument e;
-	  );
-
+	pp_arg_list es;
 	pr_elem rp;
 	pr_elem iiend;
 
@@ -840,16 +865,30 @@ and pp_string_format (e,ii) =
   and (pp_type_with_ident_rest: (unit -> unit) option ->
     fullType -> attribute list -> attribute list -> unit) =
 
-    fun ident (((qu, iiqu), (ty, iity)) as fullt) attrs endattrs ->
+    fun ident (((qu, iiqu), attrs, (ty, iity)) as fullt) extra_attrs endattrs ->
+
+      pp_attributes extra_attrs;
+
+      let print_qu_attr _ =
+	let qu_info =
+	  List.map (fun i -> (i,fun _ -> pr_elem i)) iiqu in
+	let attr_info =
+	  List.map
+	    (function attr ->
+	      let iis = Lib_parsing_c.ii_of_attr attr in
+	      (List.hd iis, fun _ -> pp_attribute attr))
+	    attrs in
+	let info = qu_info @ attr_info in
+	List.sort (fun (i1,_) (i2,_) -> Ast_c.compare_pos i1 i2) info +>
+	List.iter (function (_,x) -> pr_space(); x()) in
 
       let print_ident ident = Common.do_option (fun f ->
         (* XXX attrs +> pp_attributes pr_elem pr_space; *)
-        f();
-        pp_attributes endattrs
+        f()
 	) ident
       in
 
-      match ty, iity with
+      (match ty, iity with
       (* the work is to do in base_type !! *)
       | (NoType, iis)                           -> ()
       | (BaseType _, iis)                       -> print_ident ident
@@ -865,8 +904,6 @@ and pp_string_format (e,ii) =
       | (AutoType, _)                           -> print_ident ident
       | (TemplateType _, _)                     -> print_ident ident
 
-
-
       | (Pointer t, [i]) ->
           (* subtil:  void ( *done)(int i)   is a Pointer
              (FunctionType (return=void, params=int i) *)
@@ -874,38 +911,37 @@ and pp_string_format (e,ii) =
           (* bug: pp_type_with_ident_rest None t;      print_ident ident *)
           pp_type_left t;
           pr_elem i;
-          iiqu +>
-          List.iter (* le const est forcement apres le '*' *)
-            (function x -> pr_space(); pr_elem x);
-          if iiqu <> [] || get_comments_after i <> []
+	  print_qu_attr();
+          if iiqu <> [] || attrs <> [] || get_comments_after i <> []
           then pr_space();
-          print_ident ident
+          print_ident ident;
+	  pp_type_right t
 
       (* ugly special case ... todo? maybe sufficient in practice *)
       | (ParenType ttop, [i1;i2]) ->
           (match Ast_c.get_ty_and_ii ttop with
-          | (_q1, (Pointer t2, [ipointer])) ->
-              (match Ast_c.get_ty_and_ii t2 with
-              | (q2, (FunctionType t, ii3)) ->
+          | (Pointer t2, [ipointer]) ->
+              (match t2 with
+              | (q2, attrs, (FunctionType t, ii3)) ->
 
-		  pp_type_left (q2, mk_tybis (FunctionType t) ii3);
+		  pp_type_left (q2, attrs, mk_tybis (FunctionType t) ii3);
 		  pr_elem i1;
 		  pr_elem ipointer;
 		  print_ident ident;
 		  pr_elem i2;
-		  pp_type_right (q2, mk_tybis (FunctionType t) ii3);
+		  pp_type_right (q2, attrs, mk_tybis (FunctionType t) ii3);
               | _ ->
                   pr2 "PB PARENTYPE ZARB, I forget about the ()";
-                  pp_type_with_ident_rest ident ttop attrs Ast_c.noattr;
+                  pp_type_with_ident_rest ident ttop Ast_c.noattr Ast_c.noattr;
               )
           (* another ugly special case *)
-          | _q1, (Array (eopt,t2 ), [iarray1;iarray2]) ->
+          | (Array (eopt,t2 ), [iarray1;iarray2]) ->
               (match Ast_c.get_ty_and_ii t2 with
-              | (_q2, (Pointer t3, [ipointer])) ->
-                  (match Ast_c.get_ty_and_ii t3 with
-                  | (q3, (FunctionType t, iifunc)) ->
+              | (Pointer t3, [ipointer]) ->
+                  (match t3 with
+                  | (q3, attrs, (FunctionType t, iifunc)) ->
 
-		      pp_type_left (q3, mk_tybis (FunctionType t) iifunc);
+		      pp_type_left (q3, attrs, mk_tybis (FunctionType t) iifunc);
 		      pr_elem i1;
 		      pr_elem ipointer;
 		      print_ident ident;
@@ -913,26 +949,26 @@ and pp_string_format (e,ii) =
 		      do_option pp_expression eopt;
 		      pr_elem iarray2;
 		      pr_elem i2;
-		      pp_type_right (q3, mk_tybis (FunctionType t) iifunc)
+		      pp_type_right (q3, attrs, mk_tybis (FunctionType t) iifunc)
                   | _ ->
                       pr2 "PB PARENTYPE ZARB, I forget about the ()";
-                      pp_type_with_ident_rest ident ttop attrs Ast_c.noattr;
+                      pp_type_with_ident_rest ident ttop Ast_c.noattr Ast_c.noattr;
                   )
               | _ ->
                   pr2 "PB PARENTYPE ZARB, I forget about the ()";
-                  pp_type_with_ident_rest ident ttop attrs Ast_c.noattr;
+                  pp_type_with_ident_rest ident ttop Ast_c.noattr Ast_c.noattr;
               )
           | _t ->
 
               pr2 "PB PARENTYPE ZARB, I forget about the ()";
-              pp_type_with_ident_rest ident ttop attrs Ast_c.noattr;
+              pp_type_with_ident_rest ident ttop Ast_c.noattr Ast_c.noattr;
           )
 
 
       | (Array (eopt, t), [i1;i2]) ->
           pp_type_left fullt;
 
-          iiqu +> List.iter pr_elem;
+          print_qu_attr();
           print_ident ident;
 
           pp_type_right fullt;
@@ -941,27 +977,38 @@ and pp_string_format (e,ii) =
       | (FunctionType (returnt, paramst), [i1;i2]) ->
           pp_type_left fullt;
 
-          iiqu +> List.iter pr_elem;
+          print_qu_attr();
           print_ident ident;
 
           pp_type_right fullt;
 
 
       | (FunctionType _ | Array _ | ParenType _ | Pointer _), _ ->
-	  raise (Impossible 109)
-
+	  raise (Impossible 109));
+      pp_attributes endattrs
 
   and (pp_type_left: fullType -> unit) =
-    fun ((qu, iiqu), (ty, iity)) ->
+    fun ((qu, iiqu), attr, (ty, iity)) ->
+      let print_qu_attr _ =
+	let qu_info =
+	  List.map (fun i -> (i,fun _ -> pr_elem i)) iiqu in
+	let attr_info =
+	  List.map
+	    (function attr ->
+	      let iis = Lib_parsing_c.ii_of_attr attr in
+	      (List.hd iis, fun _ -> pp_attribute attr))
+	    attr in
+	let info = qu_info @ attr_info in
+	List.sort (fun (i1,_) (i2,_) -> Ast_c.compare_pos i1 i2) info +>
+	List.iter (function (_,x) -> pr_space(); x()) in
+
       match ty, iity with
 	(NoType,_) -> failwith "pp_type_left: unexpected NoType"
       | (Pointer t, [i]) ->
           pp_type_left t;
           pr_elem i;
-          iiqu +>
-          List.iter (* le const est forcement apres le '*' *)
-            (function x -> pr_space(); pr_elem x);
-          if iiqu <> [] || get_comments_after i <> []
+	  print_qu_attr();
+          if iiqu <> [] || attr <> [] || get_comments_after i <> []
           then pr_space()
 
       | (Array (eopt, t), [i1;i2]) -> pp_type_left t
@@ -988,8 +1035,9 @@ and pp_string_format (e,ii) =
 
   and pp_param param =
     let {p_namei = nameopt;
-         p_register = (b,iib);
-         p_type=t;} = param in
+	  p_register = (b,iib);
+	  p_type=t;
+	  p_endattr=endattr} = param in
 
     iib +> List.iter pr_elem;
 
@@ -998,13 +1046,13 @@ and pp_string_format (e,ii) =
         pp_type t
     | Some name ->
 	pp_type_with_ident (Some (function _ -> pp_name name))
-	  None t None Ast_c.noattr Ast_c.noattr
+	  None t endattr
 
   and pp_params (ts, (b, iib)) =
     pp_param_list ts;
     iib +> List.iter pr_elem
 
-  and pp_type_right (((qu, iiqu), (ty, iity)) : fullType) =
+  and pp_type_right (((qu, iiqu), attrs, (ty, iity)) : fullType) =
     match ty, iity with
       (NoType,_) -> failwith "pp_type_right: unexpected NoType"
     | (Pointer t, [i]) ->  pp_type_right t
@@ -1037,9 +1085,9 @@ and pp_string_format (e,ii) =
     | (FunctionType _ | Array _ | Pointer _), _ -> raise (Impossible 111)
 
   and pp_type t =
-    pp_type_with_ident None None t None Ast_c.noattr Ast_c.noattr
-  and pp_type_ident t midattr i =
-    pp_type_with_ident (Some i) None t (Some midattr) Ast_c.noattr Ast_c.noattr
+    pp_type_with_ident None None t Ast_c.noattr
+  and pp_type_ident t i =
+    pp_type_with_ident (Some i) None t Ast_c.noattr
   and pp_type_ident_rest t i =
     pp_type_with_ident_rest (Some i) t Ast_c.noattr Ast_c.noattr
   and pp_base_type2 t =
@@ -1051,7 +1099,6 @@ and pp_string_format (e,ii) =
                    v_type = returnType;
                    v_storage = storage;
                    v_attr = attrs;
-                   v_midattr = midattrs;
                    v_endattr = endattrs;
                   },[])::xs),
 	       iivirg::ifakestart::iisto) ->
@@ -1064,9 +1111,10 @@ and pp_string_format (e,ii) =
         (* handling the first var. Special case, we print the whole type *)
 	(match var with
 	| Some (name, iniopt) ->
+	    assert (attrs = []); (* can only be non-null for later variables *)
 	    pp_type_with_ident
 	      (Some (function _ -> pp_name name)) (Some (storage, iisto))
-	      returnType None  (attrs@midattrs) endattrs;
+	      returnType endattrs;
 	    (match iniopt with
 	      Ast_c.NoInit -> ()
 	    | Ast_c.ValInit(iini,init) ->
@@ -1083,17 +1131,17 @@ and pp_string_format (e,ii) =
 	    v_type = returnType;
 	    v_storage = storage2;
 	    v_attr = attrs;
-	    v_midattr = midattrs;
 	    v_endattr = endattrs;
 	  }, iivirg) ->
 
 	    assert (storage2 = storage);
-	    iivirg +> List.iter pr_elem;
+	    iivirg +> List.iter pr_elem; pr_space();
 	    pp_type_with_ident_rest (Some (function _ -> pp_name name))
 	      returnType attrs endattrs;
 	    (match iniopt with
 	      Ast_c.NoInit -> ()
-	    | Ast_c.ValInit(iini,init) -> pr_elem iini; pp_init init
+	    | Ast_c.ValInit(iini,init) ->
+		pr_space(); pr_elem iini; pr_space(); pp_init init
 	    | Ast_c.ConstrInit((init,[lp;rp])) ->
 		pr_elem lp; pp_arg_list init; pr_elem rp
 	    | Ast_c.ConstrInit _ -> raise (Impossible 113));
@@ -1105,49 +1153,39 @@ and pp_string_format (e,ii) =
 	pr_elem iivirg;
 
     | MacroDecl
-      ((sto, s, es, attrs, true), iis::lp::rp::iiend::ifakestart::iisto) ->
+      ((sto, preattrs, s, es, attrs, true), iis::lp::rp::iiend::ifakestart::iisto) ->
 	pr_elem ifakestart;
 	iisto +> List.iter pr_elem; (* static and const *)
+	pp_attributes preattrs;
 	pr_elem iis;
 	pr_elem lp;
-	es +> List.iter (fun (e, opt) ->
-          assert (List.length opt <= 1);
-          opt +> List.iter pr_elem;
-          pp_argument e;
-	);
+	pp_arg_list es;
 	pr_elem rp;
 	pp_attributes attrs;
 	pr_elem iiend;
 
     | MacroDecl
-      ((sto, s, es, attrs, false), iis::lp::rp::ifakestart::iisto) ->
+      ((sto, preattrs, s, es, attrs, false), iis::lp::rp::ifakestart::iisto) ->
 	pr_elem ifakestart;
 	iisto +> List.iter pr_elem; (* static and const *)
+	pp_attributes preattrs;
 	pr_elem iis;
 	pr_elem lp;
-	es +> List.iter (fun (e, opt) ->
-          assert (List.length opt <= 1);
-          opt +> List.iter pr_elem;
-          pp_argument e;
-	);
-
+	pp_arg_list es;
 	pr_elem rp;
 	pp_attributes attrs;
 
     | MacroDeclInit
-	((sto, s, es, ini), iis::lp::rp::eq::iiend::ifakestart::iisto) ->
+	((sto, preattrs, s, es, attrs, ini), iis::lp::rp::eq::iiend::ifakestart::iisto) ->
 	pr_elem ifakestart;
 	iisto +> List.iter pr_elem; (* static and const *)
+	pp_attributes preattrs;
 	pr_elem iis;
 	pr_elem lp;
-	es +> List.iter (fun (e, opt) ->
-          assert (List.length opt <= 1);
-          opt +> List.iter pr_elem;
-          pp_argument e;
-	);
-
+	pp_arg_list es;
 	pr_elem rp;
-	pr_elem eq;
+	pp_attributes attrs;
+	pr_space(); pr_elem eq; pr_space();
 	pp_init ini;
 	pr_elem iiend;
 
@@ -1168,10 +1206,19 @@ and pp_init (init, iinit) =
           iicommaopt +> List.iter pr_elem;
 	  end_block();
           pr_elem i2;
+      | InitListNoBrace xs, iicommaopt ->
+          start_block();
+          xs +> List.iter (fun (x, ii) ->
+            assert (List.length ii <= 1);
+            ii +> List.iter (function e -> pr_elem e; pr_nl());
+            pp_init x
+          );
+          iicommaopt +> List.iter pr_elem;
+	  end_block()
 
       | InitDesignators (xs, initialiser), [i1] -> (* : *)
           xs +> List.iter pp_designator;
-          pr_elem i1;
+          pr_space(); pr_elem i1; pr_space();
           pp_init initialiser
 
     (* no use of '=' in the "Old" style *)
@@ -1236,7 +1283,6 @@ and pp_init (init, iinit) =
           f_storage = sto;
 	  f_constr_inherited = constr_inh;
           f_body = statxs;
-          f_attr = attrs;
 	} = defbis in
     let (idotdot,isto) =
       if !Flag.c_plus_plus = Flag.Off
@@ -1247,52 +1293,11 @@ and pp_init (init, iinit) =
 	| _ -> ([List.hd isto],List.tl isto) in
     pr_elem ifakestart;
 
-    pp_type_with_ident None (Some (sto, isto))
-      returnt None Ast_c.noattr Ast_c.noattr;
+    pp_type_with_ident None (Some (sto, isto)) returnt Ast_c.noattr;
 
-    pp_attributes attrs;
-    pr_space();
     pp_name name;
 
     pr_elem iifunc1;
-
-    (* not anymore, cf tests/optional_name_parameter and
-       macro_parameter_shortcut.c
-           (match paramst with
-           | [(((bool, None, t), ii_b_s), iicomma)] ->
-               assert
-		 (match t with
-		 | qu, (BaseType Void, ii) -> true
-		 | _ -> true
-	       );
-               assert (iicomma = []);
-               assert (ii_b_s = []);
-               pp_type_with_ident None None t
-
-           | paramst ->
-               paramst +> List.iter (fun (((bool, s, t), ii_b_s), iicomma) ->
-	       iicomma +> List.iter pr_elem;
-
-	       (match b, s, ii_b_s with
-               | false, Some s, [i1] ->
-		   pp_type_with_ident (Some (function _ -> pr_elem i1)) None t;
-               | true, Some s, [i1;i2] ->
-		   pr_elem i1;
-		   pp_type_with_ident (Some (function _ -> pr_elem i2)) None t;
-
-            (* in definition we have name for params, except when f(void) *)
-               | _, None, _ -> raise Impossible
-               | false, None, [] ->
-
-               | _ -> raise Impossible
-           )));
-
-         (* normally ii represent the ",..." but it is also abused
-            with the f(void) case *)
-         (* assert (List.length iib <= 2);*)
-           iib +> List.iter pr_elem;
-
-        *)
     pp_param_list paramst;
     iib +> List.iter pr_elem;
     pr_elem iifunc2;
@@ -1395,6 +1400,7 @@ and pp_init (init, iinit) =
           | DefineFunction def -> pp_def def
 
           | DefineType ty -> pp_type ty
+          | DefineAttr a -> pp_attributes a
           | DefineText (s, ii) -> List.iter pr_elem ii
           | DefineEmpty -> ()
           | DefineInit ini -> pp_init ini
@@ -1450,11 +1456,7 @@ and pp_init (init, iinit) =
     | MacroTop (s, es,   [i1;i2;i3;i4]) ->
 	pr_elem i1;
 	pr_elem i2;
-	es +> List.iter (fun (e, opt) ->
-          assert (List.length opt <= 1);
-          opt +> List.iter pr_elem;
-          pp_argument e;
-	);
+	pp_arg_list es;
 	pr_elem i3;
 	pr_elem i4;
 
@@ -1485,8 +1487,7 @@ and pp_init (init, iinit) =
     | F.FunHeader (({f_name =idb;
                       f_type = (rett, (paramst,(isvaargs,iidotsb)));
                       f_storage = stob;
-                      f_body = body;
-                      f_attr = attrs},ii) as def) ->
+                      f_body = body},ii) as def) ->
 
 			assert (body = []);
 			pp_fun_header def
@@ -1539,13 +1540,7 @@ and pp_init (init, iinit) =
 	let (i1,i2,i3) = tuple_of_list3 ii in
 	pr_elem i1; pr_space();
 	pr_elem i2;
-
-	es +> List.iter (fun (e, opt) ->
-	  assert (List.length opt <= 1);
-	  opt +> List.iter pr_elem;
-	  pp_argument e;
-	  );
-
+	pp_arg_list es;
 	pr_elem i3
 
     | F.ReturnExpr (_st, (e,ii)) ->
@@ -1566,6 +1561,8 @@ and pp_init (init, iinit) =
     | F.DefineExpr e  -> pp_expression e
 
     | F.DefineType ft  -> pp_type ft
+
+    | F.DefineAttr a  -> pp_attributes a
 
     | F.DefineHeader ((s,ii), (defkind))  ->
         let (idefine,iident,ieol) = Common.tuple_of_list3 ii in
@@ -1829,7 +1826,7 @@ let pp_program_gen ~pr_elem ~pr_space =
 
 
 let string_of_expression e =
-  Common.format_to_string (fun () ->
+  Common.format_to_string_nonl (fun () ->
     pp_expression_simple e
   )
 

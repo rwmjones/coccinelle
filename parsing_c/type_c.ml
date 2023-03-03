@@ -204,14 +204,14 @@ let get_opt_type e =
 
 
 let structdef_to_struct_name ty =
-  let (qu, tybis) = ty in
+  let (qu, attr, tybis) = ty in
   match Ast_c.unwrap_typeC ty with
   | (StructUnion (su, sopt, base_classes, fields)) ->
       let iis = Ast_c.get_ii_typeC_take_care tybis in
       (match sopt, iis with
       (* todo? but what if correspond to a nested struct def ? *)
       | Some s , [i1;i2;i3;i4] ->
-          qu, Ast_c.mk_tybis (StructUnionName (su, s)) [i1;i2]
+          qu, attr, Ast_c.mk_tybis (StructUnionName (su, s)) [i1;i2]
       | None, _ ->
           ty
       | x -> raise (Impossible 126)
@@ -229,9 +229,9 @@ let type_of_function (def,ii) =
 
   (* could use the info in the 'ii' ? *)
 
-  let fake = Ast_c.fakeInfo (Common.fake_parse_info) in
+  let fake = Ast_c.fakeAfterInfo() in
   let fake_oparen = Ast_c.rewrap_str "(" fake in
-  let fake = Ast_c.fakeInfo (Common.fake_parse_info) in
+  let fake = Ast_c.fakeAfterInfo() in
   let fake_cparen = Ast_c.rewrap_str ")" fake in
 
   Ast_c.mk_ty (FunctionType ftyp) [fake_oparen;fake_cparen]
@@ -290,9 +290,9 @@ let (fake_function_type:
    fullType option -> argument wrap2 list -> fullType option) =
  fun rettype args ->
 
-  let fake = Ast_c.fakeInfo (Common.fake_parse_info) in
+  let fake = Ast_c.fakeAfterInfo() in
   let fake_oparen = Ast_c.rewrap_str "(" fake in
-  let fake = Ast_c.fakeInfo (Common.fake_parse_info) in
+  let fake = Ast_c.fakeAfterInfo() in
   let fake_cparen = Ast_c.rewrap_str ")" fake in
 
   let (tyargs: parameterType wrap2 list) =
@@ -305,8 +305,6 @@ let (fake_function_type:
                 { Ast_c.p_namei = None;
                   p_register = false, Ast_c.noii;
                   p_type = ft;
-                  p_attr = [];
-                  p_midattr = [];
                   p_endattr = [];
                 }
               in
@@ -459,7 +457,7 @@ let (type_field:
       | DeclarationField (FieldDeclList (onefield_multivars, iiptvirg)) ->
           onefield_multivars +> List.iter (fun (fieldkind, iicomma) ->
             match fieldkind with
-            | Simple (Some name, t) ->
+            | Simple (Some name, t, attrs) ->
                 let s = Ast_c.str_of_name name in
                 if s = fld
                 then Common.push2 t res
@@ -472,7 +470,7 @@ let (type_field:
 		    (rewrap_typeC t (FieldType (t, name, Some align))) res
                 else ()
 
-            | Simple (None, t) ->
+            | Simple (None, t, attrs) ->
                 (match Ast_c.unwrap_typeC t with
 
                 (* union *)

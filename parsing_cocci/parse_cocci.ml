@@ -1018,6 +1018,7 @@ exception Irrelevant
 let find_function_names l =
   let is_ident = function
       (PC.TIdent(_,clt),info)
+    | (PC.TSymId(_,clt),info)
     | (PC.TMeta(_,_,_,clt),info)
     | (PC.TMetaId(_,_,_,_,clt),info)
     | (PC.TMetaFunc(_,_,_,clt),info)
@@ -1699,17 +1700,6 @@ let rec process_pragmas (bef : 'a option) (skips : 'a list) = function
       (* This is a ..., in an argument list, field initializer list etc,
 	 which might go away, so nothing should be attached to the , *)
       process_pragmas bef (b::a::skips) xs
-  | ((PC.TAttr_(i),x) as xx)::xs ->
-      (match line_type i with
-        D.PLUS | D.PLUSPLUS ->
-          (match transform_attr xs bef skips with
-            None ->
-              let (attr,rest) = collect_attr xs in
-              process_pragmas bef skips
-              ((PC.TDirective(Ast.Space("__attribute__"^attr),i),x)::rest)
-          | Some (attr,rest) ->
-              process_pragmas bef (xx::skips) (attr @ rest))
-      | _ -> (add_bef bef) @ List.rev skips @ (process_pragmas (Some xx) [] xs))
   | ((PC.TDirective(s,i),_)::_) as l ->
       let (pragmas,rest) = collect_all_pragmas [] l in
       let (pass,rest0) = collect_pass rest in
@@ -2696,7 +2686,7 @@ let parse file =
 		do_parse_script_rule parse_fscript_rule s l old_metas deps
             | _ -> failwith "Malformed rule name" in
 
-	  let rec loop old_metas starts_with_name =
+	  let rec loop acc_rules old_metas starts_with_name =
 	    (!D.init_rule)();
 
             let gen_starts_with_name more tokens =
@@ -2711,14 +2701,15 @@ let parse file =
               parse_rule old_metas starts_with_name in
 	    let all_metas = metavars @ old_metas in
 
-            if more then
-	      let (all_rules,all_metas) =
-		loop all_metas (gen_starts_with_name more tokens) in
-	      (rule::all_rules,all_metas)
-            else ([rule],all_metas) in
+            if more
+	    then
+	      loop (rule :: acc_rules) all_metas
+		(gen_starts_with_name more tokens)
+            else
+	      (List.rev (rule :: acc_rules), all_metas) in
 
 	  let (all_rules,all_metas) =
-	    loop extra_metas (x = PC.TArob) in
+	    loop [] extra_metas (x = PC.TArob) in
 
 	  (List.fold_left
 	     (function prev -> function cur -> Common.union_set cur prev)

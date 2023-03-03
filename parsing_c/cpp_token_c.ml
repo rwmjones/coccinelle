@@ -83,7 +83,7 @@ let assoc_hint_string = [
   "YACFE_STRING"     , HintMacroString;
   "YACFE_STATEMENT"  , HintMacroStatement;
   "YACFE_ATTRIBUTE"  , HintAttribute;
-  "YACFE_END_ATTRIBUTE" , HintEndAttribute;
+  "YACFE_END_ATTRIBUTE" , HintAttribute;
   "YACFE_IDENT_BUILDER" , HintMacroIdentBuilder;
 
   "MACROANNOTATION"   , HintAttribute;
@@ -104,8 +104,8 @@ let (is_parsinghack_hint: string -> bool) = fun s ->
   parsinghack_hint_of_string s <> None
 
 let (token_from_parsinghack_hint:
-     (string * Ast_c.info) -> parsinghack_hint -> Parser_c.token) =
- fun (s,ii) hint ->
+     bool -> (string * Ast_c.info) -> parsinghack_hint -> Parser_c.token) =
+ fun hasargs (s,ii) hint ->
    match hint with
    | HintIterator ->
        Parser_c.TMacroIterator (s, ii)
@@ -116,7 +116,9 @@ let (token_from_parsinghack_hint:
    | HintMacroStatement ->
        Parser_c.TMacroStmt (s, ii)
    | HintAttribute ->
-       Parser_c.TMacroAttr (s, ii)
+       if hasargs
+       then Parser_c.TMacroAttrArgs (s, ii)
+       else Parser_c.TMacroAttr (s, ii)
    | HintEndAttribute -> failwith "not supported"
    | HintMacroIdentBuilder ->
        Parser_c.TMacroIdentBuilder (s, ii)
@@ -390,7 +392,7 @@ let apply_macro_defs
           | DefineHintBody (hint,  _, {contents = false})
           | DefineHint hint ->
               msg_apply_known_macro_hint s;
-              id.tok <- token_from_parsinghack_hint (s,i1) hint;
+              id.tok <- token_from_parsinghack_hint false (s,i1) hint;
           )
       | Params params ->
           (match body with
@@ -429,7 +431,10 @@ let apply_macro_defs
 	      |	Some bind ->
 
                   let xxs' = xxs +> List.map (fun x ->
-		    (tokens_of_paren_ordered x) +> List.map (fun x ->
+		    (tokens_of_paren_ordered x) +>
+		    (* no need to expand fake tokens, just drop them *)
+		    List.filter (fun x -> not(TH.is_fake x.tok)) +>
+		    List.map (fun x ->
 		      TH.visitor_info_of_tok Ast_c.make_expanded x.tok
 			)
 		      ) in
@@ -501,7 +506,7 @@ let apply_macro_defs
             | DefineHintBody (hint,  _, {contents = false})
             | DefineHint hint ->
                 msg_apply_known_macro_hint s;
-                id.tok <- token_from_parsinghack_hint (s,i1) hint;
+                id.tok <- token_from_parsinghack_hint true (s,i1) hint;
             )
       );
       (match body with
@@ -552,8 +557,8 @@ let apply_macro_defs
   | PToken ({tok = TIdent (s,i1)} as id)::
     PToken ({tok = TPtVirg _} | {tok = TEq _})::xs
       when List.mem s !Flag.cocci_attribute_names ->
-	id.tok <- TMacroEndAttr (s, i1);
-	apply_macro_defs dynamic_macs pos xs
+        id.tok <- TMacroAttr (s, i1);
+        apply_macro_defs dynamic_macs pos xs
 
   | PToken ({tok = TIdent (s,i1)} as id)::xs
       when List.mem s !Flag.cocci_attribute_names ->
@@ -588,7 +593,7 @@ let apply_macro_defs
           | DefineHintBody (hint,  _, {contents = false})
           | DefineHint hint ->
                 msg_apply_known_macro_hint s;
-                id.tok <- token_from_parsinghack_hint (s,i1) hint;
+                id.tok <- token_from_parsinghack_hint false (s,i1) hint;
           )
       );
       apply_macro_defs dynamic_macs pos xs
@@ -620,7 +625,7 @@ let macro_body_to_maybe_hint body =
       let lexbuf_fake = Lexing.from_function (fun _buf _n -> assert false) in
       let read_tokens tokens _lexbuf =
         match !tokens with
-        | [] -> TDefEOL (Ast_c.fakeInfo ())
+        | [] -> TDefEOL (Ast_c.fakeAfterInfo())
         | tok::toks ->
             tokens := toks;
             tok
@@ -636,7 +641,7 @@ let macro_body_to_maybe_hint body =
       let get_macro_iterator () =
 	match body with
 	  (Twhile _ | Tfor _)::_ -> (* need these tokns to have an iterator *)
-            let macro_tokens = body@[TPtVirg (Ast_c.fakeInfo())] in
+            let macro_tokens = body@[TPtVirg (Ast_c.fakeAfterInfo())] in
             (try
               match Parser_c.iteration (read_tokens (ref macro_tokens)) lexbuf_fake with
               | (Ast_c.While _ | Ast_c.For _), _ ->
@@ -647,7 +652,7 @@ let macro_body_to_maybe_hint body =
       in
       let get_macro_stmt () =
         let macro_tokens =
-          TDefine (Ast_c.fakeInfo())::TIdentDefine ("Fake ident", Ast_c.fakeInfo())::body
+          TDefine (Ast_c.fakeBeforeInfo())::TIdentDefine ("Fake ident", Ast_c.fakeAfterInfo())::body
         in
         try
           match Parser_c.cpp_directive (read_tokens (ref macro_tokens)) lexbuf_fake with
@@ -683,28 +688,32 @@ let rec (define_parse: (string * define_def) list -> Parser_c.token list ->
 	  let (body, _, xs) =
             xs +> Common.split_when (function TDefEOL _ -> true | _ -> false) in
 	  let params =
-            tokparams +> Common.map_filter (function
-              |	 TComma _ -> None
-              |	 TIdent (s, _) -> Some (FixedArg s)
+	    let rec loop = function
+		[] -> []
+	      | TComma _ :: rest -> loop rest
+                (* TODO *)
+	      | (TIdent (s, _)|TypedefIdent (s, _)) :: TEllipsis _ :: rest ->
+		  (VariadicArg (s^"...")) :: loop rest
+                (* TODO *)
+	      | TEllipsis _ :: rest -> (VariadicArg "...") :: loop rest
 
-              (* TODO *)
-              |	 TDefParamVariadic (s, _) -> Some (VariadicArg s)
-              (* TODO *)
-              |	 TEllipsis _ -> Some (VariadicArg "...")
+	      | TIdent (s, _) :: rest -> (FixedArg s) :: loop rest
 
-              |	 x ->
-              (* bugfix: param of macros can be tricky *)
-                  let s = TH.str_of_tok x in
-                  if s ==~ Common.regexp_alpha
-                  then begin
-                    pr2 (spf "remapping: %s to a macro parameter" s);
-                    Some (FixedArg s)
-                  end
-                  else
-                    begin
-                      pr2 (spf "bad character %s in macro parameter list" s);
-                      raise Bad_param
-                    end) in
+	      | x::rest ->
+                  (* bugfix: param of macros can be tricky *)
+		  let s = TH.str_of_tok x in
+		  if s ==~ Common.regexp_alpha
+		  then
+		    begin
+		      pr2 (spf "remapping: %s to a macro parameter" s);
+		      (FixedArg s) :: loop rest
+		    end
+		  else
+		    begin
+		      pr2 (spf "bad character %s in macro parameter list" s);
+		      raise Bad_param
+		    end in
+	    loop tokparams in
           (* bugfix: also substitute to ident in body so cpp_engine will
              * have an easy job.
           *)

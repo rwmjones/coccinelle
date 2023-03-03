@@ -42,13 +42,11 @@ type info = { pos_info : position_info;
 (* adjacency index is incremented when we skip over dots or nest delimiters
 it is used in deciding how much to remove, when two adjacent code tokens are
 removed. *)
-type adjacency = int
-
-type fake_mcode = info * mcodekind * adjacency
+type fake_mcode = info * mcodekind * Ast.adj
 
 type 'a mcode =
     'a * arity * info * mcodekind * anything list ref (* pos, - only *) *
-      adjacency (* adjacency_index *)
+      Ast.adj (* adjacency_index *)
 (* int ref is an index *)
 and 'a wrap =
     { node : 'a;
@@ -123,7 +121,7 @@ and base_expression =
 	              string mcode (* ] *)
   | RecordAccess   of expression * string mcode (* . *) * ident
   | RecordPtAccess of expression * string mcode (* -> *) * ident
-  | Cast           of string mcode (* ( *) * typeC * attr list *
+  | Cast           of string mcode (* ( *) * typeC *
                       string mcode (* ) *) * expression
   | SizeOfExpr     of string mcode (* sizeof *) * expression
   | SizeOfType     of string mcode (* sizeof *) * string mcode (* ( *) *
@@ -204,7 +202,7 @@ and binaryOp = base_binaryOp wrap
 (* Types *)
 
 and base_typeC =
-    ConstVol        of Ast.const_vol mcode list * typeC
+    ConstVol        of cvattr list * typeC * cvattr list
   | BaseType        of Ast.baseType * string mcode list
   | Signed          of Ast.sign mcode * typeC option
   | Pointer         of typeC * string mcode (* * *)
@@ -252,24 +250,25 @@ and base_declaration =
        they don't match the same thing at all.  Consider whether there
        should be a separate type for fields, as in the C AST *)
   | AsDecl        of declaration * declaration
-  | Init of Ast.storage mcode option * typeC * attr list * ident *
+  | Init of Ast.storage mcode option * typeC * ident *
         attr list * string mcode (*=*) * initialiser * string mcode (*;*)
-  | UnInit of Ast.storage mcode option * typeC * attr list * ident *
+  | UnInit of Ast.storage mcode option * typeC * ident *
 	attr list * string mcode (* ; *)
   | FunProto of
-	fninfo list * attr list * ident (* name *) *
+	fninfo list * ident (* name *) *
 	string mcode (* ( *) * parameter_list *
         (string mcode (* , *) * string mcode (* ...... *) ) option *
 	string mcode (* ) *) *
 	string mcode (* ; *)
-  | TyDecl of typeC * attr list * string mcode (* ; *)
-  | MacroDecl of Ast.storage mcode option *
+  | TyDecl of typeC * string mcode (* ; *)
+  | MacroDecl of Ast.storage mcode option * attr list *
 	ident (* name *) * string mcode (* ( *) *
         expression dots * string mcode (* ) *) *
         attr list * string mcode (* ; *)
-  | MacroDeclInit of Ast.storage mcode option *
+  | MacroDeclInit of Ast.storage mcode option * attr list *
 	ident (* name *) * string mcode (* ( *) *
-        expression dots * string mcode (* ) *) * string mcode (*=*) *
+        expression dots * string mcode (* ) *) *
+	attr list * string mcode (*=*) *
 	initialiser * string mcode (* ; *)
   | Typedef of string mcode (* typedef *) * typeC * typeC * string mcode (*;*)
   | DisjDecl   of string mcode * declaration list *
@@ -345,7 +344,7 @@ and initialiser_list = initialiser dots
 (* Parameter *)
 
 and base_parameterTypeDef =
-    Param         of typeC * attr list * ident option * attr list
+    Param         of typeC * ident option * attr list
   | MetaParam     of Ast.meta_name mcode * constraints * pure
   | MetaParamList of Ast.meta_name mcode * listlen * constraints * pure
   | AsParam       of parameterTypeDef * expression (* expr, always metavar *)
@@ -472,7 +471,10 @@ and fninfo =
     FStorage of Ast.storage mcode
   | FType of typeC
   | FInline of string mcode
-  | FAttr of attr
+
+and cvattr =
+    CV of Ast.const_vol mcode
+  | Attr of attr
 
 and base_attr =
     Attribute of attr_arg
@@ -778,7 +780,7 @@ let meta_names_of_expression expression =
 
 let rec meta_names_of_typeC ty =
   match unwrap ty with
-    ConstVol (_, ty)
+    ConstVol (_, ty, _)
   | Signed (_, Some ty)
   | Pointer (ty, _)
   | Array (ty, _, _, _) -> meta_names_of_typeC ty
@@ -813,10 +815,12 @@ let fresh_index _ = let cur = !index_counter in index_counter := cur + 1; cur
 (* this function is a rather minimal attempt.  the problem is that information
 has been lost.  but since it is only used for metavariable types in the isos,
 perhaps it doesn't matter *)
-let make_mcode x = (x,NONE,default_info(),context_befaft(),ref [],-1)
-let make_mcode_info x info = (x,NONE,info,context_befaft(),ref [],-1)
+let make_mcode x =
+  (x,NONE,default_info(),context_befaft(),ref [],{Ast.counter = -1; Ast.ender = false})
+let make_mcode_info x info =
+  (x,NONE,info,context_befaft(),ref [],{Ast.counter = -1; Ast.ender = false})
 and make_minus_mcode x =
-  (x,NONE,default_info(),minus_befaft(),ref [],-1)
+  (x,NONE,default_info(),minus_befaft(),ref [],{Ast.counter = -1; Ast.ender = false})
 
 (* --------------------------------------------------------------------- *)
 

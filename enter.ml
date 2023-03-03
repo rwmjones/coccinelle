@@ -807,6 +807,8 @@ let other_options = [
     "   do not update the score file when -testall succeeds";
     "--relax-include-path", Arg.Set Inc.relax_include_path,
     " ";
+    "--batch_mode", Arg.Set _batch_mode,
+    " no interactivity"
   ];
 
   "action mode",
@@ -853,10 +855,10 @@ let arg_align2 xs =
 let check_include_path () =
   let opt = Array.get Sys.argv !Arg.current in
   let is_include_re = Str.regexp "-I\\(.*\\)" in
-  if Str.string_match is_include_re opt 0 then
+  if Str.string_match is_include_re opt 0
+  then
     let path = Str.matched_group 1 opt in
-	Inc.include_path:= path::!Inc.include_path
-  else ()
+    Inc.include_path:= path::!Inc.include_path
 
 let rec arg_parse_no_fail ~current l f msg argv =
   try
@@ -1570,8 +1572,6 @@ let main arglist =
 
     let args = ref [] in
 
-    (* Gc.set {(Gc.get ()) with Gc.stack_limit = 1024 * 1024};*)
-
     let arg_parse =
       let speclist = Arg.align all_options in
       let anon_fun = (fun x -> args := x::!args) in
@@ -1715,7 +1715,12 @@ let main arglist =
         let score_file = if !expected_score_file <> ""
                          then !expected_score_file
                          else "tests/SCORE_expected.sexp" in
-        Testing.testall (fun _ -> run_profile testing_profile)
+        Testing.testall
+	  (fun file ->
+	    run_profile testing_profile;
+	    let cocci_args =
+	      Cocci_args.read_args [file] +> normalize_args in
+	    arg_parse cocci_args "in the cocci file")
 	  score_file !allow_update_score_file
 
     | []  when !test_spacing ->
@@ -1724,7 +1729,12 @@ let main arglist =
         let score_file = if !expected_spacing_score_file <> ""
                          then !expected_spacing_score_file
                          else "tests/SCORE_spacing_expected.sexp" in
-        Testing.test_spacing (fun _ -> run_profile testing_profile)
+        Testing.test_spacing
+	  (fun file ->
+	    run_profile testing_profile;
+	    let cocci_args =
+	      Cocci_args.read_args [file] +> normalize_args in
+	    arg_parse cocci_args "in the cocci file")
 	   score_file !allow_update_score_file
 
     | [] when !test_regression_okfailed ->

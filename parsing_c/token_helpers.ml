@@ -201,6 +201,7 @@ let is_stuff_taking_parenthized = function
   | Tswitch _
   | Ttypeof _
   | TMacroIterator _
+  | TMacroAttrArgs _
     -> true
   | _ -> false
 
@@ -211,15 +212,11 @@ let is_ident_like = function
   | TKRParam _
   | TypedefIdent _
   | TIdentDefine  _
-  | TDefParamVariadic _
 
   | TUnknown _
 
   | TMacroAttr _
   | TMacroAttrArgs _
-  | TMacroEndAttr _
-  | TMacroEndAttrArgs _
-  | TMacroGccEndAttr _
   | TMacroStmt _
   | TMacroIdStmt _
   | TMacroString _
@@ -329,7 +326,6 @@ let info_of_tok = function
   | TOParDefine (i1) ->     i1
   | TIdentDefine  (s, i) -> i
   | TCppEscapedNewline (ii) -> ii
-  | TDefParamVariadic (s, i1) ->     i1
 
   | TCppConcatOp (ii) -> ii
 
@@ -340,9 +336,6 @@ let info_of_tok = function
   | TMacroIdentBuilder     (s, i) -> i
   | TMacroAttr             (s, i) -> i
   | TMacroAttrArgs         (s, i) -> i
-  | TMacroEndAttr          (s, i) -> i
-  | TMacroEndAttrArgs      (s, i) -> i
-  | TMacroGccEndAttr       (i) -> i
   | TMacroStmt             (s, i) -> i
   | TMacroIdStmt           (s, i) -> i
   | TMacroString           (s, i) -> i
@@ -383,6 +376,7 @@ let info_of_tok = function
   | TCCro                (i) -> i
   | TDot                 (i) -> i
   | TComma               (i) -> i
+  | TNoComma             (i) -> i
   | TPtrOp               (i) -> i
   | TInc                 (i) -> i
   | TDec                 (i) -> i
@@ -527,8 +521,6 @@ let visitor_info_of_tok f = function
   | TOParDefine (i1) -> TOParDefine (f i1)
   | TIdentDefine  (s, i) -> TIdentDefine (s, f i)
 
-  | TDefParamVariadic (s, i1) -> TDefParamVariadic (s, f i1)
-
   | TOBraceDefineInit (i1) -> TOBraceDefineInit (f i1)
 
 
@@ -537,16 +529,13 @@ let visitor_info_of_tok f = function
   | TMacroIdentBuilder             (s, i) -> TMacroIdentBuilder (s, f i)
   | TMacroAttr           (s, i)   -> TMacroAttr            (s, f i)
   | TMacroAttrArgs       (s, i)   -> TMacroAttrArgs        (s, f i)
-  | TMacroEndAttr        (s, i)   -> TMacroEndAttr         (s, f i)
-  | TMacroEndAttrArgs    (s, i)   -> TMacroEndAttrArgs     (s, f i)
-  | TMacroGccEndAttr     (i)      -> TMacroGccEndAttr      (f i)
   | TMacroStmt           (s, i)   -> TMacroStmt            (s, f i)
   | TMacroIdStmt         (s, i)   -> TMacroIdStmt          (s, f i)
   | TMacroString         (s, i)   -> TMacroString          (s, f i)
-  | TMacroDecl           (s, i) -> TMacroDecl            (s, f i)
-  | TMacroDeclConst      (i)   -> TMacroDeclConst       (f i)
-  | TMacroIterator       (s, i) -> TMacroIterator        (s, f i)
-(*  | TMacroTop          (s,i) -> TMacroTop             (s,f i) *)
+  | TMacroDecl           (s, i)   -> TMacroDecl            (s, f i)
+  | TMacroDeclConst      (i)      -> TMacroDeclConst       (f i)
+  | TMacroIterator       (s, i)   -> TMacroIterator        (s, f i)
+(*  | TMacroTop          (s,i)    -> TMacroTop             (s,f i) *)
   | TCParEOL (i) ->     TCParEOL (f i)
 
 
@@ -581,6 +570,7 @@ let visitor_info_of_tok f = function
   | TCCro                (i) -> TCCro                (f i)
   | TDot                 (i) -> TDot                 (f i)
   | TComma               (i) -> TComma               (f i)
+  | TNoComma             (i) -> TNoComma             (f i)
   | TPtrOp               (i) -> TPtrOp               (f i)
   | TInc                 (i) -> TInc                 (f i)
   | TDec                 (i) -> TDec                 (f i)
@@ -718,6 +708,7 @@ let string_of_token = function
   | TCCro _ -> "TCCro"
   | TDot _ -> "TDot"
   | TComma _ -> "TComma"
+  | TNoComma _ -> "TNoComma"
   | TPtrOp _ -> "TPtrOp"
   | TInc _ -> "TInc"
   | TDec _ -> "TDec"
@@ -813,7 +804,6 @@ let string_of_token = function
   | Tinline _ -> "Tinline"
   | Ttypeof _ -> "Ttypeof"
   | TDefine _ -> "TDefine"
-  | TDefParamVariadic _ -> "TDefParamVariadic"
   | TCppEscapedNewline _ -> "TCppEscapedNewline"
   | TCppConcatOp _ -> "TCppConcatOp"
   | TOParDefine _ -> "TOParDefine"
@@ -840,9 +830,6 @@ let string_of_token = function
   | TCppDirectiveOther _ -> "TCppDirectiveOther"
   | TMacroAttr _ -> "TMacroAttr"
   | TMacroAttrArgs _ -> "TMacroAttrArgs"
-  | TMacroEndAttr _ -> "TMacroEndAttr"
-  | TMacroEndAttrArgs _ -> "TMacroEndAttrArgs"
-  | TMacroGccEndAttr _ -> "TMacroGccEndAttr"
   | TMacroStmt _ -> "TMacroStmt"
   | TMacroIdStmt _ -> "TMacroIdStmt"
   | TMacroIdentBuilder _ -> "TMacroIdentBuilder"

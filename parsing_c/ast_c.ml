@@ -74,12 +74,14 @@ type posl = int * int (* line-col, for MetaPosValList, for position variables *)
 type virtual_position = Common.parse_info * int (* character offset *)
  (* with sexp *)
 
+type befaft = Before | After (* reason for fake tok *)
+
 type parse_info =
   (* Present both in ast and list of tokens *)
   | OriginTok of Common.parse_info
   (* Present only in ast and generated after parsing. Used mainly
    * by Julia, to add stuff at virtual places, beginning of func or decl *)
-  | FakeTok of string * virtual_position
+  | FakeTok of string * virtual_position * befaft
   (* Present both in ast and list of tokens.  *)
   | ExpandedTok of Common.parse_info * virtual_position
 
@@ -178,7 +180,7 @@ and name =
  *)
 
 
-and fullType = typeQualifier * typeC
+and fullType = typeQualifier * attribute list * typeC
  and typeC = typeCbis wrap (* todo reput wrap3 *)
 
   and typeCbis =
@@ -278,7 +280,7 @@ and fullType = typeQualifier * typeC
            * can cast into int so enum too, ...
            *)
            and fieldkind =
-             | Simple   of name option * fullType
+             | Simple   of name option * fullType * attribute list (* endattrs *)
              | BitField of name option * fullType *
                  info (* : *) * constExpression
               (* fullType => BitFieldInt | BitFieldUnsigned *)
@@ -297,8 +299,6 @@ and fullType = typeQualifier * typeC
         { p_namei: name option;
           p_register: bool wrap;
           p_type: fullType;
-          p_attr: attribute list;
-          p_midattr: attribute list;
           p_endattr: attribute list;
         }
         (* => (bool (register) * fullType) list * bool *)
@@ -361,7 +361,7 @@ and expression = (expressionbis * exp_info ref (* semantic: *)) wrap3
 
   | SizeOfExpr     of expression
   | SizeOfType     of fullType
-  | Cast           of fullType * attribute list * expression
+  | Cast           of fullType * expression
 
   (* gccext: *)
   | StatementExpr of compound wrap (* ( )     new scope *)
@@ -581,10 +581,10 @@ and declaration =
   (* cppext: *)
     (* bool is true if there is a ; at the end *)
   | MacroDecl of
-      (storagebis * string * argument wrap2 list * attribute list * bool)
+      (storagebis * attribute list * string * argument wrap2 list * attribute list * bool)
         wrap (* fakestart *)
   | MacroDeclInit of
-      (storagebis * string * argument wrap2 list * initialiser)
+      (storagebis * attribute list * string * argument wrap2 list * attribute list * initialiser)
 	wrap (* fakestart *)
 
      and onedecl =
@@ -597,7 +597,6 @@ and declaration =
          v_storage: storage;
          v_local: local_decl; (* cocci: *)
          v_attr: attribute list; (* gccext: *)
-         v_midattr: attribute list; (* gccext: *)
          v_endattr: attribute list; (* gccext: *)
        }
      and v_init =
@@ -616,6 +615,7 @@ and declaration =
        and initialiserbis =
           | InitExpr of expression
           | InitList of initialiser wrap2 (* , *) list
+          | InitListNoBrace of initialiser wrap2 (* , *) list (* only for #define *)
           (* gccext: *)
           | InitDesignators of designator list * initialiser
           | InitFieldOld  of string * initialiser
@@ -648,7 +648,6 @@ and definition = definitionbis wrap (* ( ) { } fakestart sto *)
     f_storage: storage;
     f_constr_inherited: expression wrap2 list;
     f_body: compound;
-    f_attr: attribute list; (* gccext: *)
     f_endattr: attribute list; (* gccext: *)
     f_old_c_style: declaration list option;
   }
@@ -698,6 +697,7 @@ and define = string wrap (* #define s eol *) * (define_kind * define_val)
 
      | DefineStmt of statement
      | DefineType of fullType
+     | DefineAttr of attribute list
      | DefineDoWhileZero of (statement * expression) wrap (* do { } while(0) *)
 
      | DefineFunction of definition
@@ -853,24 +853,24 @@ and metavars_binding = (Ast_cocci.meta_name, metavar_binding_kind) assoc
   | MetaFuncVal      of string
   | MetaLocalFuncVal of string
 
-  | MetaExprVal      of expression (* a "clean expr" *) *
+  | MetaExprVal      of expression (* a "clean expr" *) * expression (* original expr *) *
 	                (*subterm constraints, currently exprs*)
 	                Ast_cocci.meta_name list * stripped
-  | MetaExprListVal  of argument wrap2 list
-  | MetaParamVal     of parameterType
-  | MetaParamListVal of parameterType wrap2 list
+  | MetaExprListVal  of argument wrap2 list * argument wrap2 list
+  | MetaParamVal     of parameterType * parameterType
+  | MetaParamListVal of parameterType wrap2 list * parameterType wrap2 list
 
-  | MetaTypeVal      of fullType
-  | MetaInitVal      of initialiser
-  | MetaInitListVal  of newlines * initialiser wrap2 list
+  | MetaTypeVal      of fullType * fullType
+  | MetaInitVal      of initialiser * initialiser
+  | MetaInitListVal  of newlines * initialiser wrap2 list * initialiser wrap2 list
   | MetaDeclVal      of declaration * declaration
-  | MetaFieldVal     of field
-  | MetaFieldListVal of field list
+  | MetaFieldVal     of field * field
+  | MetaFieldListVal of field list * field list
   | MetaStmtVal      of statement * statement * stripped
-  | MetaStmtListVal  of statement_sequencable list * stripped
+  | MetaStmtListVal  of statement_sequencable list * statement_sequencable list * stripped
   | MetaDParamListVal of (string wrap) wrap2 list
   | MetaFmtVal       of string_format
-  | MetaAttrArgVal   of attr_arg
+  | MetaAttrArgVal   of attr_arg * attr_arg
   | MetaFragListVal  of string_fragment list
   | MetaAssignOpVal  of assignOp
   | MetaBinaryOpVal  of binaryOp
@@ -981,16 +981,27 @@ let noInIfdef () =
  * an existing C element.
  * old: or when don't want 'synchronize' on it in unparse_c.ml
  * (now have other mark for the matter).
+ * Position of fake tokens must be unique within a file so that
+ * things added to fake toks are not added at multiple places.
  *)
-let no_virt_pos = ({str="";charpos=0;line=0;column=0;file=""},-1)
+let nonpos = ref 0
+let reset_nonpos _ = nonpos := !nonpos - 1
+let no_virt_pos _ =
+  nonpos := !nonpos - 1;
+  ({str="";charpos=0;line=0;column=0;file=""},!nonpos)
 
-let fakeInfo pi  =
-  { pinfo = FakeTok ("",no_virt_pos);
+let fakeInfo befaft =
+  { pinfo = FakeTok ("",no_virt_pos(),befaft);
     cocci_tag = ref emptyAnnot;
     annots_tag = Token_annot.empty;
     comments_tag = ref emptyComments;
     danger = ref NoDanger;
   }
+
+(* before fake tokens can be moved over whitespace in unparser.
+after fake tokens don't move, stay at the end of something. *)
+let fakeBeforeInfo _ = fakeInfo Before
+let fakeAfterInfo _  = fakeInfo After
 
 let noii = []
 let noattr = []
@@ -1006,8 +1017,8 @@ let unwrap2 = fst
 let unwrap_expr ((unwrap_e, typ), iie) = unwrap_e
 let rewrap_expr ((_old_unwrap_e, typ), iie)  newe = ((newe, typ), iie)
 
-let unwrap_typeC (qu, (typeC, ii)) = typeC
-let rewrap_typeC (qu, (typeC, ii)) newtypeC  = (qu, (newtypeC, ii))
+let unwrap_typeC (qu, attr, (typeC, ii)) = typeC
+let rewrap_typeC (qu, attr, (typeC, ii)) newtypeC  = (qu, attr, (newtypeC, ii))
 
 let unwrap_typeCbis (typeC, ii) = typeC
 
@@ -1017,7 +1028,7 @@ let unwrap_st (unwrap_st, ii) = unwrap_st
 let mk_e unwrap_e ii = (unwrap_e, noType()), ii
 let mk_e_bis unwrap_e ty ii = (unwrap_e, ty), ii
 
-let mk_ty typeC ii = nQ, (typeC, ii)
+let mk_ty typeC ii = nQ, [], (typeC, ii)
 let mk_tybis typeC ii = (typeC, ii)
 
 let mk_st unwrap_st ii = (unwrap_st, ii)
@@ -1028,7 +1039,7 @@ let get_ii_st_take_care (st, ii) = ii
 let get_ii_expr_take_care (e, ii) = ii
 
 let get_st_and_ii (st, ii) = st, ii
-let get_ty_and_ii (qu, (typeC, ii)) = qu, (typeC, ii)
+let get_ty_and_ii (qu, attrs, (typeC, ii)) = (typeC, ii)
 let get_e_and_ii  (e, ii) = e, ii
 
 
@@ -1054,7 +1065,7 @@ let rewrap_str s ii =
     (match ii.pinfo with
       OriginTok pi -> OriginTok { pi with Common.str = s;}
     | ExpandedTok (pi,vpi) -> ExpandedTok ({ pi with Common.str = s;},vpi)
-    | FakeTok (_,vpi) -> FakeTok (s,vpi)
+    | FakeTok (_,vpi,befaft) -> FakeTok (s,vpi,befaft)
     | AbstractLineTok pi -> OriginTok { pi with Common.str = s;})}
 
 let rewrap_charpos charpos ii =
@@ -1063,7 +1074,7 @@ let rewrap_charpos charpos ii =
       OriginTok pi -> OriginTok { pi with Common.charpos = charpos;}
     | ExpandedTok (pi,vpi) ->
 	ExpandedTok ({ pi with Common.charpos = charpos;},vpi)
-    | FakeTok (s,vpi) -> FakeTok (s,vpi)
+    | FakeTok (s,vpi,befaft) -> FakeTok (s,vpi,befaft)
     | AbstractLineTok pi -> OriginTok { pi with Common.charpos = charpos;})}
 
 let rewrap_col col ii =
@@ -1071,7 +1082,7 @@ let rewrap_col col ii =
     (match ii.pinfo with
       OriginTok pi -> OriginTok { pi with Common.column = col;}
     | ExpandedTok (pi,vpi) -> ExpandedTok ({ pi with Common.column = col;},vpi)
-    | FakeTok (s,vpi) -> FakeTok (s,vpi)
+    | FakeTok (s,vpi,befaft) -> FakeTok (s,vpi,befaft)
     | AbstractLineTok pi -> OriginTok { pi with Common.column = col;})}
 
 let rewrap_pinfo pi ii =
@@ -1083,39 +1094,39 @@ let rewrap_pinfo pi ii =
 let get_pi = function
     OriginTok pi -> pi
   | ExpandedTok (_,(pi,_)) -> pi
-  | FakeTok (_,(pi,_)) -> pi
+  | FakeTok (_,(pi,_),_) -> pi
   | AbstractLineTok pi -> pi
 
 (* original info *)
 let get_opi = function
     OriginTok pi -> pi
   | ExpandedTok (pi,_) -> pi (* diff with get_pi *)
-  | FakeTok (_,_) -> failwith "no position information"
+  | FakeTok (_,_,_) -> failwith "no position information"
   | AbstractLineTok pi -> pi
 
 let str_of_info ii =
   match ii.pinfo with
     OriginTok pi -> pi.Common.str
   | ExpandedTok (pi,_) -> pi.Common.str
-  | FakeTok (s,_) -> s
+  | FakeTok (s,_,_) -> s
   | AbstractLineTok pi -> pi.Common.str
 
 let get_info f ii =
   match ii.pinfo with
     OriginTok pi -> f pi
   | ExpandedTok (_,(pi,_)) -> f pi
-  | FakeTok (_,(pi,_)) -> f pi
+  | FakeTok (_,(pi,_),_) -> f pi
   | AbstractLineTok pi -> f pi
 
 let get_orig_info f ii =
   match ii.pinfo with
     OriginTok pi -> f pi
   | ExpandedTok (pi,_) -> f pi (* diff with get_info *)
-  | FakeTok (_,(pi,_)) -> f pi
+  | FakeTok (_,(pi,_),_) -> f pi
   | AbstractLineTok pi -> f pi
 
 let make_expanded ii =
-  {ii with pinfo = ExpandedTok (get_opi ii.pinfo,no_virt_pos)}
+  {ii with pinfo = ExpandedTok (get_opi ii.pinfo,no_virt_pos())}
 
 let pos_of_info   ii = get_info      (function x -> x.Common.charpos) ii
 let opos_of_info  ii = get_orig_info (function x -> x.Common.charpos) ii
@@ -1131,7 +1142,7 @@ let strloc_of_info ii =
 
 let is_fake ii =
   match ii.pinfo with
-    FakeTok (_,_) -> true
+    FakeTok (_,_,_) -> true
   | _ -> false
 
 let is_origintok ii =
@@ -1145,7 +1156,7 @@ type posrv = Real of Common.parse_info | Virt of virtual_position
 let compare_pos ii1 ii2 =
   let get_pos = function
       OriginTok pi -> Real pi
-    | FakeTok (s,vpi) -> Virt vpi
+    | FakeTok (s,vpi,befaft) -> Virt vpi
     | ExpandedTok (pi,vpi) -> Virt vpi
     | AbstractLineTok pi -> Real pi in (* used for printing *)
   let pos1 = get_pos (pinfo_of_info ii1) in
@@ -1182,7 +1193,7 @@ let info_to_fixpos ii =
     OriginTok pi -> Ast_cocci.Real pi.Common.charpos
   | ExpandedTok (_,(pi,offset)) ->
       Ast_cocci.Virt (pi.Common.charpos,offset)
-  | FakeTok (_,(pi,offset)) ->
+  | FakeTok (_,(pi,offset),_) ->
       Ast_cocci.Virt (pi.Common.charpos,offset)
   | AbstractLineTok pi -> failwith "unexpected abstract"
 
@@ -1371,7 +1382,7 @@ let s_of_inc_file_bis inc_file =
 
 let fieldname_of_fieldkind fieldkind =
   match fieldkind with
-  | Simple (sopt, ft) -> sopt
+  | Simple (sopt, ft, attrs) -> sopt
   | BitField (sopt, ft, info, expr) -> sopt
 
 
@@ -1454,7 +1465,7 @@ let get_local_ii_of_tybis_inlining_ii_of_name ty =
 
 (* the following is used to obtain the argument to LocalVar *)
 let info_of_type ft =
-  let (qu, ty) = ft in
+  let (qu, attr, ty) = ft in
   (* bugfix: because of string->name, the ii can be deeper *)
   let ii = get_local_ii_of_tybis_inlining_ii_of_name ty in
   match ii with

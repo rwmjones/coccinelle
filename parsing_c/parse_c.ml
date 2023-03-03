@@ -378,9 +378,7 @@ let parse_gen ~cpp ~tos parsefunc infos s =
   result
 
 (* Please DO NOT remove this code, even though most of it is not used *)
-let type_of_string s     =
-  let typname = parse_gen ~cpp:false ~tos:true Parser_c.type_name None s in
-  Common.snd typname
+let type_of_string s     = parse_gen ~cpp:false ~tos:true Parser_c.type_name None s
 let statement_of_string  = parse_gen ~cpp:false ~tos:false Parser_c.statement None
 let expression_of_string = parse_gen ~cpp:false ~tos:false Parser_c.expr None
 let cpp_expression_of_string = parse_gen ~cpp:true ~tos:false Parser_c.expr
@@ -609,10 +607,9 @@ let rec lexer_function ~pass tr = fun lexbuf ->
           (* typedef_fix1 *)
           let v = match v with
             | Parser_c.TIdent (s, ii) ->
-                if
-                  LP.is_typedef s &&
-                    not (!Flag_parsing_c.disable_add_typedef) &&
-                    pass = 1
+                if LP.is_typedef s &&
+                  not (!Flag_parsing_c.disable_add_typedef) &&
+                  pass = 1
                 then Parser_c.TypedefIdent (s, ii)
                 else Parser_c.TIdent (s, ii)
             | x -> x
@@ -624,9 +621,26 @@ let rec lexer_function ~pass tr = fun lexbuf ->
 	    if !in_exec
 	    then v
 	    else
-	      Parsing_hacks.lookahead ~pass
-		(clean_for_lookahead (v::tr.rest_clean))
-		passed_before in
+	      let other _ =
+		Parsing_hacks.lookahead ~pass
+		  (clean_for_lookahead (v::tr.rest_clean))
+		  passed_before in
+	      match v with
+		Parser_c.TIdent(s,ii) ->
+		  let res =
+		    try Some(Data.get_special_name s)
+		    with _ -> None in
+		  (match res with
+		    Some Data.Attr -> Parser_c.TMacroAttr(s,ii)
+		  | Some Data.AttrArgs -> Parser_c.TMacroAttrArgs(s,ii)
+		  | Some Data.Declarer -> Parser_c.TMacroDecl(s, ii)
+		  | Some Data.Iterator -> Parser_c.TMacroIterator(s, ii)
+		  | Some Data.CommaInit ->
+		      tr.rest <- Parsing_hacks.fix_comma_init ii tr.rest;
+		      tr.rest_clean <- Parsing_hacks.fix_comma_init ii tr.rest_clean;
+		      v
+		  | _ -> other())
+	      | _ -> other() in
 
           tr.passed <- v::tr.passed;
 
@@ -1133,6 +1147,7 @@ and _parse_print_error_heuristic2bis saved_typedefs saved_macros
      *)
     let checkpoint = TH.line_of_tok tr.current in
     let checkpoint_file = TH.file_of_tok tr.current in
+    Ast_c.reset_nonpos();
 
     (* call the parser *)
     let elem =

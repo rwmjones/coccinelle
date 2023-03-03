@@ -753,9 +753,6 @@ rule token = parse
       { let info = tokinfo lexbuf in
         TIdent (tok lexbuf, info)
       }
-  (* the ... next to id, e.g. arg..., works with ##, e.g. ##arg *)
-  | ((id as s)  "...")
-      { TDefParamVariadic (s, tokinfo lexbuf) }
 
 
 
@@ -873,13 +870,16 @@ rule token = parse
 			 whether to use MacroAttr or MacroEndAttr *)
 		      (*if List.mem s !Data.type_names
 		      then TypedefIdent (s, info)
-		      else if List.mem s !Data.attr_names
-		      then TMacroAttr (s, info)
-		      else*) if List.mem s !Data.declarer_names
-		      then TMacroDecl (s, info)
-		      else if List.mem s !Data.iterator_names
-		      then TMacroIterator (s, info)
-		      else TIdent (s, info)
+		      else *)
+		      let res =
+			try Some(Data.get_special_name s)
+			with _ -> None in
+		      (match res with
+			Some Data.Attr -> TMacroAttr(s,info)
+		      | Some Data.AttrArgs -> TMacroAttrArgs(s,info)
+		      | Some Data.Declarer -> TMacroDecl(s, info)
+		      | Some Data.Iterator -> TMacroIterator(s, info)
+		      | _ -> TIdent (s, info))
         )
       }
   (* gccext: apparently gcc allows dollar in variable names. found such

@@ -249,9 +249,8 @@ let rec expression e =
       expression exp; mcode print_string pt; ident field
   | Ast.RecordPtAccess(exp,ar,field) ->
       expression exp; mcode print_string ar; ident field
-  | Ast.Cast(lp,ty,attr,rp,exp) ->
+  | Ast.Cast(lp,ty,rp,exp) ->
       mcode print_string_box lp; fullType ty; close_box();
-      print_attribute_list attr;
       mcode print_string rp; expression exp
   | Ast.SizeOfExpr(sizeof,exp) ->
       mcode print_string sizeof; expression exp
@@ -405,14 +404,15 @@ and storage = function
 
 and fullType ft =
   match Ast.unwrap ft with
-    Ast.Type(_,cv,ty) ->
-      (match Ast.unwrap ty with
-	Ast.Pointer(_,_) ->
-	  typeC ty;
-	  List.iter (function x -> print_string " "; mcode const_vol x) cv
-      |	_ ->
-	  List.iter (function x -> mcode const_vol x; print_string " ") cv;
-	  typeC ty)
+    Ast.Type(_,cvbefore,ty,cvafter) ->
+      let do_cvattr = function
+	  Ast.CV cv -> mcode const_vol cv
+	| Ast.Attr attr -> print_attribute attr in
+      print_between print_space do_cvattr cvbefore;
+      (if cvbefore <> [] then print_string " ");
+      typeC ty;
+      (if cvafter <> [] then print_string " ");
+      print_between print_space do_cvattr cvafter
   | Ast.AsType(ty,asty) -> fullType ty; print_string "@"; fullType asty
   | Ast.DisjType(decls) -> print_disj_list fullType decls "|"
   | Ast.ConjType(decls) -> print_disj_list fullType decls "&"
@@ -421,11 +421,11 @@ and fullType ft =
 and print_parentype (lp,ty,rp) fn =
   let function_pointer ty1 array_dec =
     match Ast.unwrap ty1 with
-     Ast.Type(_,_,fty1) ->
+     Ast.Type(_,_,fty1,_) ->
       (match Ast.unwrap fty1 with
         Ast.Pointer(ty2,star) ->
          (match Ast.unwrap ty2 with
-           Ast.Type(_,_,fty3) ->
+           Ast.Type(_,_,fty3,_) ->
             (match Ast.unwrap fty3 with
               Ast.FunctionType(ty3,lp3,params,rp3) ->
                fullType ty3;
@@ -436,9 +436,9 @@ and print_parentype (lp,ty,rp) fn =
                let _ =
                  match array_dec with
                    Some(lb1,size,rb1) ->
-                      mcode print_string lb1;
-                      print_option expression size;
-                      mcode print_string rb1
+                     mcode print_string lb1;
+                     print_option expression size;
+                     mcode print_string rb1
                  | None -> () in
                mcode print_string rp;
                mcode print_string lp3;
@@ -449,7 +449,7 @@ and print_parentype (lp,ty,rp) fn =
        | _ -> failwith "ParenType Pretty_print_cocci")
      | _ -> failwith "ParenType Pretty_print_cocci" in
   match Ast.unwrap ty with
-    Ast.Type(_,_,fty1) ->
+    Ast.Type(_,_,fty1,_) ->
       (match Ast.unwrap fty1 with
         Ast.Array(ty1,lb1,size,rb1) ->
           function_pointer ty1 (Some(lb1,size,rb1))
@@ -467,9 +467,8 @@ and varargs = function
 
 and print_fninfo = function
     Ast.FStorage(stg) -> mcode storage stg
-  | Ast.FType(ty) -> fullType ty
+  | Ast.FType(ty) -> fullType ty; print_string " "
   | Ast.FInline(inline) -> mcode print_string inline; print_string " "
-  | Ast.FAttr(attr) -> print_attribute attr; print_string " "
 
 and print_attribute_list ?(befspace=true) ?(aftspace=false) attrs =
   if befspace && not (attrs = []) then print_string " ";
@@ -498,9 +497,9 @@ and print_attr_arg arg =
 and typeC ty =
   match Ast.unwrap ty with
     Ast.BaseType(ty,strings) ->
-      List.iter (function s -> mcode print_string s; print_string " ") strings
+      print_between print_space (mcode print_string) strings
   | Ast.SignedT(sgn,ty) -> mcode sign sgn; print_option typeC ty
-  | Ast.Pointer(ty,star) -> fullType ty; mcode print_string star
+  | Ast.Pointer(ty,star) -> fullType ty; print_space(); mcode print_string star
   | Ast.ParenType(lp,ty,rp) ->
       print_parentype (lp,ty,rp) (function _ -> ())
   | Ast.FunctionType(ty,lp,params,rp) ->
@@ -555,39 +554,43 @@ and structUnion ty = print_string (Ast.string_of_structUnion ty ^ " ")
 
 and sign s = print_string (Ast.string_of_sign s ^ " ")
 
-and const_vol const_vol = print_string (Ast.string_of_const_vol [const_vol] ^ " ")
+and const_vol const_vol = print_string (Ast.string_of_const_vol const_vol ^ " ")
 
 (* --------------------------------------------------------------------- *)
 (* Variable declaration *)
 (* Even if the Cocci program specifies a list of declarations, they are
    split out into multiple declarations of a single variable each. *)
 
-and print_named_type ty midattr id =
+and print_named_type ty id =
   match Ast.unwrap ty with
-    Ast.Type(_,[],ty1) ->
+    Ast.Type(_,[],ty1,[]) ->
       (match Ast.unwrap ty1 with
         Ast.Array(ty,lb,size,rb) ->
 	  let rec loop ty k =
 	    match Ast.unwrap ty with
 	      Ast.Array(ty,lb,size,rb) ->
 		(match Ast.unwrap ty with
-		  Ast.Type(_,cv,ty) ->
-		    List.iter
-		      (function x -> mcode const_vol x; print_string " ")
-		      cv;
+		  Ast.Type(_,cvbefore,ty,cvafter) ->
+		    let do_cvattr = function
+			Ast.CV cv -> mcode const_vol cv
+		      | Ast.Attr attr -> print_attribute attr in
+		    print_between print_space do_cvattr cvbefore;
+		    (if cvbefore <> [] then print_space());
 		    loop ty
 		      (function _ ->
 			k ();
 			mcode print_string lb;
 			print_option expression size;
-			mcode print_string rb)
+			mcode print_string rb);
+		    (if cvafter <> [] then print_space());
+		    print_between print_space do_cvattr cvafter
 		| _ -> failwith "complex array types not supported")
-	    | _ -> typeC ty; print_attribute_list midattr ~befspace:false ~aftspace:true; id(); k () in
+	    | _ -> typeC ty; print_space(); id(); k () in
 	  loop ty1 (function _ -> ())
       | Ast.ParenType(lp,ty,rp) ->
           print_parentype (lp,ty,rp) (function _ -> id())
-      | _ -> fullType ty; print_attribute_list midattr ~befspace:false ~aftspace:true; id())
-  | _ -> fullType ty; print_attribute_list midattr ~befspace:false ~aftspace:true; id()
+      | _ -> fullType ty; print_space(); id())
+  | _ -> fullType ty; print_space(); id()
 
 and declaration d =
   match Ast.unwrap d with
@@ -595,43 +598,46 @@ and declaration d =
       mcode print_meta name
   | Ast.AsDecl(decl,asdecl) -> declaration decl; print_string "@";
       declaration asdecl
-  | Ast.Init(stg,ty,midattr,id,endattr,eq,ini,sem) ->
+  | Ast.Init(stg,ty,id,endattr,eq,ini,sem) ->
       print_option (mcode storage) stg;
-      print_named_type ty midattr (fun _ -> ident id);
+      print_named_type ty (fun _ -> ident id);
       print_attribute_list endattr;
       print_string " "; mcode print_string eq;
       print_string " "; initialiser ini; mcode print_string sem
-  | Ast.UnInit(stg,ty,midattr,id,endattr,sem) ->
+  | Ast.UnInit(stg,ty,id,endattr,sem) ->
       print_option (mcode storage) stg;
-      print_named_type ty midattr (fun _ -> ident id);
+      print_named_type ty (fun _ -> ident id);
       print_attribute_list endattr;
       mcode print_string sem
-  | Ast.FunProto (fninfo,attr,name,lp1,params,va,rp1,sem) ->
+  | Ast.FunProto (fninfo,name,lp1,params,va,rp1,sem) ->
       List.iter print_fninfo fninfo;
-      print_attribute_list attr;
       ident name; mcode print_string_box lp1;
       parameter_list params; varargs va;
       close_box(); mcode print_string rp1;
       mcode print_string sem
-  | Ast.MacroDecl(stg,name,lp,args,rp,attr,sem) ->
-      print_option (mcode storage) stg; ident name; mcode print_string_box lp;
+  | Ast.MacroDecl(stg,preattr,name,lp,args,rp,attr,sem) ->
+      print_option (mcode storage) stg;
+      print_attribute_list preattr;
+      ident name; mcode print_string_box lp;
       dots (function _ -> ()) expression args;
       close_box(); mcode print_string rp;
       print_attribute_list attr;
       mcode print_string sem
-  | Ast.MacroDeclInit(stg,name,lp,args,rp,eq,ini,sem) ->
-      print_option (mcode storage) stg; ident name; mcode print_string_box lp;
+  | Ast.MacroDeclInit(stg,preattr,name,lp,args,rp,attr,eq,ini,sem) ->
+      print_option (mcode storage) stg;
+      print_attribute_list preattr;
+      ident name; mcode print_string_box lp;
       dots (function _ -> ()) expression args;
       close_box(); mcode print_string rp;
+      print_attribute_list attr;
       print_string " "; mcode print_string eq;
       print_string " "; initialiser ini; mcode print_string sem
-  | Ast.TyDecl(ty,attr,sem) ->
+  | Ast.TyDecl(ty,sem) ->
       fullType ty;
-      print_attribute_list attr;
       mcode print_string sem
   | Ast.Typedef(stg,ty,id,sem) ->
       mcode print_string stg; print_string " ";
-      print_named_type ty [] (fun _ -> typeC id);
+      print_named_type ty (fun _ -> typeC id);
       mcode print_string sem
   | Ast.DisjDecl(decls) -> print_disj_list declaration decls "|"
   | Ast.ConjDecl(decls) -> print_disj_list declaration decls "&"
@@ -656,7 +662,7 @@ and field d =
       begin
 	match id with
 	  None -> fullType ty
-        | Some id -> print_named_type ty [] (fun _ -> ident id);
+        | Some id -> print_named_type ty (fun _ -> ident id);
       end;
       let bitfield (c, e) =
 	mcode print_string c;
@@ -745,12 +751,11 @@ and designator = function
 
 and parameterTypeDef p =
   match Ast.unwrap p with
-    Ast.Param(ty,midattr,Some id,attr) ->
-      print_named_type ty midattr (fun _ -> ident id);
+    Ast.Param(ty,Some id,attr) ->
+      print_named_type ty (fun _ -> ident id);
       print_attribute_list attr
-  | Ast.Param(ty,midattr,None,attr) ->
+  | Ast.Param(ty,None,attr) ->
       fullType ty;
-      assert (midattr = []);
       print_attribute_list attr
   | Ast.MetaParam(name,_,_,_) -> mcode print_meta name
   | Ast.MetaParamList(name,_,_,_,_) -> mcode print_meta name

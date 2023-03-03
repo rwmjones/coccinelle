@@ -850,7 +850,6 @@ let rec find_ifdef_mid xs =
               *)
             then begin
               msg_ifdef_mid_something();
-
               (* keep only first, treat the rest as comment *)
               info_ifdef_stmt +> List.iter
                   (TV.save_as_comment (function x -> Token_c.CppIfDirective x));
@@ -1010,7 +1009,6 @@ let find_ifdef_cparen_else xs =
           in
           if condition then begin
             msg_ifdef_cparen_else();
-
             (* keep only first, treat the rest as comment *)
             info_ifdef_stmt +>
 	    List.iter (TV.save_as_comment (fun x -> Token_c.CppIfDirective x));
@@ -1115,33 +1113,6 @@ let rec find_macro_paren xs =
   | [] -> ()
 
   (* attribute *)
-  (*
-   * Current coccinelle supports only __attribute__ or __attribute
-   * with one argument. Since the current implementation is
-   * incomplete, this code is commented out just in case.
-   * In the future, we will add support for gcc attribute with
-   * multiple arguments.
-   *)
-(*| TV.PToken ({TV.tok = Tattribute ii} as id)
-    ::Parenthised (xxs,info_parens)
-    ::xs
-     ->
-      pr2_cpp (Printf.sprintf "MACRO: attribute %s detected "
-		 (Ast_c.str_of_info ii));
-      [Parenthised (xxs, info_parens)] +>
-        iter_token_paren (TV.set_as_comment Token_c.CppAttr);
-      TV.set_as_comment Token_c.CppAttr id;
-      find_macro_paren xs
-*)
-  | TV.PToken ({TV.tok = Tattribute ii} as id)
-    ::TV.Parenthised (xxs,info_parens)
-    ::(TV.PToken {TV.tok = TPtVirg _} | TV.PToken {TV.tok = TEq _} | TV.PToken {TV.tok = TOBrace _})
-    ::xs
-     ->
-      pr2_cpp (Printf.sprintf "MACRO: attribute %s detected "
-		 (Ast_c.str_of_info ii));
-      id.TV.tok <- TMacroGccEndAttr ii;
-      find_macro_paren xs
   | TV.PToken ({TV.tok = TattributeNoarg ii} as id)
     ::xs
      ->
@@ -1156,7 +1127,7 @@ let rec find_macro_paren xs =
     ::xs when (LP.current_context () = LP.InTopLevel &&
 	      s ==~ regexp_annot) ->
       msg_attribute s;
-      id.TV.tok <- TMacroEndAttrArgs (s,ii);
+      id.TV.tok <- TMacroAttrArgs (s,ii);
       find_macro_paren xs
   | TV.PToken ({TV.tok = TCCro _})::TV.PToken ({TV.tok = TIdent (s,ii)} as id)
     ::TV.Parenthised (xxs,info_parens)
@@ -1164,14 +1135,14 @@ let rec find_macro_paren xs =
     ::xs when (LP.current_context () = LP.InTopLevel &&
 	      s ==~ regexp_annot) ->
       msg_attribute s;
-      id.TV.tok <- TMacroEndAttrArgs (s,ii);
+      id.TV.tok <- TMacroAttrArgs (s,ii);
       find_macro_paren xs
   | TV.PToken ({TV.tok = TMacroAttr (s,ii)} as attr)
     ::TV.Parenthised (xxs,info_parens)
     ::(TV.PToken {TV.tok = TPtVirg _} | TV.PToken {TV.tok = TEq _} | TV.PToken {TV.tok = TOBrace _})
     ::xs
      ->
-      attr.TV.tok <- TMacroEndAttrArgs (s,ii);
+      attr.TV.tok <- TMacroAttrArgs (s,ii);
       find_macro_paren xs
 
 (*
@@ -1255,9 +1226,15 @@ let rec find_macro_paren xs =
       id.TV.tok <- TMacroString (s, TH.info_of_tok id.TV.tok);
       find_macro_paren xs
 
-
-
-
+  (* iterator *)
+  | TV.PToken ({TV.tok = TDefine _})::
+    TV.PToken ({TV.tok = TIdentDefine (s,_)})::
+    TV.Parenthised _::
+    ((TV.PToken ({TV.tok = (Tfor _ | TMacroIterator _)})::
+    TV.Parenthised _::
+    TV.PToken ({TV.tok = TDefEOL _})::_) as xs) ->
+      Data.add_special_name s Data.Iterator;
+      find_macro_paren xs (* no need to recurse on define header *)
 
   (* recurse *)
   | (TV.PToken x)::xs -> find_macro_paren xs
@@ -1288,6 +1265,7 @@ let rec find_macro_lineparen prev_line_end xs =
 
       msg_declare_macro s;
       let info = TH.info_of_tok macro.TV.tok in
+      Data.add_special_name s Data.Declarer;
       macro.TV.tok <- TMacroDecl (Ast_c.str_of_info info, info);
 
       find_macro_lineparen true (xs)
@@ -1309,6 +1287,7 @@ let rec find_macro_lineparen prev_line_end xs =
 
       msg_declare_macro s;
       let info = TH.info_of_tok macro.TV.tok in
+      Data.add_special_name s Data.Declarer;
       macro.TV.tok <- TMacroDecl (Ast_c.str_of_info info, info);
 
       (* need retag this const, otherwise ambiguity in grammar
@@ -1338,6 +1317,7 @@ let rec find_macro_lineparen prev_line_end xs =
 
       msg_declare_macro s;
       let info = TH.info_of_tok macro.TV.tok in
+      Data.add_special_name s Data.Declarer;
       macro.TV.tok <- TMacroDecl (Ast_c.str_of_info info, info);
 
       find_macro_lineparen true (xs)
@@ -1361,6 +1341,7 @@ let rec find_macro_lineparen prev_line_end xs =
 
       msg_declare_macro s;
       let info = TH.info_of_tok macro.TV.tok in
+      Data.add_special_name s Data.Declarer;
       macro.TV.tok <- TMacroDecl (Ast_c.str_of_info info, info);
 
       find_macro_lineparen true (xs)
@@ -1378,6 +1359,7 @@ let rec find_macro_lineparen prev_line_end xs =
 
       msg_declare_macro s;
       let info = TH.info_of_tok macro.TV.tok in
+      Data.add_special_name s Data.Declarer;
       macro.TV.tok <- TMacroDecl (Ast_c.str_of_info info, info);
 
       (* continue with the rest of the line *)
@@ -1400,6 +1382,7 @@ let rec find_macro_lineparen prev_line_end xs =
 
       msg_declare_macro s;
       let info = TH.info_of_tok macro.TV.tok in
+      Data.add_special_name s Data.Declarer;
       macro.TV.tok <- TMacroDecl (Ast_c.str_of_info info, info);
 
       (* continue with the rest of the line *)
@@ -1429,6 +1412,7 @@ let rec find_macro_lineparen prev_line_end xs =
 
       msg_declare_macro s;
       let info = TH.info_of_tok macro.TV.tok in
+      Data.add_special_name s Data.Declarer;
       macro.TV.tok <- TMacroDecl (Ast_c.str_of_info info, info);
 
       find_macro_lineparen true (xs)
@@ -1496,11 +1480,7 @@ let rec find_macro_lineparen prev_line_end xs =
           (TV.PToken ({TV.col = col2 } as other)::restline2
           ) as line2)
     ::xs
-    when
-      ((*Printf.eprintf "checking on %s: %b %b %b %b\n" s
-	 (ctx = TV.InFunction) (ctx = TV.InStruct) (ctx = TV.NoContext)
-	 (ctx = TV.InInitializer);*)
-      List.mem ctx [TV.InFunction;TV.InStruct;TV.NoContext])
+    when List.mem ctx [TV.InFunction;TV.InStruct;TV.NoContext]
     (* when s ==~ regexp_macro *)
     ->
       (* This can give a false positive for K&R functions if the function
@@ -1789,8 +1769,8 @@ let insert_virtual_positions l =
 	| Ast_c.ExpandedTok (pi,_) ->
             let x' = inject (Ast_c.ExpandedTok (pi,(prev,offset))) in
 	    loop prev (offset + (strlen ii)) (x'::acc) xs
-	| Ast_c.FakeTok (s,_) ->
-            let x' = inject (Ast_c.FakeTok (s,(prev,offset))) in
+	| Ast_c.FakeTok (s,_,befaft) ->
+            let x' = inject (Ast_c.FakeTok (s,(prev,offset),befaft)) in
 	    loop prev (offset + (strlen ii)) (x'::acc) xs
 	| Ast_c.AbstractLineTok _ -> failwith "abstract not expected" in
   let rec skip_fake = function
@@ -2057,7 +2037,6 @@ let paren_before_comma l =
 
 let lookahead2 ~pass next before =
   match (next, before) with
-
   | t::_, (TOPar il)::TIdent(s,i2)::(Tstatic _|Tconst _|Textern _)::_
     when is_macro s && (LP.current_context() = LP.InParameter) ->
       (* swap context, not really in a parameter list *)
@@ -2166,49 +2145,49 @@ let lookahead2 ~pass next before =
 	(* xx tt *)
   | (TIdent (s, i1)::type_::_  , _)
     when not_struct_enum before
-	&& is_type type_ ->
-	  TCommentCpp (Token_c.CppDirective, i1)
+	&& is_type type_
+	&& s ==~ regexp_annot ->
+      msg_attribute s;
+      TMacroAttr (s,i1)
 
         (* tt xx yy ( : xx is an annot *)
-  | (TIdent (s, i1)::TIdent (s2, i2)::TOPar _::_, seen::_)
+(*| (TIdent (s, i1)::TIdent (s2, i2)::TOPar _::_, seen::_)
     when LP.current_context () = LP.InTopLevel
 	&& (is_struct_enum before || is_type seen)
 	&& s ==~ regexp_annot ->
 	  TCommentCpp (Token_c.CppMacro, i1)
-
+*)
         (* tt * xx yy ( : xx is an annot *)
   | (TIdent (s, i1)::TIdent (s2, i2)::TOPar _::_, ptr)
     when LP.current_context () = LP.InTopLevel
 	&& pointer ptr
 	&& s ==~ regexp_annot ->
-	  TCommentCpp (Token_c.CppMacro, i1)
+      msg_attribute s;
+      TMacroAttr (s,i1)
 
 	(* tt xx yy; : yy is an annot *)
   | (TIdent (s, i1)::(TPtVirg _|TEq _)::_, TIdent (s2, i2)::type_::rest)
     when (is_struct_enum (type_::rest)
 	|| is_type type_)
 	&& s ==~ regexp_annot ->
-	  TCommentCpp (Token_c.CppMacro, i1)
+      msg_attribute s;
+      TMacroAttr (s,i1)
 
 	(* tt * xx yy; : yy is an annot *)
   | (TIdent (s, i1)::(TPtVirg _|TEq _)::_, TIdent (s2, i2)::ptr)
     when pointer ptr
 	&& s ==~ regexp_annot ->
-	  TCommentCpp (Token_c.CppMacro, i1)
+      msg_attribute s;
+      TMacroAttr (s,i1)
 
 	(* tt xx yy; : yy is an annot, so xx is an ident *)
   | (TIdent (s, i1)::TIdent (s2, i2)::(TPtVirg _|TEq _)::_, seen::_)
     when (is_struct_enum before
-	|| is_type seen)
+	|| is_type seen || pointer before)
+	&& not(s ==~ regexp_annot)
 	&& s2 ==~ regexp_annot ->
 	  TIdent (s, i1)
-
-	(* tt * xx yy; : yy is an annot, so xx is an ident *)
-  | (TIdent (s, i1)::TIdent (s2, i2)::(TPtVirg _|TEq _)::_, ptr)
-    when pointer ptr
-	&& s2 ==~ regexp_annot ->
-	  TIdent (s, i1)
-
+(*
 	(* tt xx yy *)
   | (TIdent (s, i1)::TIdent (s2, i2)::_  , seen::_)
     when not_struct_enum before
@@ -2216,7 +2195,7 @@ let lookahead2 ~pass next before =
 	  if is_macro s2 then
 	    TIdent (s, i1)
 	  else
-	    TCommentCpp (Token_c.CppDirective, i1)
+	    TCommentCpp (Token_c.CppDirective, i1) *)
 
 	(* tt xx yy *)
   | (TIdent (s, i1)::rest, _)
@@ -2226,7 +2205,8 @@ let lookahead2 ~pass next before =
              (function x ->
                 is_type x || is_storage_spec x || is_type_qualif x) rest
         && s ==~ regexp_annot ->
-	    TCommentCpp (Token_c.CppMacro, i1)
+      msg_attribute s;
+      TMacroAttr (s,i1)
 
   | (TIdent (s2, i2)::_  , TIdent (s, i1)::seen::_)
     when not_struct_enum before
@@ -2284,8 +2264,7 @@ let lookahead2 ~pass next before =
     when not_struct_enum before
 	&& ok_typedef s2
 	&& is_known_typdef s2
-        ->
-	  TCommentCpp(Token_c.CppMacro, i1)
+        -> TCommentCpp(Token_c.CppMacro, i1)
 
   (* xx yy zz : xx is a typedef ident *)
   | (TIdent (s, i1)::TIdent (s2, i2)::TIdent(_,_)::_ , _)
@@ -2301,8 +2280,7 @@ let lookahead2 ~pass next before =
 	&& not_struct_enum before
 	&& ok_typedef s2
 	&& is_known_typdef s2
-        ->
-	  TCommentCpp(Token_c.CppMacro, i1)
+        -> TCommentCpp(Token_c.CppMacro, i1)
 
   (* xx yy * zz : xx is a typedef ident *)
   | (TIdent (s, i1)::TIdent (s2, i2)::ptr , _)
@@ -2310,7 +2288,7 @@ let lookahead2 ~pass next before =
 	&& not_struct_enum before
 	&& ok_typedef s
         ->
-      msg_typedef s i1 2; LP.add_typedef_root s i1;
+      msg_typedef s i1 200; LP.add_typedef_root s i1;
       TypedefIdent (s, i1)
 
   (* xx yy *)
@@ -2318,7 +2296,7 @@ let lookahead2 ~pass next before =
 	&& ok_typedef s && not (is_macro_paren s2 rest)
         ->
          (* && not_annot s2 BUT lead to false positive*)
-      msg_typedef s i1 2; LP.add_typedef_root s i1;
+      msg_typedef s i1 201; LP.add_typedef_root s i1;
       TypedefIdent (s, i1)
 
 
@@ -2805,7 +2783,7 @@ let lookahead2 ~pass next before =
           | TIfdefelse _ | TIfdefelif _ -> Token_c.Else
           | TEndif _ -> Token_c.Endif
           | _ -> Token_c.Other in (* not possible here *)
-              TCommentCpp (Token_c.CppIfDirective x, ii)
+        TCommentCpp (Token_c.CppIfDirective x, ii)
         end
       else x
 
@@ -2838,38 +2816,47 @@ let lookahead2 ~pass next before =
        * will be considered as a loop
        *)
         ->
+	  let res =
+	    try Some(Data.get_special_name s)
+	    with _ -> None in
+	  (match res with
+	    Some Data.Iterator -> TMacroIterator (s, i1)
+	  | _ ->
+	      if s ==~ regexp_foreach &&
+		is_really_foreach (Common.take_safe forLOOKAHEAD rest)
+	      then
+		begin
+		  msg_foreach s;
+		  Data.add_special_name s Data.Iterator;
+		  TMacroIterator (s, i1)
+		end
+	      else TIdent (s, i1))
 
-      if s ==~ regexp_foreach &&
-        is_really_foreach (Common.take_safe forLOOKAHEAD rest)
-
-      then begin
-        msg_foreach s;
-        TMacroIterator (s, i1)
-      end
-      else TIdent (s, i1)
-
-  | (TIdent(s1,i1)::(TPtVirg(ii2)|TEq(ii2))::rest,
+(*  | (TIdent(s1,i1)::(TPtVirg(ii2)|TEq(ii2))::rest,
      TIdent(s2,i2)::TIdent(s3,i3)::_)
       when (LP.current_context () = LP.InTopLevel &&
 	s1 ==~ regexp_annot) ->
 	  msg_attribute s1;
-	  TMacroEndAttr (s1, i1)
+	  TMacroAttr (s1, i1)
+*)
 
+  (* after an array reference and before ; or = *)
   | (TIdent(s1,i1)::(TPtVirg(ii2)|TEq(ii2))::rest,TCCro(i2)::_)
       when LP.current_context () = LP.InTopLevel &&
 	s1 ==~ regexp_annot ->
 	  msg_attribute s1;
-	  TMacroEndAttr (s1, i1)
+	  TMacroAttr (s1, i1)
 
+(*
   | (TIdent(s1,i1)::TOBrace(ii2)::rest,TCPar(i2)::_)
       when LP.current_context () = LP.InTopLevel &&
 	s1 ==~ regexp_annot ->
 	  msg_attribute s1;
-	  TMacroEndAttr (s1, i1)
+	  TMacroAttr (s1, i1) *)
 
   | (TMacroAttr(s1,i1)::(TPtVirg(ii2)|TEq(ii2)|TOBrace(ii2))::rest,_)
       ->
-	  TMacroEndAttr (s1, i1)
+	  TMacroAttr (s1, i1)
 
   | (TMacroAttr(s1,i1)::TOPar(ii2)::t::rest,_)
       when match t with TMul(_) -> false | _ -> true ->
@@ -2992,6 +2979,37 @@ let cpp_ifdef_statementize (ast :toplevel list) :toplevel list =
       aux xs
     );
   } ast
+
+let fix_comma_init ii toks =
+  let postfakeInfo pii  =
+    let (max,min) =  Lib_parsing_c.max_min_ii_by_pos pii in
+    let max_pi = Ast_c.get_info (fun x -> x) max in
+    let vp = ({str="";charpos=max_pi.Common.charpos;line=max_pi.Common.line;
+		column=max_pi.Common.column;file=max_pi.Common.file},
+	      String.length max_pi.Common.str) in
+    { pinfo = FakeTok ("",vp,Ast_c.After);
+      cocci_tag = ref Ast_c.emptyAnnot;
+      annots_tag = Token_annot.empty;
+      comments_tag = ref Ast_c.emptyComments;
+      danger = ref Ast_c.NoDanger;
+    } in
+  match toks with
+    (TOPar _::_) as rest ->
+      let rec iloop acc n = function
+	  [] -> rest (* ran out *)
+	| x::xs ->
+	    match x with
+	      TOPar _ -> iloop (x::acc) (n+1) xs
+	    | TCPar ii ->
+		if n = 1
+		then
+		  List.fold_left
+		    (fun prev cur -> cur :: prev)
+		    (x :: TNoComma (postfakeInfo [ii]) :: xs) acc
+		else iloop (x::acc) (n-1) xs
+	    | _ -> iloop (x::acc) n xs in
+      iloop [] 0 rest
+  | _ -> TNoComma (postfakeInfo [ii]) :: toks
 
 (* ----------------------------------------------------------------------- *)
 (* Changes specific to C++ *)

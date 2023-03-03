@@ -67,31 +67,33 @@ let clt2mcode_ext str isSymbol = function
     (Data.MINUS,line,lline,llineend,offset,col,strbef,straft,pos,ws) ->
       (str,Ast0.NONE,
        make_info line lline llineend offset col strbef straft isSymbol ws,
-       Ast0.MINUS(ref(Ast.NOREPLACEMENT,Ast0.default_token_info)),ref pos,-1)
+       Ast0.MINUS(ref(Ast.NOREPLACEMENT,Ast0.default_token_info)),ref pos,
+       {Ast.counter = -1; Ast.ender = false})
   | (Data.OPTMINUS,line,lline,llineend,offset,col,strbef,straft,pos,ws)->
       (str,Ast0.OPT,
        make_info line lline llineend offset col strbef straft isSymbol ws,
-       Ast0.MINUS(ref(Ast.NOREPLACEMENT,Ast0.default_token_info)),ref pos,-1)
+       Ast0.MINUS(ref(Ast.NOREPLACEMENT,Ast0.default_token_info)),ref pos,
+       {Ast.counter = -1; Ast.ender = false})
   | (Data.PLUS,line,lline,llineend,offset,col,strbef,straft,pos,ws)        ->
       (str,Ast0.NONE,
        make_info line lline llineend offset col strbef straft isSymbol ws,
-       Ast0.PLUS(Ast.ONE),ref pos,-1)
+       Ast0.PLUS(Ast.ONE),ref pos,{Ast.counter = -1; Ast.ender = false})
   | (Data.PLUSPLUS,line,lline,llineend,offset,col,strbef,straft,pos,ws)    ->
       (str,Ast0.NONE,
        make_info line lline llineend offset col strbef straft isSymbol ws,
-       Ast0.PLUS(Ast.MANY),ref pos,-1)
+       Ast0.PLUS(Ast.MANY),ref pos,{Ast.counter = -1; Ast.ender = false})
   | (Data.CONTEXT,line,lline,llineend,offset,col,strbef,straft,pos,ws)     ->
       (str,Ast0.NONE,
        make_info line lline llineend offset col strbef straft isSymbol ws,
        Ast0.CONTEXT(ref(Ast.NOTHING,
 			Ast0.default_token_info,Ast0.default_token_info)),
-       ref pos,-1)
+       ref pos,{Ast.counter = -1; Ast.ender = false})
   | (Data.OPT,line,lline,llineend,offset,col,strbef,straft,pos,ws)         ->
       (str,Ast0.OPT,
        make_info line lline llineend offset col strbef straft isSymbol ws,
        Ast0.CONTEXT(ref(Ast.NOTHING,
 			Ast0.default_token_info,Ast0.default_token_info)),
-       ref pos,-1)
+       ref pos,{Ast.counter = -1; Ast.ender = false})
 
 let clt2mcode name clt = clt2mcode_ext name false clt
 let id3name   (name, _, clt) = name
@@ -149,11 +151,6 @@ let logic_op ast_op left op right =
   let op' = Ast0.wrap (Ast0.Logical (clt2mcode ast_op op)) in  
   Ast0.wrap (Ast0.Binary(left, op', right))
 
-let make_cv cv ty =
-  match cv with
-    None -> ty
-  | Some x -> Ast0.wrap (Ast0.ConstVol(x,ty))
-
 let make_attr attr =
   Ast0.wrap(Ast0.Attribute(attr))
 
@@ -177,6 +174,17 @@ let ty_pointerify ty m =
   List.fold_left
     (fun inner cur -> Ast0.wrap (Ast0.Pointer (inner, Ast0.make_mcode "")))
     ty m
+
+let make_cv cvbefore ty cvafter =
+  match cvbefore,cvafter with
+    [],[] -> ty
+  | _ -> Ast0.wrap (Ast0.ConstVol(cvbefore,ty,cvafter))
+
+let make_ctype_and_ptr (cv1, ty, cv2, m) =
+  List.fold_left
+    (fun prev (star,cvattrs) ->
+      make_cv [] (pointerify prev [star]) cvattrs)
+    (make_cv cv1 ty cv2) m
 
 let arrayify ty ar =
   List.fold_right
@@ -515,7 +523,9 @@ let meta_dparam_list name =
 let exp_stm exp pv =
   Ast0.wrap(Ast0.ExprStatement (exp, clt2mcode ";" pv))
 
-let make_fake_mcode _ = (Ast0.default_info(),Ast0.context_befaft(),-1)
+let make_fake_mcode _ =
+  (Ast0.default_info(),Ast0.context_befaft(),
+   {Ast.counter = -1; Ast.ender = false})
 
 let ifthen iff lp tst rp thn =
   Ast0.wrap(Ast0.IfThen(clt2mcode "if" iff,

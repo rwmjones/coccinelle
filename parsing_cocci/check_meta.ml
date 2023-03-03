@@ -17,7 +17,12 @@ module VT0 = Visitor_ast0_types
 (* all fresh identifiers *)
 let fresh_table = (Hashtbl.create(51) : (Ast.meta_name, unit) Hashtbl.t)
 
-let warning s = Printf.fprintf stderr "warning: %s\n" s
+let warning line s =
+  let line =
+    if line > 0
+    then Printf.sprintf "line %d: " line
+    else "" in
+  Printf.eprintf "warning: %s%s\n" line s
 
 let promote name = (name,(),Ast0.default_info(),(),None,-1)
 
@@ -72,35 +77,37 @@ let dots fn d = List.iter fn (Ast0.unwrap d)
 
 type context = ID | FIELD | FN | GLOBAL
 
+let warned = ref ([] : string list)
+
 (* heuristic for distinguishing ifdef variables from undeclared metavariables*)
 let is_ifdef name =
   String.length name > 2 && Stdcompat.String.uppercase_ascii name = name
 
 let rec ident context old_metas table minus i =
   match Ast0.unwrap i with
-    Ast0.Id((name,_,info,_,_,_) : string Ast0.mcode) ->
+    Ast0.Id((name,_,info,_,_,_) : string Ast0.mcode) when not (List.mem name !warned) ->
       let rl = info.Ast0.pos_info.Ast0.line_start in
       let is_plus i =
  	match Ast0.get_mcodekind i with Ast0.PLUS _ -> true | _ -> false in
-      let err =
-	if List.exists (function x -> x = name) old_metas
-	    && (minus || is_plus i)
-	then
-	  begin
-	    warning
-	      (Printf.sprintf
-		 "line %d: %s, previously declared as a metavariable, is used as an identifier" rl name);
-	    true
-	  end
-	else false in
-      (match context with
-	ID ->
-	  if not (is_ifdef name) && minus &&
-	    not err(* warn only once per id *) && not info.Ast0.isSymbolIdent
-	  then
-	    warning
-	      (Printf.sprintf "line %d: should %s be a metavariable?" rl name)
-      | _ -> ())
+      if List.exists (function x -> x = name) old_metas
+	  && (minus || is_plus i)
+      then
+	begin
+	  warned := name :: !warned;
+	  warning rl
+	    (Printf.sprintf
+	       "%s, previously declared as a metavariable, is used as an identifier" name)
+	end
+      else
+	(match context with
+	  ID ->
+	    warned := name :: !warned;
+	    if not (is_ifdef name) && minus && not info.Ast0.isSymbolIdent
+	    then
+	      warning rl
+		(Printf.sprintf "should %s be a metavariable?" name)
+	| _ -> ())
+  | Ast0.Id _ -> ()
   | Ast0.MetaId(name,cstr,seedval,_) ->
       check_table table minus name;
       constraints table minus cstr;
@@ -196,9 +203,8 @@ and expression context old_metas table minus e =
   | Ast0.RecordPtAccess(exp,ar,field) ->
       expression ID old_metas table minus exp;
       ident FIELD old_metas table minus field
-  | Ast0.Cast(lp,ty,attr,rp,exp) ->
+  | Ast0.Cast(lp,ty,rp,exp) ->
       typeC old_metas table minus ty;
-      List.iter (attribute old_metas table minus) attr;
       expression ID old_metas table minus exp
   | Ast0.SizeOfExpr(szf,exp) -> expression ID old_metas table minus exp
   | Ast0.SizeOfType(szf,lp,ty,rp) -> typeC old_metas table minus ty
@@ -256,7 +262,13 @@ and check_args fn (_,args,_) =
 
 and typeC old_metas table minus t =
   match Ast0.unwrap t with
-    Ast0.ConstVol(cv,ty) -> typeC old_metas table minus ty
+    Ast0.ConstVol(cvbefore,ty,cvafter) ->
+      let do_cva = function
+	  Ast0.CV cv -> ()
+	| Ast0.Attr attr -> attribute old_metas table minus attr in
+      List.iter do_cva cvbefore;
+      typeC old_metas table minus ty;
+      List.iter do_cva cvafter
   | Ast0.Signed(sgn,ty) ->
       get_opt (typeC old_metas table minus) ty
   | Ast0.Pointer(ty,star) -> typeC old_metas table minus ty
@@ -304,9 +316,8 @@ and declaration context old_metas table minus d =
       check_table table minus name;
       constraints table minus cstr
   | Ast0.AsDecl(decl,asdecl) -> failwith "not generated yet"
-  | Ast0.Init(stg,ty,midattr,id,endattr,eq,ini,sem) ->
+  | Ast0.Init(stg,ty,id,endattr,eq,ini,sem) ->
       typeC old_metas table minus ty;
-      List.iter (attribute old_metas table minus) midattr;
       ident context old_metas table minus id;
       List.iter (attribute old_metas table minus) endattr;
       (match Ast0.unwrap ini with
@@ -319,29 +330,29 @@ and declaration context old_metas table minus d =
 	    failwith "complex initializer specification not allowed in - code"
 	  else*)
 	    initialiser old_metas table minus ini)
-  | Ast0.UnInit(stg,ty,midattr,id,endattr,sem) ->
+  | Ast0.UnInit(stg,ty,id,endattr,sem) ->
       typeC old_metas table minus ty;
-      List.iter (attribute old_metas table minus) midattr;
       ident context old_metas table minus id;
       List.iter (attribute old_metas table minus) endattr
-  | Ast0.FunProto(fi,attr,name,lp1,params,va,rp1,sem) ->
+  | Ast0.FunProto(fi,name,lp1,params,va,rp1,sem) ->
       ident FN old_metas table minus name;
       List.iter (fninfo old_metas table minus) fi;
-      List.iter (attribute old_metas table minus) attr;
       parameter_list old_metas table minus params
-  | Ast0.MacroDecl(stg,name,lp,args,rp,attr,sem) ->
-      ident GLOBAL old_metas table minus name;
-      List.iter (attribute old_metas table minus) attr;
-      dots (expression ID old_metas table minus) args
-  | Ast0.MacroDeclInit(stg,name,lp,args,rp,eq,ini,sem) ->
+  | Ast0.MacroDecl(stg,preattr,name,lp,args,rp,attr,sem) ->
+      List.iter (attribute old_metas table minus) preattr;
       ident GLOBAL old_metas table minus name;
       dots (expression ID old_metas table minus) args;
+      List.iter (attribute old_metas table minus) attr
+  | Ast0.MacroDeclInit(stg,preattr,name,lp,args,rp,attr,eq,ini,sem) ->
+      List.iter (attribute old_metas table minus) preattr;
+      ident GLOBAL old_metas table minus name;
+      dots (expression ID old_metas table minus) args;
+      List.iter (attribute old_metas table minus) attr;
       (match Ast0.unwrap ini with
 	Ast0.InitExpr exp -> expression ID old_metas table minus exp
       |	_ -> initialiser old_metas table minus ini)
-  | Ast0.TyDecl(ty,attr,sem) ->
-      typeC old_metas table minus ty;
-      List.iter (attribute old_metas table minus) attr
+  | Ast0.TyDecl(ty,sem) ->
+      typeC old_metas table minus ty
   | Ast0.Typedef(stg,ty,id,sem) ->
       typeC old_metas table minus ty;
       typeC old_metas table minus id
@@ -429,9 +440,8 @@ and initialiser_list old_metas table minus =
 
 and parameterTypeDef old_metas table minus param =
   match Ast0.unwrap param with
-    Ast0.Param(ty,midattr,id,attr) ->
+    Ast0.Param(ty,id,attr) ->
       get_opt (ident ID old_metas table minus) id;
-      List.iter (attribute old_metas table minus) midattr;
       typeC old_metas table minus ty;
       List.iter (attribute old_metas table minus) attr
   | Ast0.MetaParam(name,cstr,_) ->
@@ -587,7 +597,6 @@ and fninfo old_metas table minus = function
     Ast0.FStorage(stg) -> ()
   | Ast0.FType(ty) -> typeC old_metas table minus ty
   | Ast0.FInline(inline) -> ()
-  | Ast0.FAttr(attr) -> attribute old_metas table minus attr
 
 and attribute old_metas table minus x =
   match Ast0.unwrap x with
@@ -803,7 +812,7 @@ let check_all_marked rname err table after_err =
 	if not (!cell)
 	then
 	  let (_,name) = name in
-	  warning
+	  warning (-1)
 	    (Printf.sprintf "%s: %s %s not used %s" rname err name after_err))
     table
 
@@ -821,6 +830,7 @@ let check_both_marked rname required optional =
     optional
 
 let check_meta rname old_metas inherited_metavars metavars minus plus =
+  warned := [];
   let old_metas =
     List.map (function (_,x) -> x) (List.map Ast.get_meta_name old_metas) in
   let (fresh,other) =
