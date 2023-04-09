@@ -665,15 +665,19 @@ let islocal info =
  * performance benefit.
  *
  *)
-let add_binding2 namedef warning =
+let add_binding2 namedef warning ctx =
   let (current_scope, _older_scope) = Common.uncons !_scoped_env in
 
   if !Flag_parsing_c.check_annotater then begin
     (match namedef with
     | VarOrFunc (s, typ) ->
         if Hashtbl.mem _notyped_var s
-        then pr2 ("warning: found typing information for a variable that was" ^
-                     "previously unknown:" ^ s);
+        then
+	  let msg =
+	    Printf.sprintf
+	      "warning: %s:%d: found typing information for variable %s that was previously unknown"
+	      (Ast_c.file_of_info ctx) (Ast_c.line_of_info ctx) s in
+	  pr2 msg
     | _ -> ()
     );
 
@@ -697,14 +701,17 @@ let add_binding2 namedef warning =
       ) in
 
     if member && warning
-    then pr2 ("Type_annoter: warning, " ^ s ^
-                 " is already in current binding" ^ "\n" ^
-                 " so there is a weird shadowing");
+    then
+      let msg =
+	Printf.sprintf
+	  "Type_annoter: warning, %s:%d: %s is already in current binding so there is a weird shadowing"
+	  (Ast_c.file_of_info ctx) (Ast_c.line_of_info ctx) s in
+      pr2 msg;
   end;
   add_in_scope namedef
 
-let add_binding namedef warning =
-  Common.profile_code "TAC.add_binding" (fun () -> add_binding2 namedef warning)
+let add_binding namedef warning ctx =
+  Common.profile_code "TAC.add_binding" (fun () -> add_binding2 namedef warning ctx)
 
 
 
@@ -1257,7 +1264,7 @@ let rec visit_toplevel ~just_add_in_env ~depth elem =
 		    let local = Ast_c.LocalVar (List.hd ii).pinfo in
 		    let bind =
 		      VarOrFunc (id,(Lib.al_type (mk_ty NoType []),local)) in
-		    add_binding bind true)
+		    add_binding bind true (List.hd ii))
 		  params
 	    | _ -> ());
 	    match defval with
@@ -1276,7 +1283,7 @@ let rec visit_toplevel ~just_add_in_env ~depth elem =
 		if need_annotate_body
 		then k directive);
 
-          add_binding (Macro (s, (defkind, defval) )) true;
+          add_binding (Macro (s, (defkind, defval) )) true (List.hd ii);
 
       |	Pragma((name,rest), ii) -> ()
 
@@ -1339,9 +1346,9 @@ let rec visit_toplevel ~just_add_in_env ~depth elem =
 
               match sto with
               | StoTypedef, _inline ->
-                  add_binding (TypeDef (s,Lib.al_type t)) true;
+                  add_binding (TypeDef (s,Lib.al_type t)) true (List.hd ii);
               | _ ->
-                  add_binding (VarOrFunc (s, (Lib.al_type t, local))) true;
+                  add_binding (VarOrFunc (s, (Lib.al_type t, local))) true (List.hd ii);
 
                   x.v_type_bis :=
                     Some (typedef_fix (Lib.al_type t) !_scoped_env);
@@ -1378,13 +1385,14 @@ let rec visit_toplevel ~just_add_in_env ~depth elem =
           let structType' = Lib.al_fields structType in
           let ii = Ast_c.get_ii_typeC_take_care tbis in
           let ii' = Lib.al_ii ii in
-          add_binding (StructUnionNameDef (s, ((su, structType'),ii')))  true;
+          add_binding (StructUnionNameDef (s, ((su, structType'),ii'))) true (List.hd ii);
 
           if need_annotate_body
           then k typ (* todo: restrict ? new scope so use do_in_scope ? *)
 
       | EnumDef (sopt, base, enums) ->
 
+	  let ii = snd tbis in
           enums +> List.iter (fun ((name, eopt), iicomma) ->
 
             let s = Ast_c.str_of_name name in
@@ -1393,7 +1401,7 @@ let rec visit_toplevel ~just_add_in_env ~depth elem =
             then eopt +> Common.do_option (fun (ieq, e) ->
               Visitor_c.vk_expr bigf e
             );
-            add_binding (EnumConstant (s, sopt)) true;
+            add_binding (EnumConstant (s, sopt)) true (List.hd ii);
           );
 
 
@@ -1441,7 +1449,7 @@ let rec visit_toplevel ~just_add_in_env ~depth elem =
                 (Pointer ( Ast_c.mk_ty (FunctionType ftyp) [i1;i2])) [fakea])) [fakeopar;fakecpar]) in
 
               add_binding (VarOrFunc (funcs, (typ',islocal i1.Ast_c.pinfo)))
-                false;
+                false i1;
 
               if need_annotate_body then
                 do_in_new_scope (fun () ->
@@ -1457,7 +1465,7 @@ let rec visit_toplevel ~just_add_in_env ~depth elem =
 			    None -> Ast_c.NotLocalVar
 			  | Some ii -> Ast_c.LocalVar ii)
 			in
-		        add_binding (VarOrFunc (s,(Lib.al_type t,local))) true
+		        add_binding (VarOrFunc (s,(Lib.al_type t,local))) true i1
                     | None ->
                     pr2 "no type, certainly because Void type ?"
                   );
@@ -1481,7 +1489,7 @@ let rec visit_toplevel ~just_add_in_env ~depth elem =
       | CppTop x ->
           (match x with
           | Define ((s,ii), (DefineVar, DefineType t)) ->
-              add_binding (TypeDef (s,Lib.al_type t)) true;
+              add_binding (TypeDef (s,Lib.al_type t)) true (List.hd ii);
           | _ -> k elem
           )
 
