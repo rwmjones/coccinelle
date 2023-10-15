@@ -248,7 +248,7 @@ let cpp_keyword_table = Common.hash_of_list [
   "public",    (fun ii -> Tpublic ii);
   "template",  (fun ii -> Ttemplate ii);
   "operator",  (fun ii -> Toperator ii);
-  "final",     (fun ii -> Tfinal ii) ]
+  "final",     (fun ii -> Tfinal ii);
   "this",      (fun ii -> Tthis ii);
 ]
 

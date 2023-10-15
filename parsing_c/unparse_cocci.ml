@@ -459,8 +459,9 @@ let rec expression e =
     | Ast_c.StatementExpr (statxs, _) -> top
     | Ast_c.Constructor (t, init) -> unary
     | Ast_c.ParenExpr (e) -> primary
-    | Ast_c.New (_, t, _) -> unary
+    | Ast_c.New (_, t) -> unary
     | Ast_c.Delete(_,t) -> unary
+    | Ast_c.Lambda(_,_,_) -> unary
     | Ast_c.Defined _ -> primary
   in
 

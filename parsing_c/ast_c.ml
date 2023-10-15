@@ -371,7 +371,7 @@ and expression = (expressionbis * exp_info ref (* semantic: *)) wrap3
   | ParenExpr of expression
 
   (* for C++: *)
-  | New of (argument wrap2 (* , *) list) option * fullType * (argument wrap2 (* , *) list) option
+  | New of (argument wrap2 (* , *) list) option * argument
   | Delete of bool (* true if [] *) * expression
   | Lambda of (capture wrap2 (* , *) list) * (parameterType wrap2 list * bool wrap) * compound
 

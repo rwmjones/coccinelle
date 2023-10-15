@@ -121,7 +121,7 @@ and expressionbis =
   | StatementExpr of compound wrap
   | Constructor of fullType * initialiser
   | ParenExpr of expression
-  | New of (argument wrap2 list) option * fullType * (argument wrap2 list) option
+  | New of (argument wrap2 (* , *) list) option * argument
   | Delete of bool (* true if [] *) * expression
   | Lambda of (capture wrap2 (* , *) list) * (parameterType wrap2 list * bool wrap) * compound
   | Defined of name
