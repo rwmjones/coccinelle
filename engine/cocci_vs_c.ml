@@ -1583,7 +1583,7 @@ let rec (expression: (A.expression, Ast_c.expression) matcher) =
           ((B.SizeOfType (typb),typ),[ib1;ib2;ib3])
       )))))
 
-  | A.New (ia1,pp_opta,ia4_opt,typa,ia5_opt,init_opta), ((B.New (pp_optb,typb,init_optb), typ), ib1::ii) ->
+(*  | A.New (ia1,pp_opta,ia4_opt,typa,ia5_opt,init_opta), ((B.New (pp_optb,typb,init_optb), typ), ib1::ii) ->
       tokenf ia1 ib1 >>= (fun ia1 ib1 ->
 	(* for checking pp_opt *)
 	option (fun (ia2, x, ia3) (y,ib2,ib3,ii) ->
@@ -1636,7 +1636,7 @@ let rec (expression: (A.expression, Ast_c.expression) matcher) =
 			       return (
 			       ((A.New(ia1, pp_opta, ia4_opt, typa, ia5_opt ,init_opta))) +> wa,
 			       ((B.New(pp_optb, typb, init_optb), typ), ib1::ib23@ib4@ib5@ib67)
-                              )))))))
+                              ))))))) *)
 		
 
   | A.Delete (dlta,expa), ((B.Delete (false,expb),typ),ii) ->

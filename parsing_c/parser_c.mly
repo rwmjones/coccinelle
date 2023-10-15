@@ -993,15 +993,12 @@ new_argument:
  | TIdent TOPar TCPar
      { let fn = mk_e(Ident (RegularName (mk_string_wrap $1))) [] in
        Left(mk_e(FunCall (fn, [])) [$2;$3]) }
- | TypedefIdent TOPar argument_list_ne TCPar
+ | TypedefIdent TOPar argument_list TCPar
      { let fn = mk_e(Ident (RegularName (mk_string_wrap $1))) [] in
        Left (mk_e(FunCall (fn, $3)) [$2;$4]) }
- | TypedefIdent TOPar TCPar
-     { let fn = mk_e(Ident (RegularName (mk_string_wrap $1))) [] in
-       Left (mk_e(FunCall (fn, [])) [$2;$3]) }
  | simple_type muls
      { let ty = addTypeD ($1,nullDecl) in
-       let ((returnType,hasreg), iihasreg) = fixDeclSpecForParam ty in
+       let ((returnType,hasreg), iihasreg) = fixDeclSpecForParam ([],ty) in
        let returnType =
 	 let rec loop = function
 	     [] -> returnType
@@ -1010,8 +1007,7 @@ new_argument:
 	       mk_ty (Pointer res) [mul] in
 	 loop (List.rev $2) in
        Right (ArgType { p_namei = None; p_type = returnType;
-                        p_register = hasreg, iihasreg; p_attr = [];
-                        p_midattr = []; p_endattr = [];
+                        p_register = hasreg, iihasreg; p_endattr = [];
 		      } )
      }
  | new_argument TOCro expr TCCro
@@ -2132,15 +2128,10 @@ initialize2:
         /*(* workarounds *)*/
         /*(*----------------------------*)*/
 
-        gcc_comma_opt_struct:
-         | TComma {  [$1] }
-         | /*(* empty *)*/  {  [Ast_c.fakeInfo() +> Ast_c.rewrap_str ","]  }
-
-
-
-
-
-
+gcc_comma_opt_struct:
+ | TComma {  true, [$1] }
+ | TNoComma {  false, [$1] }
+ | /*(* empty *)*/  { false, [fakeAfterInfo() +> Ast_c.rewrap_str ","]  }
 
 
         /*(*************************************************************************)*/
@@ -2189,8 +2180,8 @@ initialize2:
          /*(* no conflict ? no need for a TMacroStruct ? apparently not as at struct
             * the rule are slightly different.
             *)*/
-         | identifier TOPar argument_list TCPar TPtVirg
-             { MacroDeclField ((fst $1, $3), [snd $1;$2;$4;$5;fakeInfo()]) }
+ | identifier TOPar macro_argument_list TCPar attributes_opt TPtVirg
+     { MacroDeclField ((fst $1, $3, $5), [snd $1;$2;$4;$6;fakeBeforeInfo()]) }
 
  | TMacroDecl TOPar macro_argument_list TCPar attributes_opt TPtVirg
      { MacroDeclField ((fst $1, $3, $5), [snd $1;$2;$4;$6;fakeBeforeInfo()]) }

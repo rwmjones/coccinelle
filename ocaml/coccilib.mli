@@ -167,7 +167,7 @@ module Ast_c :
       | StatementExpr of compound wrap
       | Constructor of fullType * initialiser
       | ParenExpr of expression
-      | New of argument wrap2 list option * fullType * argument wrap2 list option
+      | New of argument wrap2 list option * argument
       | Delete of bool * expression
       | Lambda of (capture wrap2 (* , *) list) * (parameterType wrap2 list * bool wrap) * compound
       | Defined of name
@@ -826,13 +826,13 @@ module Parser_c :
       | Tprivate of Ast_c.info
       | Tpublic of Ast_c.info
       | Tprotected of Ast_c.info
+      | Tthis of Ast_c.info
       | Toperator of Ast_c.info
       | TTemplateStart of Ast_c.info
       | TTemplateEnd of Ast_c.info
       | TTemplateEndSup of Ast_c.info
       | TTemplateEndTemplateEnd of Ast_c.info
       | Tfinal of Ast_c.info
-      | Tthis of Ast_c.info
       | Trestrict of Ast_c.info
       | Tasm of Ast_c.info
       | Tattribute of Ast_c.info
