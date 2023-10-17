@@ -958,34 +958,6 @@ unary_expr:
  | Tdefined TOPar identifier_cpp TCPar
  { mk_e(Defined $3) [$1;$2;$4] }
 
-capture:
- | ident { failwith "TBD" }
- | ident TEllipsis { failwith "TBD" }
- | ident cxx_initializer { failwith "TBD" }
- | TAnd ident { failwith "TBD" }
- | TAnd ident TEllipsis { failwith "TBD" }
- | TAnd ident cxx_initializer { failwith "TBD" }
- | Tthis { failwith "TBD" }
- | TMul Tthis { failwith "TBD" }
- | TEllipsis ident cxx_initializer { failwith "TBD" }
- | TAnd TEllipsis ident cxx_initializer { failwith "TBD" }
-
-cxx_initializer:
- | TEq     assign_expr { failwith "TBD" }
-
-captures:
- | captures_no_capture { $1 }
- | capture captures_tail { failwith "TBD" }
-
-captures_no_capture:
- | /* empty */ { failwith "TBD" }
- | TEq captures_tail { failwith "TBD" }
- | TAnd captures_tail { failwith "TBD" }
-
-captures_tail:
- | /* empty */ { failwith "TBD" }
- | TComma capture captures_tail { failwith "TBD" }
-
 new_argument:
  | TIdent TOPar argument_list_ne TCPar
      { let fn = mk_e(Ident (RegularName (mk_string_wrap $1))) [] in
