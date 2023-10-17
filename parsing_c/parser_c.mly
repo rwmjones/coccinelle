@@ -959,12 +959,9 @@ unary_expr:
  { mk_e(Defined $3) [$1;$2;$4] }
 
 new_argument:
- | TIdent TOPar argument_list_ne TCPar
+ | TIdent TOPar argument_list TCPar
      { let fn = mk_e(Ident (RegularName (mk_string_wrap $1))) [] in
        Left (mk_e(FunCall (fn, $3)) [$2;$4]) }
- | TIdent TOPar TCPar
-     { let fn = mk_e(Ident (RegularName (mk_string_wrap $1))) [] in
-       Left(mk_e(FunCall (fn, [])) [$2;$3]) }
  | TypedefIdent TOPar argument_list TCPar
      { let fn = mk_e(Ident (RegularName (mk_string_wrap $1))) [] in
        Left (mk_e(FunCall (fn, $3)) [$2;$4]) }
