@@ -960,60 +960,6 @@ rule token = parse
       (* christia: testing *)
   | (letter | '$') (letter | digit | '$') *
       { start_line true; id_tokens lexbuf }
-
-  | (letter | '$') (letter | digit | '$') *
-      ('<' (letter | '$' | '~') (letter | digit | '$' | '~') * '>') ?
-    ("::~" (letter | '$') (letter | digit | '$') *
-      ('<' (letter | '$' | '~') (letter | digit | '$' | '~') * '>') ?) +
-
-      {
-	start_line true;
-	if !Flag.c_plus_plus = Flag.Off
-	then
-	  Common.pr2_once
-	    "< and > not allowed in C identifiers, try -c++ option";
-	id_tokens lexbuf
-      }
-  | ((letter | '$') (letter | digit | '$') * )
-      ('<' (letter | '$' | '~') (letter | digit | '$' | '~') * '>')
-
-      {
-	start_line true;
-	if !Flag.c_plus_plus = Flag.Off
-	then
-	  Common.pr2_once
-	    "< and > not allowed in C identifiers, try -c++ option";
-	id_tokens lexbuf
-      }
-
-  | (((letter | '$') (letter | digit | '$') * ))
-      ('<' (letter | '$' | '~') (letter | digit | '$' | '~') * '>') ?
-    "::" (((letter | '$') (letter | digit | '$') * ))
-      ('<' (letter | '$' | '~') (letter | digit | '$' | '~') * '>') ?
-    ("::" ((letter | '$') (letter | digit | '$') * )
-      ('<' (letter | '$' | '~') (letter | digit | '$' | '~') * '>') ?) *
-
-      {
-	start_line true;
-	if !Flag.c_plus_plus = Flag.Off
-	then
-	  Common.pr2_once
-	    "~ and :: not allowed in C identifiers, try -c++ option";
-	id_tokens lexbuf
-      }
-
-   | "::" ((letter | '$') (letter | digit | '$') * )
-      ('<' (letter | '$' | '~') (letter | digit | '$' | '~') * '>') ?
-    ("::" ((letter | '$') (letter | digit | '$') * )
-      ('<' (letter | '$' | '~') (letter | digit | '$' | '~') * '>') ?) *
-      {
-	start_line true;
-	if !Flag.c_plus_plus = Flag.Off
-	then
-	  Common.pr2_once
-	    "~ and :: not allowed in C identifiers, try -c++ option";
-	id_tokens lexbuf
-      }
        (* christia: end *)
 
 
@@ -1153,56 +1099,6 @@ and metavariable_decl_token = parse
       (* christia: testing *)
   | (letter | '$') (letter | digit | '$') *
       { start_line true; id_tokens lexbuf }
-
-  | (letter | '$') (letter | digit | '$') *
-      ('<' (letter | '$' | '~') (letter | digit | '$' | '~') * '>') ?
-    ("::~" (letter | '$') (letter | digit | '$') *
-      ('<' (letter | '$' | '~') (letter | digit | '$' | '~') * '>') ?) +
-
-      { start_line true;
-	if !Flag.c_plus_plus = Flag.Off
-	then
-	  Common.pr2_once
-	    "< and > not allowed in C identifiers, try -c++ option";
-	id_tokens lexbuf
-      }
-  | ((letter | '$') (letter | digit | '$') * )
-      ('<' (letter | '$' | '~') (letter | digit | '$' | '~') * '>')
-
-      { start_line true;
-	if !Flag.c_plus_plus = Flag.Off
-	then
-	  Common.pr2_once
-	    "< and > not allowed in C identifiers, try -c++ option";
-	id_tokens lexbuf
-      }
-
-  | (((letter | '$') (letter | digit | '$') * ))
-      ('<' (letter | '$' | '~') (letter | digit | '$' | '~') * '>') ?
-    "::" (((letter | '$') (letter | digit | '$') * ))
-      ('<' (letter | '$' | '~') (letter | digit | '$' | '~') * '>') ?
-    ("::" ((letter | '$') (letter | digit | '$') * )
-      ('<' (letter | '$' | '~') (letter | digit | '$' | '~') * '>') ?) *
-
-      { start_line true;
-	if !Flag.c_plus_plus = Flag.Off
-	then
-	  Common.pr2_once
-	    "~ and :: not allowed in C identifiers, try -c++ option";
-	id_tokens lexbuf
-      }
-
-   | "::" ((letter | '$') (letter | digit | '$') * )
-      ('<' (letter | '$' | '~') (letter | digit | '$' | '~') * '>') ?
-    ("::" ((letter | '$') (letter | digit | '$') * )
-      ('<' (letter | '$' | '~') (letter | digit | '$' | '~') * '>') ?) *
-      { start_line true;
-	if !Flag.c_plus_plus = Flag.Off
-	then
-	  Common.pr2_once
-	    "~ and :: not allowed in C identifiers, try -c++ option";
-	id_tokens lexbuf
-      }
        (* christia: end *)
 
 
