@@ -492,7 +492,16 @@ and vk_statement_sequencable = fun bigf stseq ->
 
   in f (k, bigf) stseq
 
+and vk_trailing_qualifier = fun bigf qual ->
+    let iif ii = vk_ii bigf ii in
 
+    match qual with
+    | TqConst, ii -> iif ii
+    | TqFinal, ii -> iif ii
+    | TqAnd, ii -> iif ii
+    | TqAndAnd, ii -> iif ii
+    | TqConstAnd, ii -> iif ii
+    | TqConstAndAnd, ii -> iif ii
 
 and vk_type = fun bigf t ->
   let iif ii = vk_ii bigf ii in
@@ -773,6 +782,7 @@ and vk_def = fun bigf d ->
        f_constr_inherited = constr_inh;
        f_body = statxs;
        f_endattr = endattrs;
+       f_qualifier = trailing;
        f_old_c_style = oldstyle;
       }, ii
         ->
@@ -785,6 +795,7 @@ and vk_def = fun bigf d ->
           vk_param bigf param;
           iif iicomma;
         );
+        trailing +> do_option (vk_trailing_qualifier bigf);
         oldstyle +> Common.do_option (fun decls ->
           decls +> List.iter (vk_decl bigf);
         );
@@ -1581,7 +1592,6 @@ and vk_statement_s = fun bigf st ->
     st', vk_ii_s bigf ii
   in statf st
 
-
 and vk_statement_sequencable_s = fun bigf stseq ->
   let f = bigf.kstatementseq_s in
   let k stseq =
@@ -1626,8 +1636,15 @@ and vk_asmbody_s = fun bigf (string_list, colon_list) ->
     iif ii
   )
 
-
-
+and vk_trailing_qualifier_s = fun bigf qual ->
+    let iif ii = vk_ii_s bigf ii in
+    match qual with
+        | TqConst, ii -> TqConst, iif ii
+        | TqFinal, ii -> TqFinal, iif ii
+        | TqAnd, ii -> TqAnd, iif ii
+        | TqAndAnd, ii -> TqAndAnd, iif ii
+        | TqConstAnd, ii -> TqConstAnd, iif ii
+        | TqConstAndAnd, ii -> TqConstAndAnd, iif ii
 
 (* todo? a visitor for qualifier *)
 and vk_type_s = fun bigf t ->
@@ -1910,6 +1927,7 @@ and vk_def_s = fun bigf d ->
        f_constr_inherited = constr_inh;
        f_body = statxs;
        f_endattr = endattrs;
+       f_qualifier = qualifier;
        f_old_c_style = oldstyle;
       }, ii
         ->
@@ -1924,6 +1942,8 @@ and vk_def_s = fun bigf d ->
             vk_statement_sequencable_list_s bigf statxs;
          f_endattr =
             endattrs +> List.map (vk_attribute_s bigf);
+         f_qualifier = Common.map_option (vk_trailing_qualifier_s bigf) qualifier;
+            
          f_old_c_style =
             oldstyle +> Common.map_option (fun decls ->
               decls +> List.map (vk_decl_s bigf)

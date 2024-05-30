@@ -363,8 +363,7 @@ let postfakeInfo pii  =
 
 let fixFunc (typ, compound, old_style_opt) =
   let (cp,iicp) = compound in
-
-  let ((name, ty, (st,iist), iidotdot, constr_inh), endattrs) = typ in
+  let ((name, ty, (st,iist), iidotdot, constr_inh), trailing, endattrs) = typ in
 
   let (qu, attrs, tybis) = ty in
 
@@ -427,6 +426,7 @@ let fixFunc (typ, compound, old_style_opt) =
 	then []
 	else cp;
        f_endattr = endattrs;
+       f_qualifier = trailing;
        f_old_c_style = old_style_opt;
       },
       (iifunc @ iicp @ [iistart;iiend] @ iidotdot @ iist)
@@ -595,7 +595,7 @@ let args_to_params l pb =
        Tsizeof Tnew Tdelete Tusing Tdefined TOParCplusplusInit Tnamespace
        Tcpp_struct Tcpp_union Tclass Tprivate Tpublic Tprotected Toperator
        TTemplateStart TTemplateEnd TTemplateEndSup TTemplateEndTemplateEnd
-       TTemplateEndTemplateEndTemplateEnd Tfinal Tvirtual Ttypename
+       TTemplateEndTemplateEndTemplateEnd Tfinal Tvirtual Toverride Ttypename
 
 /*(* C99 *)*/
 %token <Ast_c.info>
@@ -2509,18 +2509,18 @@ function_def:
 
 start_fun: start_fun2
   { LP.new_scope();
-    let (fn, endattrs) = $1 in
+    let (fn, trailing, endattrs) = $1 in
     fix_add_params_ident fn;
     (* toreput? !LP._lexer_hint.toplevel <- false;  *)
-    (fn,endattrs)
+    (fn,trailing,endattrs)
   }
 
 start_fun2: decl_spec declaratorfd
      { let (returnType,storage) = fixDeclSpecForFuncDef $1 in
-       let (id, endattrs) = $2 in
-       (fst id, fixOldCDecl ((snd id) returnType), storage, [], []), endattrs
+       let (id, trailing, endattrs) = $2 in
+       (fst id, fixOldCDecl ((snd id) returnType), storage, [], []), trailing, endattrs
      }
-  | ctor_dtor { $1, [] }
+ | ctor_dtor { $1, None, [] }
 
 ctor_dtor:
  | Tconstructorname topar parameter_type_list tcpar {
@@ -2559,7 +2559,18 @@ introduce conflicts in the parser. */
 
 declaratorfd:
  | declarator_fn attributes_opt
-   { et "declaratorfd" (); $1, $2 }
+   { et "declaratorfd" (); $1, None, $2 }
+ | declarator_fn trailing_qualifier attributes_opt
+   { et "declaratorfd" (); $1, Some $2, $3 }
+
+trailing_qualifier:
+ | Tconst { TqConst, [$1] }
+ | Tfinal { TqFinal, [$1] }
+ | TAndLog { TqAndAnd, [$1] }
+ | TAnd { TqAnd, [$1] }
+ | Tconst TAndLog { TqConstAndAnd, [$1; $2] }
+ | Tconst TAnd { TqConstAnd, [$1; $2] }
+
 
 /*(*************************************************************************)*/
 /*(* cpp directives *)*/
@@ -2833,7 +2844,7 @@ cpp_other:
      let ty = mk_ty (FunctionType (ret, paramlist)) [$2;$4] in
      let sto = (NoSto, false, NoAlign), [] in
      (id, fixOldCDecl ty, sto, [], []) in
-   let fundef = fixFunc ((fninfo, []), $5, None) in
+   let fundef = fixFunc ((fninfo, None, []), $5, None) in
    Definition fundef
  }
 

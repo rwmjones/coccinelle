@@ -1374,6 +1374,7 @@ let aux_definition: nodei -> definition -> unit = fun topi funcdef ->
 	f_constr_inherited = constr_inh;
         f_body= compound;
         f_endattr= endattrs;
+        f_qualifier = trailing;
         f_old_c_style = oldstyle;
         }, ii) = funcdef in
   let iifunheader, iicompound, iiend =
@@ -1395,6 +1396,7 @@ let aux_definition: nodei -> definition -> unit = fun topi funcdef ->
       f_storage = sto;
       f_constr_inherited = constr_inh;
       f_endattr = endattrs;
+      f_qualifier = trailing;
       f_body = [] (* empty body *);
       f_old_c_style = oldstyle;
       }, iifunheader))

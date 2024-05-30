@@ -97,6 +97,14 @@ and attributebis =
   | GccAttribute of argument wrap2 list
   | CxxAttribute of argument wrap2 list
   | CxxAttributeUsing of name * argument wrap2 list
+and trailing_qualifier = trailing_qualifier_bis wrap
+  and trailing_qualifier_bis =
+    | TqConst
+    | TqFinal
+    | TqAnd
+    | TqAndAnd
+    | TqConstAnd
+    | TqConstAndAnd
 and attr_arg = attr_arg_bis wrap
 and attr_arg_bis = MacroAttr of string | MacroAttrArgs of string * argument wrap2 (* , *) list
 and expression = (expressionbis * exp_info ref) wrap3
@@ -274,6 +282,7 @@ and definitionbis = {
   f_constr_inherited: expression wrap2 list;
   f_body : compound;
   f_endattr : attribute list;
+  f_qualifier: trailing_qualifier option;
   f_old_c_style : declaration list option;
 }
 

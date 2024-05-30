@@ -137,6 +137,15 @@ module Ast_c :
       | GccAttribute of argument wrap2 list
       | CxxAttribute of argument wrap2 list
       | CxxAttributeUsing of name * argument wrap2 list
+    and trailing_qualifier = trailing_qualifier_bis wrap
+    and trailing_qualifier_bis =
+      Ast_c.trailing_qualifier_bis =
+      | TqConst
+      | TqFinal
+      | TqAnd
+      | TqAndAnd
+      | TqConstAnd
+      | TqConstAndAnd
     and attr_arg = attr_arg_bis wrap
     and attr_arg_bis =
       Ast_c.attr_arg_bis =
@@ -372,6 +381,7 @@ module Ast_c :
       f_constr_inherited: expression wrap2 list;
       f_body : compound;
       f_endattr : attribute list;
+      f_qualifier: trailing_qualifier option;
       f_old_c_style : declaration list option;
     }
 
@@ -841,6 +851,7 @@ module Parser_c :
       | TTemplateEndTemplateEndTemplateEnd of Ast_c.info
       | Tfinal of Ast_c.info
       | Tvirtual of Ast_c.info
+      | Toverride of Ast_c.info
       | Ttypename of Ast_c.info
       | Trestrict of Ast_c.info
       | Tasm of Ast_c.info

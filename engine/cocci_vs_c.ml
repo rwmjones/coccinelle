@@ -5642,6 +5642,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
 		  f_constr_inherited = constr_inh;
                   f_endattr = endattrs;
                   f_body = body;
+                  f_qualifier = trailing;
                   f_old_c_style = oldstyle;
                   }, ii) ->
       assert (body = []);
@@ -5702,6 +5703,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
                              f_storage = stob;
 			     f_constr_inherited = constr_inh;
                              f_endattr = endattrs;
+                             f_qualifier = trailing;
                              f_body = body;
                              f_old_c_style = oldstyle; (* TODO *)
                            },

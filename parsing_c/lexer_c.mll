@@ -264,7 +264,7 @@ let cpp_keyword_table = Common.hash_of_list [
   "final",     (fun ii -> Tfinal ii);
   "virtual",   (fun ii -> Tvirtual ii);
   "typename",  (fun ii -> Ttypename ii);
-  "override",  (fun ii -> TMacroAttr("override",ii));
+  "override",  (fun ii -> Toverride ii);
   "noexcept",  (fun ii -> TMacroAttr("noexcept",ii));
   "decltype",  (fun ii -> Ttypeof ii);
   "try",       (fun ii -> Ttry ii);

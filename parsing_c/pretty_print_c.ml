@@ -276,6 +276,26 @@ let mk_pretty_printers
 	| ArgAction action -> pp_action action)
 
 (* ---------------------- *)
+  and pp_trailing = function
+    | TqConst, ii -> 
+    let i = Common.tuple_of_list1 ii in
+    pr_elem i
+    | TqFinal, ii ->
+    let i = Common.tuple_of_list1 ii in
+    pr_elem i
+    | TqAnd, ii ->
+    let i = Common.tuple_of_list1 ii in
+    pr_elem i
+    | TqAndAnd, ii ->
+    let i = Common.tuple_of_list1 ii in
+    pr_elem i
+    | TqConstAnd, ii ->
+    let i = Common.tuple_of_list1 ii in
+    pr_elem i
+    | TqConstAndAnd, ii -> 
+    let i = Common.tuple_of_list1 ii in
+    pr_elem i
+    
   and pp_name = function
     | RegularName (s, ii) ->
         let (i1) = Common.tuple_of_list1 ii in
@@ -1340,6 +1360,8 @@ and pp_init (init, iinit) =
           f_storage = sto;
 	  f_constr_inherited = constr_inh;
           f_body = statxs;
+          f_endattr = endattrs;
+          f_qualifier = trailing;
 	} = defbis in
     let (idotdot,isto) =
       if !Flag.c_plus_plus = Flag.Off
@@ -1358,6 +1380,8 @@ and pp_init (init, iinit) =
     pp_param_list paramst;
     iib +> List.iter pr_elem;
     pr_elem iifunc2;
+    Common.do_option pp_trailing trailing;
+    pp_attributes endattrs;
 
     if !Flag.c_plus_plus = Flag.Off && constr_inh <> []
     then
