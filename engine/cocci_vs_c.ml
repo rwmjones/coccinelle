@@ -2725,7 +2725,7 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
          | Some s ->
              pr2 (Printf.sprintf
               "warning: both a typedef (%s) and struct name introduction (%s)"
-              (Ast_c.str_of_name nameidb) s
+              (Ast_c.str_of_name nameidb) (Ast_c.str_of_name s)
              );
              pr2 "warning: I will consider only the typedef";
              let (iisub, iisb, lbb, rbb) = tuple_of_list4 ii in
@@ -4211,16 +4211,17 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
 	a definition.  In this case, the name field is always present.
         This case is also called from the case for A.StructUnionDef when
         a name is present in the C code. *)
-    | A.StructUnionName(sua, Some sa), (B.StructUnionName (sub, sb), ii) ->
+    | A.StructUnionName(sua, Some sa), (B.StructUnionName (sub, nb), ii) ->
         (* sa is now an ident, not an mcode, old: ... && (term sa) = sb *)
         let (ib1, ib2) = tuple_of_list2 ii in
         if equal_structUnion  (term sua) sub
         then
-          ident DontKnow sa (sb, ib2) >>= (fun sa (sb, ib2) ->
+          let nb_original_name = nb in
+          ident DontKnow sa (Ast_c.str_of_name nb, ib2) >>= (fun sa (sb, ib2) ->
           tokenf sua ib1 >>= (fun sua ib1 ->
             return (
               (A.StructUnionName (sua, Some sa)) +> A.rewrap ta,
-              (B.StructUnionName (sub, sb), [ib1;ib2])
+              (B.StructUnionName (sub, nb_original_name), [ib1;ib2])
               )))
         else fail
 
@@ -4933,7 +4934,7 @@ and compatible_typeC a (b,local) =
     | A.StructUnionName (sua, name),
 	(qub, attrb, (B.StructUnionName (sub, sb),ii)) ->
 	  if equal_structUnion_type_cocci sua sub
-	  then structure_type_name name sb ii
+	  then structure_type_name name (Ast_c.str_of_name sb) ii
 	  else fail
     | A.EnumName (_, sta, name),
 	(qub, attrb, (B.EnumName (stb, Some sb),ii)) ->

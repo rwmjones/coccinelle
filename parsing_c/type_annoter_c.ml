@@ -160,7 +160,7 @@ type namedef =
   (* also used for macro type aliases *)
   | TypeDef   of string * fullType
   (* the structType contains nested "idents" with struct scope *)
-  | StructUnionNameDef of string * (structUnion * structType) wrap
+  | StructUnionNameDef of Ast_c.name * (structUnion * structType) wrap
 
   (* cppext: *)
   | Macro        of string * (define_kind * define_val)
@@ -277,12 +277,12 @@ let member_env_lookup_typedef (s : string) (env : environment) =
 let lookup_structunion (_su, s) env =
   match env with
   | [] -> raise Not_found
-  | env :: _ -> StringMap.find s env.struct_union_name_def
+  | env :: _ -> StringMap.find (Ast_c.str_of_name s) env.struct_union_name_def
 
 let member_env_lookup_structunion (_su, s) env =
   match env with
   | [] -> false
-  | env :: _ -> StringMap.mem s env.struct_union_name_def
+  | env :: _ -> StringMap.mem (Ast_c.str_of_name s) env.struct_union_name_def
 
 let lookup_macro s env =
   match env with
@@ -319,7 +319,7 @@ let add_cache_binding_in_scope namedef =
 	  {fr with typedef = new_typedef_c}
       | IC.RetStructUnionNameDef (s, (su, typ)) ->
 	  {fr with
-	   struct_union_name_def = StringMap.add s (su, typ) fr.struct_union_name_def}
+	   struct_union_name_def = StringMap.add (Ast_c.str_of_name s) (su, typ) fr.struct_union_name_def}
       | IC.RetEnumConstant (s, body) ->
 	  {fr with
 	   enum_constant = StringMap.add s body fr.enum_constant} in
@@ -658,7 +658,7 @@ let add_in_scope namedef =
 	  {current with typedef = new_typedef}
       | StructUnionNameDef (s, (su, typ)) ->
 	  {current with
-	   struct_union_name_def = StringMap.add s (su, typ) current.struct_union_name_def}
+	   struct_union_name_def = StringMap.add (Ast_c.str_of_name s) (su, typ) current.struct_union_name_def}
       | Macro (s, body) ->
 	  {current with macro = StringMap.add s body current.macro}
       | EnumConstant (s, body) ->
@@ -711,7 +711,7 @@ let add_binding2 namedef warning =
       | TypeDef   (s, typ) ->
           member_env_lookup_typedef s env, s
       | StructUnionNameDef (s, (su, typ)) ->
-          member_env_lookup_structunion (su, s) env, s
+          member_env_lookup_structunion (su, s) env, (Ast_c.str_of_name s)
       | Macro (s, body) ->
           member_env_lookup_macro s env, s
       | EnumConstant (s, body) ->
@@ -1070,7 +1070,7 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
                     | Not_found ->
                         pr2 (spf
                                 "TYPE-ERROR: field '%s' does not belong in struct %s"
-                                fld (match sopt with Some s -> s |_ -> "<anon>"));
+                                fld (match sopt with Some s -> (Ast_c.str_of_name s) |_ -> "<anon>"));
                         Type_c.noTypeHere
                     | Multi_found ->
                         pr2 "TAC:MultiFound";

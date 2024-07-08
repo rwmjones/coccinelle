@@ -35,10 +35,10 @@ and typeCbis =
   | Decimal of constExpression * constExpression option
   | FunctionType of functionType
   | EnumDef of fullType * fullType option * enumType
-  | StructUnion of structUnion * string option * info option (* C++, final *) *
+  | StructUnion of structUnion * name option * info option (* C++, final *) *
 	base_class wrap2 list (* C++ *) * structType (* new scope *)
   | EnumName of structUnion option * string option
-  | StructUnionName of structUnion * string
+  | StructUnionName of structUnion * name
   | TypeName of name * fullType option
   | QualifiedType of fullType option * name
   | FieldType of fullType * name * constExpression option

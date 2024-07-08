@@ -1006,6 +1006,7 @@ let rec aux_statement : (nodei option * xinfo) -> statement -> nodei list -> nod
           lbl s retchildren
       in
       !g +> add_arc_opt (starti, newi);
+      Printf.eprintf "starti: %s\n" (match starti with None -> "none" | Some _ -> "some");
       let newi = insert_all_braces xi.braces newi RetAfterNode "[ret after]" in
 
       if xi.under_ifthen
