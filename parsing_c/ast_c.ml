@@ -1448,7 +1448,7 @@ let rec str_of_name ident =
       "operator" ^ (if space_needed then " " else "") ^
       (String.concat "" (List.map str_of_info (List.tl ii)))
   | QualName xs ->
-      xs +> List.map (fun (nm,ii) -> str_of_name nm) +> String.concat "##"
+      xs +> List.map (fun (nm,ii) -> str_of_name nm) +> String.concat "::"
   | CppConcatenatedName xs ->
       xs +> List.map (fun (x,iiop) -> unwrap x) +> String.concat "##"
   | CppVariadicName (s, ii) -> "##" ^ s
