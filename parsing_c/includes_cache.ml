@@ -110,7 +110,7 @@ let print_dependency_graph _ =
 (*****************************************************************************)
 
 type cache_exp =
-  | CacheField of string (* Name of the struct/union it is defined in *)
+  | CacheField of Ast_c.name (* Name of the struct/union it is defined in *)
   | CacheEnumConst
   | CacheVarFunc
   | CacheTypedef
@@ -120,7 +120,7 @@ type cache_return =
   | RetVarOrFunc of string * Ast_c.exp_type
   | RetEnumConstant of string * Ast_c.fullType
   | RetTypeDef   of string * Ast_c.fullType
-  | RetStructUnionNameDef of string * (Ast_c.structUnion * Ast_c.structType)
+  | RetStructUnionNameDef of Ast_c.name * (Ast_c.structUnion * Ast_c.structType)
                           Ast_c.wrap
 
 (* Map name to list of files it is defined in *)

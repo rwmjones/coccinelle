@@ -194,11 +194,11 @@ and fullType = typeQualifier * attribute list * typeC
   | FunctionType    of functionType
 
   | EnumDef         of fullType * fullType (*enum_base*) option * enumType
-  | StructUnion     of structUnion * string option * info option (* C++, final *) *
+  | StructUnion     of structUnion * name option * info option (* C++, final *) *
 	base_class wrap2 list (* C++ *) * structType (* new scope *)
 
   | EnumName        of structUnion option * string option
-  | StructUnionName of structUnion * string
+  | StructUnionName of structUnion * name
 
   | TypeName   of name * fullType option (* semantic: filled later *)
 
