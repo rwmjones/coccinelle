@@ -534,7 +534,8 @@ and vk_type = fun bigf t ->
 	do_option (vk_type bigf) baset;
 	vk_enum_fields bigf enumt
 
-    | StructUnion (sopt, _su, optfinal, base_classes, fields) ->
+    | StructUnion (sopt, su, optfinal, base_classes, fields) ->
+	do_option (vk_name bigf) su;
 	do_option (vk_info bigf) optfinal;
 	vk_base_class_list bigf base_classes;
         vk_struct_fields bigf fields
@@ -1666,7 +1667,7 @@ and vk_type_s = fun bigf t ->
 		   fmap (function baset -> baset) baset,
 		   vk_enum_fields_s bigf enumt)
       | StructUnion (sopt, su, optfinal, base_classes, fields) ->
-          StructUnion (sopt, su,
+          StructUnion (sopt, map_option (vk_name_s bigf) su,
 		       map_option (vk_info_s bigf) optfinal,
 		       vk_base_class_list_s bigf base_classes,
 		       vk_struct_fields_s bigf fields)
