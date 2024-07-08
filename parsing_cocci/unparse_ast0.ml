@@ -38,6 +38,8 @@ let rec meta_pos l =
 (* --------------------------------------------------------------------- *)
 (* Modified code *)
 
+let printa a = 2*(Obj.magic a)
+
 let mcodekind brackets fn x info mc =
   let print = function
       Ast.Noindent s | Ast.Indent s | Ast.Space s -> print_string s in

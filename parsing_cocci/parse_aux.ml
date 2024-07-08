@@ -556,6 +556,7 @@ let forloop fr lp e1 sc1 e2 sc2 e3 rp s =
 
 let forloop2 fr lp decl e2 sc2 e3 rp s =
   let bef = (Ast0.default_info(),Ast0.context_befaft()) in
+  Printf.eprintf "decl: %s\n" (Dumper.dump decl);
   let first = Ast0.wrap(Ast0.ForDecl (bef,decl,e2,clt2mcode ";" sc2,e3)) in
   Ast0.wrap(Ast0.For(clt2mcode "for" fr,clt2mcode "(" lp,first,
 		     clt2mcode ")" rp,s,make_fake_mcode()))

@@ -64,7 +64,7 @@ it *)
 	 | Ast0.Dots(dots,whencode) -> Ast0.Dots(dots,[])
 	 | s -> s)) in
 
-  let topfn r k e = Ast0.TopTag(e) :: (k e) in
+  let topfn r k e = Printf.eprintf "TOP:\n"; flush stderr; Unparse_ast0.top_level e; Format.print_newline(); Ast0.TopTag(e) :: (k e) in
 
   let res =
     V0.combiner_default bind option_default
@@ -407,90 +407,90 @@ let call_collect_minus context_nodes :
   List.map
     (function e ->
       let rec f' = (function
-	Ast0.DotsExprTag(e) ->
+	Ast0.DotsExprTag(e) -> Printf.eprintf "-index %d comes from DotsExprTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_expression_dots e)
-      | Ast0.DotsInitTag(e) ->
+      | Ast0.DotsInitTag(e) -> Printf.eprintf "-index %d comes from DotsInitTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_initialiser_list e)
-      | Ast0.DotsParamTag(e) ->
+      | Ast0.DotsParamTag(e) -> Printf.eprintf "-index %d comes from DotsParamTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_parameter_list e)
-      | Ast0.DotsTemplateParamTag(e) ->
+      | Ast0.DotsTemplateParamTag(e) -> Printf.eprintf "-index %d comes from DotsTemplateParamTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_template_parameter_list e)
-      | Ast0.DotsStmtTag(e) ->
+      | Ast0.DotsStmtTag(e) -> Printf.eprintf "-index %d comes from DotsStmtTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_statement_dots e)
-      | Ast0.DotsDeclTag(e) ->
+      | Ast0.DotsDeclTag(e) -> Printf.eprintf "-index %d comes from DotsDeclTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_declaration_dots e)
-      | Ast0.DotsFieldTag(e) ->
+      | Ast0.DotsFieldTag(e) -> Printf.eprintf "-index %d comes from DotsFieldTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_field_dots e)
-      | Ast0.DotsEnumDeclTag(e) ->
+      | Ast0.DotsEnumDeclTag(e) -> Printf.eprintf "-index %d comes from DotsEnumDeclTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_enum_decl_dots e)
-      | Ast0.DotsCaseTag(e) ->
+      | Ast0.DotsCaseTag(e) -> Printf.eprintf "-index %d comes from DotsCaseTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_case_line_dots e)
-      | Ast0.DotsDefParamTag(e) ->
+      | Ast0.DotsDefParamTag(e) -> Printf.eprintf "-index %d comes from DotsDefParamTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_define_param_dots e)
-      | Ast0.IdentTag(e) ->
+      | Ast0.IdentTag(e) -> Printf.eprintf "-index %d comes from IdentTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_ident e)
-      | Ast0.ExprTag(e) ->
+      | Ast0.ExprTag(e) -> Printf.eprintf "-index %d comes from ExprTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_expression e)
-      | Ast0.AssignOpTag op ->
+      | Ast0.AssignOpTag op -> Printf.eprintf "-index %d comes from AssignOpTag\n" (Ast0.get_index op);
 	  (Ast0.get_index op,
 	   (collect_minus_join_points op).VT0.combiner_rec_assignOp op)
-      | Ast0.BinaryOpTag op ->
+      | Ast0.BinaryOpTag op -> Printf.eprintf "-index %d comes from BinaryOpTag\n" (Ast0.get_index op);
 	  (Ast0.get_index op,
 	   (collect_minus_join_points op).VT0.combiner_rec_binaryOp op)
       | Ast0.ArgExprTag(e) | Ast0.TestExprTag(e) ->
 	  failwith "not possible - iso only"
-      | Ast0.TypeCTag(e) ->
+      | Ast0.TypeCTag(e) -> Printf.eprintf "-index %d comes from TypeCTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_typeC e)
-      | Ast0.ParamTag(e) ->
+      | Ast0.ParamTag(e) -> Printf.eprintf "-index %d comes from ParamTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_parameter e)
-      | Ast0.TemplateParamTag(e) ->
+      | Ast0.TemplateParamTag(e) -> Printf.eprintf "-index %d comes from TemplateParamTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_template_parameter e)
-      | Ast0.InitTag(e) ->
+      | Ast0.InitTag(e) -> Printf.eprintf "-index %d comes from InitTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_initialiser e)
-      | Ast0.DeclTag(e) ->
+      | Ast0.DeclTag(e) -> Printf.eprintf "-index %d comes from DeclTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_declaration e)
-      | Ast0.FieldTag(e) ->
+      | Ast0.FieldTag(e) -> Printf.eprintf "-index %d comes from FieldTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_field e)
-      | Ast0.EnumDeclTag(e) ->
+      | Ast0.EnumDeclTag(e) -> Printf.eprintf "-index %d comes from EnumDeclTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_enumdecl e)
-      | Ast0.StmtTag(e) ->
+      | Ast0.StmtTag(e) -> Printf.eprintf "-index %d comes from StmtTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_statement e)
-      | Ast0.ForInfoTag(e) ->
+      | Ast0.ForInfoTag(e) -> Printf.eprintf "-index %d comes from ForInfoTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_forinfo e)
-      | Ast0.StringFragmentTag(e) ->
+      | Ast0.StringFragmentTag(e) -> Printf.eprintf "-index %d comes from StringFragmentTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_string_fragment e)
-      | Ast0.AttributeTag(e) ->
+      | Ast0.AttributeTag(e) -> Printf.eprintf "-index %d comes from AttributeTag\n" (Ast0.get_index e);
           (Ast0.get_index e,
            (collect_minus_join_points e).VT0.combiner_rec_attribute e)
-      | Ast0.AttrArgTag(e) ->
+      | Ast0.AttrArgTag(e) -> Printf.eprintf "-index %d comes from AttrArgTag\n" (Ast0.get_index e);
           (Ast0.get_index e,
            (collect_minus_join_points e).VT0.combiner_rec_attr_arg e)
-      | Ast0.CaseLineTag(e) ->
+      | Ast0.CaseLineTag(e) -> Printf.eprintf "-index %d comes from CaseLineTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_case_line e)
-      | Ast0.TopTag(e) ->
+      | Ast0.TopTag(e) -> Printf.eprintf "-index %d comes from TopTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_top_level e)
       | Ast0.IsoWhenTag(_) -> failwith "only within iso phase"
@@ -709,93 +709,99 @@ let collect_plus_nodes root =
 
 let call_collect_plus context_nodes :
     (int * (Ast0.info * Ast.count * Ast.anything) list) list =
+  Printf.eprintf "context nodes: %d\n" (List.length context_nodes);
   List.map
     (function e ->
       let rec f' = (function
-	Ast0.DotsExprTag(e) ->
+	Ast0.DotsExprTag(e) -> Printf.eprintf "+index %d comes from DotsExprTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_expression_dots e)
-      | Ast0.DotsInitTag(e) ->
+      | Ast0.DotsInitTag(e) -> Printf.eprintf "+index %d comes from DotsInitTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_initialiser_list e)
-      | Ast0.DotsParamTag(e) ->
+      | Ast0.DotsParamTag(e) -> Printf.eprintf "+index %d comes from DotsParamTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_parameter_list e)
-      | Ast0.DotsTemplateParamTag(e) ->
+      | Ast0.DotsTemplateParamTag(e) -> Printf.eprintf "+index %d comes from DotsTemplateParamTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_template_parameter_list e)
-      | Ast0.DotsStmtTag(e) ->
+      | Ast0.DotsStmtTag(e) -> Printf.eprintf "+index %d comes from DotsStmtTag: %d\n" (Ast0.get_index e)
+	    (List.length ((collect_plus_nodes e).VT0.combiner_rec_statement_dots e));
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_statement_dots e)
-      | Ast0.DotsDeclTag(e) ->
+      | Ast0.DotsDeclTag(e) -> Printf.eprintf "+index %d comes from DotsDeclTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_declaration_dots e)
-      | Ast0.DotsFieldTag(e) ->
+      | Ast0.DotsFieldTag(e) -> Printf.eprintf "+index %d comes from DotsFieldTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_field_dots e)
-      | Ast0.DotsEnumDeclTag(e) ->
+      | Ast0.DotsEnumDeclTag(e) -> Printf.eprintf "+index %d comes from DotsEnumDeclTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_enum_decl_dots e)
-      | Ast0.DotsCaseTag(e) ->
+      | Ast0.DotsCaseTag(e) -> Printf.eprintf "+index %d comes from DotsCaseTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_case_line_dots e)
-      | Ast0.DotsDefParamTag(e) ->
+      | Ast0.DotsDefParamTag(e) -> Printf.eprintf "+index %d comes from DotsDefParamTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_define_param_dots e)
-      | Ast0.IdentTag(e) ->
+      | Ast0.IdentTag(e) -> Printf.eprintf "+index %d comes from IdentTag: %d\n" (Ast0.get_index e)
+	    (List.length ((collect_plus_nodes e).VT0.combiner_rec_ident e));
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_ident e)
-      | Ast0.ExprTag(e) ->
+      | Ast0.ExprTag(e) -> Printf.eprintf "+index %d comes from ExprTag: %d\n" (Ast0.get_index e)
+	    (List.length ((collect_plus_nodes e).VT0.combiner_rec_expression e));
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_expression e)
-      | Ast0.AssignOpTag(op) ->
+      | Ast0.AssignOpTag(op) -> Printf.eprintf "+index %d comes from AssignOpTag\n" (Ast0.get_index op);
 	  (Ast0.get_index op,
 	   (collect_plus_nodes op).VT0.combiner_rec_assignOp op)
-      | Ast0.BinaryOpTag(op) ->
+      | Ast0.BinaryOpTag(op) -> Printf.eprintf "+index %d comes from BinaryOpTag\n" (Ast0.get_index op);
 	  (Ast0.get_index op,
 	   (collect_plus_nodes op).VT0.combiner_rec_binaryOp op)
       | Ast0.ArgExprTag(_) | Ast0.TestExprTag(_) ->
 	  failwith "not possible - iso only"
-      | Ast0.TypeCTag(e) ->
+      | Ast0.TypeCTag(e) -> Printf.eprintf "+index %d comes from TypeCTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_typeC e)
-      | Ast0.InitTag(e) ->
+      | Ast0.InitTag(e) -> Printf.eprintf "+index %d comes from InitTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_initialiser e)
-      | Ast0.ParamTag(e) ->
+      | Ast0.ParamTag(e) -> Printf.eprintf "+index %d comes from ParamTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_parameter e)
-      | Ast0.TemplateParamTag(e) ->
+      | Ast0.TemplateParamTag(e) -> Printf.eprintf "+index %d comes from TemplateParamTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_template_parameter e)
-      | Ast0.DeclTag(e) ->
+      | Ast0.DeclTag(e) -> Printf.eprintf "+index %d comes from DeclTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_declaration e)
-      | Ast0.FieldTag(e) ->
+      | Ast0.FieldTag(e) -> Printf.eprintf "+index %d comes from FieldTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_field e)
-      | Ast0.EnumDeclTag(e) ->
+      | Ast0.EnumDeclTag(e) -> Printf.eprintf "+index %d comes from EnumDeclTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_enumdecl e)
-      | Ast0.StmtTag(e) ->
+      | Ast0.StmtTag(e) -> Printf.eprintf "+index %d comes from StmtTag: %d\n" (Ast0.get_index e)
+	    (List.length ((collect_plus_nodes e).VT0.combiner_rec_statement e));
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_statement e)
-      | Ast0.ForInfoTag(e) ->
+      | Ast0.ForInfoTag(e) -> Printf.eprintf "+index %d comes from ForInfoTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_forinfo e)
-      | Ast0.CaseLineTag(e) ->
+      | Ast0.CaseLineTag(e) -> Printf.eprintf "+index %d comes from CaseLineTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_case_line e)
-      | Ast0.StringFragmentTag(e) ->
+      | Ast0.StringFragmentTag(e) -> Printf.eprintf "+index %d comes from StringFragmentTag\n" (Ast0.get_index e);
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_string_fragment e)
-      | Ast0.AttributeTag(e) ->
+      | Ast0.AttributeTag(e) -> Printf.eprintf "+index %d comes from AttributeTag\n" (Ast0.get_index e);
           (Ast0.get_index e,
            (collect_plus_nodes e).VT0.combiner_rec_attribute e)
-      | Ast0.AttrArgTag(e) ->
+      | Ast0.AttrArgTag(e) -> Printf.eprintf "+index %d comes from AttrArgTag\n" (Ast0.get_index e);
           (Ast0.get_index e,
            (collect_plus_nodes e).VT0.combiner_rec_attr_arg e)
-      | Ast0.TopTag(e) ->
+      | Ast0.TopTag(e) -> Printf.eprintf "+index %d comes from TopTag: %d\n" (Ast0.get_index e)
+	    (List.length ((collect_plus_nodes e).VT0.combiner_rec_top_level e));
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_top_level e)
       | Ast0.IsoWhenTag(_) -> failwith "only within iso phase"
@@ -827,6 +833,7 @@ let redo info start finish =
 
 let find_neighbors (index,l) :
     int * (Ast0.info * Ast.count * (Ast.anything list list)) list =
+  Printf.eprintf "calling find neighbors %s\n" (Dumper.dump l); flush stderr;
   let rec loop = function
       [] -> []
     | (i,c,x)::rest ->
@@ -859,10 +866,14 @@ let find_neighbors (index,l) :
 
 let process_plus plus :
     (int * (Ast0.info * Ast.count * Ast.anything list list) list) list =
+  Printf.eprintf "plus elements: %d\n" (List.length plus);
   List.concat
     (List.map
        (function x ->
-	 List.map find_neighbors (call_collect_plus (collect_context x)))
+	 Printf.eprintf "have a thing\n"; flush stderr;
+	 let ctx = collect_context x in
+	 Printf.eprintf "collected context: %d\n" (List.length ctx); flush stderr;
+	 List.map find_neighbors (call_collect_plus ctx))
        plus)
 
 (* --------------------------------------------------------------------- *)
@@ -968,8 +979,8 @@ let insert thing thinginfo into intoinfo =
 	thing_start thing_end into_start into_end;
       Printf.printf "thing offset %d left offset %d right offset %d\n"
 	thing_offset into_left_offset into_right_offset;
-      Pretty_print_cocci.print_anything "" thing;
-      Pretty_print_cocci.print_anything "" into;
+      Pretty_print_cocci.print_anything ">>thing>>" thing;
+      Pretty_print_cocci.print_anything ">>into>>" into;
       failwith "can't figure out where to put the + code"
     end
 
@@ -987,29 +998,29 @@ let attachbefore (infop,c,p) = function
       let (repl,ti) = !replacements in
       (match repl with
  	Ast.NOREPLACEMENT ->
-	  let (bef,ti) = init p infop in
+	  let (bef,ti) = init p infop in Printf.eprintf "bef1\n";
 	  replacements := (Ast.REPLACEMENT(bef,c),ti)
       | Ast.REPLACEMENT(repl,it) ->
 	  let it = Ast.lub_count it c in
-	  let (bef,ti) = insert p infop repl ti in
+	  let (bef,ti) = insert p infop repl ti in Printf.eprintf "bef2\n";
 	  replacements := (Ast.REPLACEMENT(bef,it),ti))
   | Ast0.CONTEXT(neighbors) ->
       let (repl,ti1,ti2) = !neighbors in
       (match repl with
 	Ast.BEFORE(bef,it) ->
 	  let (bef,ti1) = insert p infop bef ti1 in
-	  let it = Ast.lub_count it c in
+	  let it = Ast.lub_count it c in Printf.eprintf "bef3\n";
 	  neighbors := (Ast.BEFORE(bef,it),ti1,ti2)
       |	Ast.AFTER(aft,it) ->
 	  let (bef,ti1) = init p infop in
-	  let it = Ast.lub_count it c in
+	  let it = Ast.lub_count it c in Printf.eprintf "bef4\n";
 	  neighbors := (Ast.BEFOREAFTER(bef,aft,it),ti1,ti2)
       |	Ast.BEFOREAFTER(bef,aft,it) ->
 	  let (bef,ti1) = insert p infop bef ti1 in
-	  let it = Ast.lub_count it c in
+	  let it = Ast.lub_count it c in Printf.eprintf "bef5\n";
 	  neighbors := (Ast.BEFOREAFTER(bef,aft,it),ti1,ti2)
       |	Ast.NOTHING ->
-	  let (bef,ti1) = init p infop in
+	  let (bef,ti1) = init p infop in Printf.eprintf "bef6\n";
 	  neighbors := (Ast.BEFORE(bef,c),ti1,ti2))
   | _ -> failwith "not possible for attachbefore"
 
@@ -1018,37 +1029,37 @@ let attachafter (infop,c,p) = function
        let (repl,ti) = !replacements in
        (match repl with
  	Ast.NOREPLACEMENT ->
-	  let (aft,ti) = init p infop in
+	  let (aft,ti) = init p infop in Printf.eprintf "adding after 1\n";
 	  replacements := (Ast.REPLACEMENT(aft,c),ti)
       | Ast.REPLACEMENT(repl,it) ->
-	  let it = Ast.lub_count it c in
+	  let it = Ast.lub_count it c in Printf.eprintf "adding after 2\n";
 	  let (aft,ti) = insert p infop repl ti in
 	  replacements := (Ast.REPLACEMENT(aft,it),ti))
   | Ast0.CONTEXT(neighbors) ->
       let (repl,ti1,ti2) = !neighbors in
       (match repl with
 	Ast.BEFORE(bef,it) ->
-	  let (aft,ti2) = init p infop in
+	  let (aft,ti2) = init p infop in Printf.eprintf "adding after 3\n";
 	  let it = Ast.lub_count it c in
 	  neighbors := (Ast.BEFOREAFTER(bef,aft,it),ti1,ti2)
       |	Ast.AFTER(aft,it) ->
-	  let (aft,ti2) = insert p infop aft ti2 in
+	  let (aft,ti2) = insert p infop aft ti2 in Printf.eprintf "adding after 4\n";
 	  let it = Ast.lub_count it c in
 	  neighbors := (Ast.AFTER(aft,it),ti1,ti2)
       |	Ast.BEFOREAFTER(bef,aft,it) ->
-	  let (aft,ti2) = insert p infop aft ti2 in
+	  let (aft,ti2) = insert p infop aft ti2 in Printf.eprintf "adding after 5\n";
 	  let it = Ast.lub_count it c in
 	  neighbors := (Ast.BEFOREAFTER(bef,aft,it),ti1,ti2)
       |	Ast.NOTHING ->
-	  let (aft,ti2) = init p infop in
+	  let (aft,ti2) = init p infop in Printf.eprintf "adding after 6\n";
 	  neighbors := (Ast.AFTER(aft,c),ti1,ti2))
   | _ -> failwith "not possible for attachbefore"
 
 let attach_all_before ps m =
-  List.iter (function x -> attachbefore x m) ps
+  List.iter (function x -> Printf.eprintf "before call site 1\n"; attachbefore x m) ps
 
 let attach_all_after ps m =
-  List.iter (function x -> attachafter x m) ps
+  List.iter (function x -> Printf.eprintf "after call site 1\n"; attachafter x m) ps
 
 let split_at_end info ps =
   let split_point =  info.Ast0.pos_info.Ast0.logical_end in
@@ -1070,19 +1081,23 @@ let rec before_m1 ((f1,infom1,m1) as x1) ((f2,infom2,m2) as x2) rest = function
 	then
 	  if storage_code pcode
 	  then before_m2 x2 rest all (* skip fake token for storage *)
-	  else (attachbefore p m1; before_m1 x1 x2 rest ps)
+	  else (Printf.eprintf "before call site 2\n"; attachbefore p m1; before_m1 x1 x2 rest ps)
 	else
 	  if good_start infom1
-	  then (attachbefore p m1; before_m1 x1 x2 rest ps)
+	  then (Printf.eprintf "before call site 3: %s\n" (Dumper.dump m1); attachbefore p m1; before_m1 x1 x2 rest ps)
 	  else
 	    failwith
 	      (pr "%d: no available token to attach to"
 		 infop.Ast0.pos_info.Ast0.line_start)
-      else after_m1 x1 x2 rest all
+      else (Printf.eprintf "after m1 called from before m1\n"; after_m1 x1 x2 rest all)
 
 and after_m1 ((f1,infom1,m1) as x1) ((f2,infom2,m2) as x2) rest = function
-    [] -> ()
+    [] -> Printf.eprintf "ran out\n"; ()
   | (((infop,count,pcode) as p) :: ps) as all ->
+      Printf.eprintf "starting after m1========================\n";
+      List.iter
+	(fun p -> Printf.eprintf "  %s\n" (Dumper.dump p))
+	all;
       (* if the following is false, then some + code is stuck in the middle
 	 of some context code (m1).  could drop down to the token level.
 	 this might require adjustments in ast0toast as well, when + code on
@@ -1096,21 +1111,21 @@ and after_m1 ((f1,infom1,m1) as x1) ((f2,infom2,m2) as x2) rest = function
 	if less_than_start infop infom2
 	then
 	  if predecl_code pcode && good_end infom1 && decl f1
-	  then (attachafter p m1; after_m1 x1 x2 rest ps)
+	  then (Printf.eprintf "after call site 2\n"; attachafter p m1; after_m1 x1 x2 rest ps)
 	  else if predecl_code pcode && good_start infom2 && decl f2
-	  then before_m2 x2 rest all
+	  then (Printf.eprintf "bef from case 1\n"; before_m2 x2 rest all)
 	  else if top_code pcode && good_end infom1 && toplevel f1
-	  then (attachafter p m1; after_m1 x1 x2 rest ps)
+	  then (Printf.eprintf "after call site 3\n"; attachafter p m1; after_m1 x1 x2 rest ps)
 	  else if top_code pcode && good_start infom2 && toplevel f2
-	  then before_m2 x2 rest all
+	  then (Printf.eprintf "bef from case 2\n"; before_m2 x2 rest all)
 	  else if good_end infom1 && favored f1
-	  then (attachafter p m1; after_m1 x1 x2 rest ps)
+	  then (Printf.eprintf "after call site 4: %s\n" (Dumper.dump m1); attachafter p m1; Printf.eprintf "moving on\n"; after_m1 x1 x2 rest ps)
 	  else if good_start infom2 && favored f2
-	  then before_m2 x2 rest all
+	  then (Printf.eprintf "bef from case 3\n"; before_m2 x2 rest all)
 	  else if good_end infom1
-	  then (attachafter p m1; after_m1 x1 x2 rest ps)
+	  then (Printf.eprintf "after call site 5\n"; attachafter p m1; after_m1 x1 x2 rest ps)
 	  else if good_start infom2
-	  then before_m2 x2 rest all
+	  then (Printf.eprintf "bef from case 4\n"; before_m2 x2 rest all)
 	  else
 	    failwith
 	      (pr "%d: no available token to attach to"
@@ -1161,16 +1176,16 @@ and after_m2 ((f2,infom2,m2) as x2) rest
 	failwith
 	  (pr "%d: no available token to attach to"
 	     infop.Ast0.pos_info.Ast0.line_start)
-  | (m::ms,_) -> after_m1 x2 m ms p
+  | (m::ms,_) -> Printf.eprintf "after m1 called from after m2\n"; after_m1 x2 m ms p
 
 let merge_one : (minus_join_point * Ast0.info * 'a) list *
     (Ast0.info * Ast.count * Ast.anything list list) list -> unit =
       function (m,p) ->
   (*
-  Printf.printf "minus code\n";
+  Printf.eprintf "???????????minus code\n";
   List.iter
     (function (_,info,_) ->
-      Printf.printf
+      Printf.eprintf
 	"start %d end %d real_start %d real_end %d attachable start %b attachable end %b\n"
 	info.Ast0.pos_info.Ast0.logical_start
 	info.Ast0.pos_info.Ast0.logical_end
@@ -1179,18 +1194,18 @@ let merge_one : (minus_join_point * Ast0.info * 'a) list *
 	info.Ast0.attachable_start
 	info.Ast0.attachable_end)
     m;
-  Printf.printf "plus code\n";
+  Printf.eprintf "plus code\n";
   List.iter
     (function (info,_,p) ->
-      Printf.printf "start %d end %d real_start %d real_end %d\n"
+      Printf.eprintf "start %d end %d real_start %d real_end %d\n"
 	info.Ast0.pos_info.Ast0.logical_start
 	info.Ast0.pos_info.Ast0.logical_end
 	info.Ast0.pos_info.Ast0.line_end
-	info.Ast0.pos_info.Ast0.line_end;
+	info.Ast0.pos_info.Ast0.line_end; flush stdout; flush stderr;
       Pretty_print_cocci.print_anything "" p;
-      Format.print_newline())
+      Format.print_newline(); flush stdout; flush stderr)
     p;
-  Printf.printf "end of plus code\n";
+  Printf.eprintf "end of plus code\n";
   *)
   match (m,p) with
     (_,[]) -> ()
@@ -1210,6 +1225,7 @@ let merge minus_list plus_list =
   List.iter
     (function (index,minus_info) ->
       let plus_info = List.assoc index plus_list in
+      Printf.eprintf "restarting merge one %s\n%s\n" (Dumper.dump index) (Dumper.dump plus_info);
       merge_one (minus_info,plus_info))
     minus_list
 
@@ -1275,8 +1291,18 @@ let reevaluate_contextness =
 (* --------------------------------------------------------------------- *)
 
 let insert_plus minus plus ei =
+Printf.eprintf "inserting: minus:\n"; flush stdout;
+Unparse_ast0.unparse minus; flush stdout; flush stderr;
+Printf.eprintf "plus:\n"; flush stdout;
+Unparse_ast0.unparse plus; flush stdout; flush stderr;
+Printf.eprintf "\n"; flush stdout;
   empty_isos := ei;
   let minus_stream = process_minus minus in
   let plus_stream = process_plus plus in
   merge minus_stream plus_stream;
+Printf.eprintf "================= post inserting: minus:\n"; flush stdout;
+Unparse_ast0.unparse minus; flush stdout; flush stderr;
+Printf.eprintf "plus:\n"; flush stdout;
+Unparse_ast0.unparse plus; flush stdout; flush stderr;
+Printf.eprintf "\n"; flush stdout;
   List.iter (function x -> ignore(reevaluate_contextness x)) minus

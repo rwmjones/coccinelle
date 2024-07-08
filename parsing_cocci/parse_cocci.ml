@@ -2730,10 +2730,10 @@ let parse file =
 		| Ast.IdP -> PC.minus_id_main
 		| Ast.ExpP -> PC.minus_exp_main in
 	      parse_one "minus" minus_parser file minus_tokens in
-	    (*
+	    (**)
 	       Unparse_ast0.unparse minus_res;
 	       Printf.printf "before plus parse\n";
-	    *)
+	    (**)
 	    let plus_res =
 	      (* put ignore_patch_or_match with * case, which is less
 		 constraining *)
@@ -2767,10 +2767,10 @@ let parse file =
 	      else Top_level.top_level false minus_res in
 	    let minus_res = Top_level.clean minus_res in
 	    let plus_res = Top_level.clean plus_res in
-	    (*
+	    (**)
 	       Unparse_ast0.unparse plus_res;
 	       Printf.printf "after plus parse\n";
-	    *)
+	    (**)
 
 	    (if not !Flag.sgrep_mode2 &&
 	      (any_modif minus_res || any_modif plus_res) &&
