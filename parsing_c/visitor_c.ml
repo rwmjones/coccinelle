@@ -533,7 +533,7 @@ and vk_type = fun bigf t ->
 	vk_base_class_list bigf base_classes;
         vk_struct_fields bigf fields
 
-    | StructUnionName (s, structunion) -> ()
+    | StructUnionName (s, name) -> vk_name bigf name
     | EnumName  (s,structUnion) -> ()
 
     (* don't go in _typ *)
@@ -1663,7 +1663,8 @@ and vk_type_s = fun bigf t ->
 		       vk_struct_fields_s bigf fields)
 
 
-      | StructUnionName (s, structunion) -> StructUnionName (s, structunion)
+      | StructUnionName (s, name) ->
+	  StructUnionName (s, vk_name_s bigf name)
       | EnumName  (s, key) -> EnumName  (s, key)
       | TypeName (name, typ) -> TypeName (vk_name_s bigf name, typ)
       | QualifiedType(typ,name) ->
