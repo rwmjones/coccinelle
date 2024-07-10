@@ -855,16 +855,11 @@ ident_extra_cpp:
      { CppVariadicName (fst $2, [$1; snd $2]) }
  | TMacroIdentBuilder TOPar param_define_list TCPar
      { CppIdentBuilder ((fst $1, [snd $1;$2;$4]), $3) }
- | TQualId qual_id { QualName $2 }
+ | TQualId qualname { Ident $2 }
 
 identifier_cpp_list:
  | ident_or_kwd { [$1, []] }
  | identifier_cpp_list TCppConcatOp ident_or_kwd { $1 @ [$3, [$2]] }
-
-qual_id:
-   ident { [RegularName (mk_string_wrap $1), []] }
- | TColonColon ident { [RegularName (mk_string_wrap $2), [$1]] }
- | qual_id TColonColon ident { $1 @ [RegularName (mk_string_wrap $3), [$2]] }
 
 ident_or_kwd:
    TIdent { mk_string_wrap $1 }
@@ -1069,7 +1064,7 @@ unary_op:
 
 postfix_expr:
    primary_expr          {$1}
- | TQualExp qual_type    { snd $2 () }
+ | TQualExp qualname    { Ident $2 }
  | postfix_expr TOCro argument_list_ne TCCro
      { mk_e(ArrayAccess ($1, $3)) [$2;$4] }
  | postfix_expr TOPar argument_list TCPar
@@ -1109,7 +1104,7 @@ primary_expr_without_ident:
  | TOPar compound TCPar  { mk_e(StatementExpr ($2)) [$1;$3] }     
 
 primary_expr:
-   identifier_cpp  { mk_e(Ident  ($1)) [] }
+   identifier_cpp  { mk_e(Ident (Id($1),[])) [] }
  | primary_expr_without_ident { $1 }
 
 string_fragments:
@@ -1193,7 +1188,7 @@ statement2:
 
  /*(* cppext: *)*/
  | TMacroStmt TOPar macro_argument_list TCPar {
-   let fn = mk_e(Ident (RegularName (mk_string_wrap $1))) [] in
+   let fn = mk_e(Ident (Id(RegularName (mk_string_wrap $1)),[])) [] in
    ExprStatement (Some(mk_e (FunCall (fn, $3)) [$2;$4])), [fakeAfterInfo()] }
  | TMacroIdStmt { MacroStmt, [snd $1] }
 
@@ -1376,7 +1371,7 @@ colon_option:
 exec_list:
     /* empty */ { [] }
   | TDotDot identifier_cpp exec_ident exec_list
-      { (ExecEval ($3 (mk_e (Ident $2) [])), [$1]) :: $4 }
+      { (ExecEval ($3 (mk_e (Ident (Id($2),[])) [])), [$1]) :: $4 }
   | TIdent exec_ident2 exec_list
       { (ExecToken, [snd $1]) :: $2 @ $3 }
   | token exec_list { (ExecToken, [$1]) :: $2 }
@@ -1510,30 +1505,27 @@ simple_type:
  | Ttypeof TOPar assign_expr TCPar { Right3 (TypeOfExpr ($3)), [$1;$2;$4] }
  | Ttypeof TOPar type_name   TCPar { Right3 (TypeOfType $3), [$1;$2;$4] }
  | TypedefIdent
-     { let name = RegularName (mk_string_wrap $1) in
+     { let name = Id(RegularName (mk_string_wrap $1)),[] in
        Right3 (TypeName (name, Ast_c.noTypedefDef())),[] }
- | TQualType qual_type { fst $2 () }
+ | TQualType qualname { Right3 (TypeName ($2, Ast_c.noTypedefDef())),[] }
 
-qual_type:
+qualname:
  | ident
      { let tyval _ =
        let name = RegularName (mk_string_wrap $1) in
        Right3 (TypeName (name, Ast_c.noTypedefDef())),[] in
-     let expval _ = mk_e(Ident  (RegularName (mk_string_wrap $1))) [] in
-     (tyval,expval) }
- | qual_type TColonColon ident
+       Id (RegularName (mk_string_wrap $1)) }
+ | qualname TColonColon ident
      { 
        let name = RegularName (mk_string_wrap $3) in
        let front = Some (fixSimpleTypeForCPPType (fst $1 ())) in
-       let tyval _ = Right3 (QualifiedType (front, name)), [$2] in
-       let expval _ = mk_e(QualifiedAccess (front, name)) [$2] in
-       (tyval,expval) }
+       QualName (front, name), [$2] }
  | TColonColon ident
      { let name = RegularName (mk_string_wrap $2) in
      let tyval _ = Right3 (QualifiedType (None, name)), [$1] in
      let expval _ = mk_e(QualifiedAccess (None, name)) [$1] in
      (tyval,expval) }
- | qual_type TTemplateStart argument_list TTemplateEnd
+ | qualname TTemplateStart argument_list TTemplateEnd
      { let tyval _ =
        let tname = fst $1 () in
        Right3 (TemplateType (fixSimpleTypeForCPPType tname, $3)),[$2;$4] in
@@ -2185,12 +2177,12 @@ gcc_comma_opt_struct:
 /*(*************************************************************************)*/
 
 s_or_u_spec2:
- | cpp_struct_or_union ident optfinal TDotDot base_classes tobrace_struct cpp_struct_decl_list_gcc tcbrace_struct
-     { StructUnion (fst $1, Some (RegularName (mk_string_wrap $2)), $3, $5, $7),  [snd $1;snd $2;$4;$6;$8]  }
- | cpp_struct_or_union ident optfinal tobrace_struct cpp_struct_decl_list_gcc tcbrace_struct
-     { StructUnion (fst $1, Some (RegularName (mk_string_wrap $2)), $3, [], $5),  [snd $1;snd $2;$4;$6]  }
+ | cpp_struct_or_union qualname optfinal TDotDot base_classes tobrace_struct cpp_struct_decl_list_gcc tcbrace_struct
+     { StructUnion (fst $1, Some $2, $3, $5, $7),  [snd $1;$4;$6;$8]  }
+ | cpp_struct_or_union qualname optfinal tobrace_struct cpp_struct_decl_list_gcc tcbrace_struct
+     { StructUnion (fst $1, Some $2, $3, [], $5),  [snd $1;$4;$6]  }
  | struct_or_union ident tobrace_struct struct_decl_list_gcc tcbrace_struct
-     { StructUnion (fst $1, Some (RegularName (mk_string_wrap $2)), None, [], $4),  [snd $1;snd $2;$3;$5]  }
+     { StructUnion (fst $1, Some (Id(RegularName (mk_string_wrap $2)),[]), None, [], $4),  [snd $1;snd $2;$3;$5]  }
  | cpp_struct_or_union TDotDot base_classes tobrace_struct
      cpp_struct_decl_list_gcc tcbrace_struct
      { StructUnion (fst $1, None, None, $3, $5), [snd $1;$2;$4;$6] }
@@ -2199,9 +2191,9 @@ s_or_u_spec2:
  | struct_or_union tobrace_struct struct_decl_list_gcc tcbrace_struct
      { StructUnion (fst $1, None, None, [], $3), [snd $1;$2;$4] }
  | struct_or_union ident
-     { StructUnionName (fst $1, RegularName (mk_string_wrap $2)), [snd $1;snd $2] }
- | cpp_struct_or_union ident
-     { StructUnionName (fst $1, RegularName (mk_string_wrap $2)), [snd $1;snd $2] }
+     { StructUnionName (fst $1, (Id(RegularName (mk_string_wrap $2)),[])), [snd $1;snd $2] }
+ | cpp_struct_or_union qualname
+     { StructUnionName (fst $1, $2), [snd $1] }
 
 struct_or_union2:
  | Tstruct   { Struct, $1 }
@@ -2538,10 +2530,10 @@ ctor_dtor:
 
 constr_extra:
  | TIdent TOPar argument_list TCPar
-     { let fn = mk_e(Ident (RegularName (mk_string_wrap $1))) [] in
+     { let fn = mk_e(Ident (Id(RegularName (mk_string_wrap $1)),[])) [] in
        (mk_e(FunCall (fn, $3)) [$2;$4]) }
  | TypedefIdent TOPar argument_list TCPar
-     { let fn = mk_e(Ident (RegularName (mk_string_wrap $1))) [] in
+     { let fn = mk_e(Ident (Id(RegularName (mk_string_wrap $1)),[])) [] in
        (mk_e(FunCall (fn, $3)) [$2;$4]) }
 
 

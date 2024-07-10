@@ -21,10 +21,13 @@ and 'a wrap3 = 'a * il
 and name =
     RegularName of string wrap
   | Operator of bool wrap
-  | QualName of name wrap2 (* the :: separators *) list
   | CppConcatenatedName of string wrap wrap2 list
   | CppVariadicName of string wrap
   | CppIdentBuilder of string wrap * string wrap wrap2 list
+and qualname =
+   | Id of name
+   | QualName of fullType option * name 
+   | TempName of fullType * argument wrap2 (* , *) list
 and fullType = typeQualifier * attribute list * typeC
 and typeC = typeCbis wrap
 and typeCbis =
@@ -35,12 +38,11 @@ and typeCbis =
   | Decimal of constExpression * constExpression option
   | FunctionType of functionType
   | EnumDef of fullType * fullType option * enumType
-  | StructUnion of structUnion * name option * info option (* C++, final *) *
+  | StructUnion of structUnion * qualname option * info option (* C++, final *) *
 	base_class wrap2 list (* C++ *) * structType (* new scope *)
   | EnumName of structUnion option * string option
-  | StructUnionName of structUnion * name
+  | StructUnionName of structUnion * qualname
   | TypeName of name * fullType option
-  | QualifiedType of fullType option * name
   | FieldType of fullType * name * constExpression option
   | ParenType of fullType
   | TypeOfExpr of expression
@@ -122,7 +124,6 @@ and expressionbis =
   | ArrayAccess of expression * argument wrap2 (* , *) list
   | RecordAccess of expression * name
   | RecordPtAccess of expression * name
-  | QualifiedAccess of fullType option * name
   | SizeOfExpr of expression
   | SizeOfType of fullType
   | Cast of fullType * expression
