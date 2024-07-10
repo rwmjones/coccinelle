@@ -147,7 +147,6 @@ and 'a wrap3 = 'a * il (* * evotype*)
 and name =
    | RegularName of string wrap
    | Operator of bool wrap
-   | QualName of name wrap2 (* the :: separators *) list
    | CppConcatenatedName of (string wrap) wrap2 (* the ## separators *) list
    (* normally only used inside list of things, as in parameters or arguments
     * in which case, cf cpp-manual, it has a special meaning *)
@@ -155,6 +154,11 @@ and name =
    | CppIdentBuilder of string wrap (* s ( ) *) *
                        ((string wrap) wrap2 list) (* arguments *)
 
+and qualname = qualnamebis wrap
+and qualnamebis =
+   | Id of name
+   | QualName of fullType option * name 
+   | TempName of fullType * argument wrap2 (* , *) list
 
 (* ------------------------------------------------------------------------- *)
 (* C Type *)
@@ -194,15 +198,13 @@ and fullType = typeQualifier * attribute list * typeC
   | FunctionType    of functionType
 
   | EnumDef         of fullType * fullType (*enum_base*) option * enumType
-  | StructUnion     of structUnion * name option * info option (* C++, final *) *
+  | StructUnion     of structUnion * qualname option * info option (* C++, final *) *
 	base_class wrap2 list (* C++ *) * structType (* new scope *)
 
   | EnumName        of structUnion option * string option
-  | StructUnionName of structUnion * name
+  | StructUnionName of structUnion * qualname
 
-  | TypeName   of name * fullType option (* semantic: filled later *)
-
-  | QualifiedType of fullType option * name 
+  | TypeName   of qualname * fullType option (* semantic: filled later *)
 
   | FieldType of fullType * name * constExpression option
 
@@ -223,7 +225,6 @@ and fullType = typeQualifier * attribute list * typeC
   | TypeOfExpr of expression
   | TypeOfType of fullType
   | AutoType (* c++ >= 11 *)
-  | TemplateType of fullType * argument wrap2 (* , *) list
 
   (* cppext: IfdefType TODO *)
 (* -------------------------------------- *)
@@ -339,7 +340,7 @@ and expression = (expressionbis * exp_info ref (* semantic: *)) wrap3
   (* Ident can be a enumeration constant, a simple variable, a name of a func.
    * With cppext, Ident can also be the name of a macro. Sparse says
    * "an identifier with a meaning is a symbol" *)
-  | Ident          of name (* todo? more semantic info such as LocalFunc *)
+  | Ident          of qualname (* todo? more semantic info such as LocalFunc *)
 
   | Constant       of constant
   | StringConstant of string_fragment list * string (*src string*) * isWchar
@@ -364,7 +365,6 @@ and expression = (expressionbis * exp_info ref (* semantic: *)) wrap3
   | RecordAccess   of expression * name
   | RecordPtAccess of expression * name
   (* redundant normally, could replace it by DeRef RecordAcces *)
-  | QualifiedAccess of fullType option * name
 
   | SizeOfExpr     of expression
   | SizeOfType     of fullType
@@ -1441,14 +1441,11 @@ let s_of_attr attr =
 
 
 (* ------------------------------------------------------------------------- *)
-let rec str_of_name ident =
-  match ident with
-  | RegularName (s,ii) -> s
+let rec str_of_name = function
+    RegularName (s,ii) -> s
   | Operator(space_needed,ii) ->
       "operator" ^ (if space_needed then " " else "") ^
       (String.concat "" (List.map str_of_info (List.tl ii)))
-  | QualName xs ->
-      xs +> List.map (fun (nm,ii) -> str_of_name nm) +> String.concat "::"
   | CppConcatenatedName xs ->
       xs +> List.map (fun (x,iiop) -> unwrap x) +> String.concat "##"
   | CppVariadicName (s, ii) -> "##" ^ s
@@ -1465,10 +1462,6 @@ let rec get_s_and_ii_of_name name =
   | CppVariadicName (s,iis)  ->
       let (iop, iis) = Common.tuple_of_list2 iis in
       s, [iis]
-  | QualName xs ->
-      (match xs with
-      | [] -> raise (Impossible 60)
-      | (nm,noiiop)::xs -> get_s_and_ii_of_name nm)
   | CppConcatenatedName xs ->
       (match xs with
       | [] -> raise (Impossible 60)
@@ -1497,8 +1490,6 @@ let get_local_ii_of_expr_inlining_ii_of_name e =
   | RecordAccess   (e, name), ii ->
       ii @ ii_of_name name
   | RecordPtAccess (e, name), ii ->
-      ii @ ii_of_name name
-  | QualifiedAccess (_typ, name), ii -> 
       ii @ ii_of_name name
   | _, ii -> ii
 
