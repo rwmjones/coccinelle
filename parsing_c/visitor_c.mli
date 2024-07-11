@@ -13,6 +13,7 @@ type visitor_c = {
   kdef       : (definition  -> unit)  * visitor_c -> definition  -> unit;
   kcondes    : (c_plus_plus_constructor -> unit) * visitor_c -> c_plus_plus_constructor -> unit;
   kname      : (name  -> unit)        * visitor_c -> name        -> unit;
+  kqualname  : (qualname  -> unit)    * visitor_c -> qualname    -> unit;
 
   kini       : (initialiser -> unit)  * visitor_c -> initialiser -> unit;
   kfield     : (field -> unit)        * visitor_c -> field       -> unit;
@@ -109,6 +110,7 @@ type visitor_c_s = {
   kdef_s       : definition     inout * visitor_c_s -> definition     inout;
   kcondes_s    : c_plus_plus_constructor inout * visitor_c_s -> c_plus_plus_constructor inout;
   kname_s      : name           inout * visitor_c_s -> name           inout;
+  kqualname_s  : qualname       inout * visitor_c_s -> qualname       inout;
 
   kini_s       : initialiser    inout * visitor_c_s -> initialiser    inout;
 

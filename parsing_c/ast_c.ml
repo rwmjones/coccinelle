@@ -158,7 +158,7 @@ and qualname = qualnamebis wrap
 and qualnamebis =
    | Id of name
    | QualName of fullType option * name 
-   | TempName of fullType * argument wrap2 (* , *) list
+   | TempName of qualname * argument wrap2 (* , *) list
 
 (* ------------------------------------------------------------------------- *)
 (* C Type *)
@@ -380,8 +380,7 @@ and expression = (expressionbis * exp_info ref (* semantic: *)) wrap3
   (* for C++: *)
   | New of (argument wrap2 (* , *) list) option * fullType * (argument wrap2 (* , *) list) option
   | Delete of bool (* true if [] *) * expression
-  | TemplateInst of expression * argument wrap2 list
-  | TupleExpr of initialiser
+  | TupleExpr of argument wrap2 list
 
   (* CPP [defined] operator, e.g. #if defined(A) *)
   | Defined of name
@@ -1480,19 +1479,6 @@ let info_of_name name =
 let ii_of_name name =
   let (s,ii) = get_s_and_ii_of_name name in
   ii
-
-let get_local_ii_of_expr_inlining_ii_of_name e =
-  let (ebis,_),ii = e in
-  match ebis, ii with
-  | Ident name, noii ->
-      assert (noii = []);
-      ii_of_name name
-  | RecordAccess   (e, name), ii ->
-      ii @ ii_of_name name
-  | RecordPtAccess (e, name), ii ->
-      ii @ ii_of_name name
-  | _, ii -> ii
-
 
 let get_local_ii_of_tybis_inlining_ii_of_name ty =
   match ty with
