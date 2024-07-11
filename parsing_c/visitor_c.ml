@@ -245,6 +245,7 @@ type visitor_c =
    kdef:       (definition  -> unit) * visitor_c -> definition  -> unit;
    kcondes:    (c_plus_plus_constructor -> unit) * visitor_c -> c_plus_plus_constructor -> unit;
    kname     : (name -> unit)        * visitor_c -> name       -> unit;
+   kqualname : (qualname -> unit)    * visitor_c -> qualname   -> unit;
 
    kini:       (initialiser  -> unit) * visitor_c -> initialiser  -> unit;
    kfield: (field -> unit) * visitor_c -> field -> unit;
@@ -278,6 +279,7 @@ let default_visitor_c =
     kcondes         = (fun (k,_) d  -> k d);
     kini            = (fun (k,_) ie  -> k ie);
     kname           = (fun (k,_) x -> k x);
+    kqualname       = (fun (k,_) x -> k x);
     kfragment       = (fun (k,_) f  -> k f);
     kformat         = (fun (k,_) f  -> k f);
     kinfo           = (fun (k,_) ii  -> k ii);
@@ -302,7 +304,7 @@ let rec vk_expr = fun bigf expr ->
   and k ((e,_typ), ii) =
     iif ii;
     match e with
-    | Ident (name) -> vk_name bigf name
+    | Ident (name) -> vk_qualname bigf name
     | Constant (c) -> ()
     | StringConstant(s,os,w) -> vk_string_fragments bigf s
     | FunCall  (e, es)         ->
@@ -320,7 +322,6 @@ let rec vk_expr = fun bigf expr ->
     | ArrayAccess    (e, es)   -> exprf e; vk_argument_list bigf es
     | RecordAccess   (e, name) -> exprf e; vk_name bigf name
     | RecordPtAccess (e, name) -> exprf e; vk_name bigf name
-    | QualifiedAccess(t, name) -> do_option(vk_type bigf) t; vk_name bigf name
 
     | SizeOfExpr  (e) -> exprf e
     | SizeOfType  (t) -> vk_type bigf t
@@ -345,9 +346,6 @@ let rec vk_expr = fun bigf expr ->
 	vk_type bigf t;
 	do_option (vk_argument_list bigf) init
     | Delete (_,e) -> vk_expr bigf e
-    | TemplateInst(nm,args) ->
-	exprf nm;
-	vk_argument_list bigf args
     | TupleExpr(args) ->
     vk_argument_list bigf args
     | Defined name -> vk_name bigf name
@@ -372,11 +370,6 @@ and vk_name = fun bigf ident ->
     match id with
     | RegularName (s, ii) -> iif ii
     | Operator(space_needed,ii) -> iif ii
-    | QualName xs ->
-        xs +> List.iter (fun (nm, ii2) ->
-          iif ii2;
-          namef nm;
-        );
     | CppConcatenatedName xs ->
         xs +> List.iter (fun ((x,ii1), ii2) ->
           iif ii2;
@@ -391,6 +384,23 @@ and vk_name = fun bigf ident ->
         )
   in
   namef ident
+
+and vk_qualname = fun bigf (ident : Ast_c.qualname) ->
+  let iif ii = vk_ii bigf ii in
+
+  let rec qualnamef x = bigf.kqualname (k,bigf) x
+  and k id =
+    let (unwrap_id, ii) = id in
+    iif ii;
+    match unwrap_id with
+      Id(name) -> vk_name bigf name
+    | QualName(ty,name) ->
+        do_option (vk_type bigf) ty;
+        vk_name bigf name
+    | TempName(qualname,args) ->
+	vk_qualname bigf qualname;
+	vk_argument_list bigf args in
+  qualnamef ident
 
 (* ------------------------------------------------------------------------ *)
 
@@ -548,13 +558,8 @@ and vk_type = fun bigf t ->
     | ParenType t -> typef t
     | TypeOfExpr e -> vk_expr bigf e
     | TypeOfType t -> typef t
-    | AutoType -> ()
-    | TemplateType(name,es) ->
-        vk_type bigf name;
-	vk_argument_list bigf es
-
-  in typef t
-
+    | AutoType -> () in
+  typef t
 
 and vk_attribute = fun bigf attr ->
   let iif ii = vk_ii bigf ii in
@@ -1300,6 +1305,7 @@ type visitor_c_s = {
   kdef_s:  (definition   inout * visitor_c_s) -> definition  inout;
   kcondes_s: (c_plus_plus_constructor inout * visitor_c_s) -> c_plus_plus_constructor inout;
   kname_s: (name         inout * visitor_c_s) -> name        inout;
+  kqualname_s: (qualname inout * visitor_c_s) -> qualname    inout;
 
   kini_s:  (initialiser  inout * visitor_c_s) -> initialiser inout;
 
@@ -1328,6 +1334,7 @@ let default_visitor_c_s =
     kdef_s       = (fun (k,_) d  -> k d);
     kcondes_s    = (fun (k,_) d  -> k d);
     kname_s      = (fun (k,_) x ->  k x);
+    kqualname_s  = (fun (k,_) x ->  k x);
     kini_s       = (fun (k,_) d  -> k d);
     ktoplevel_s  = (fun (k,_) p  -> k p);
     knode_s      = (fun (k,_) n  -> k n);
@@ -1411,18 +1418,11 @@ let rec vk_expr_s = fun bigf expr ->
 	    fmap (function init -> init +> List.map (fun (e,ii) ->
               vk_argument_s bigf e, iif ii)) init)
       | Delete (box,e) -> Delete (box,vk_expr_s bigf e)
-    | TemplateInst(nm,args) ->
-	TemplateInst(exprf nm,
-		     List.map
-		       (fun (e,ii) -> vk_argument_s bigf e, iif ii)
-		       args)
       | TupleExpr(args) ->
-    TupleExpr(List.map
-               (fun (e,ii) -> vk_argument_s bigf e, iif ii)
-                args)
-      | Defined name  -> Defined (vk_name_s bigf name)
-
-    in
+	  TupleExpr(List.map
+		      (fun (e,ii) -> vk_argument_s bigf e, iif ii)
+                      args)
+      | Defined name  -> Defined (vk_name_s bigf name) in
     (e', typ'), (iif ii)
   in exprf expr
 
@@ -1445,7 +1445,6 @@ and vk_argument_s bigf argument =
 
 (* ------------------------------------------------------------------------ *)
 
-
 and vk_name_s = fun bigf ident ->
   let iif ii = vk_ii_s bigf ii in
   let rec namef x = bigf.kname_s (k,bigf) x
@@ -1453,10 +1452,6 @@ and vk_name_s = fun bigf ident ->
     (match id with
     | RegularName (s,ii) -> RegularName (s, iif ii)
     | Operator(space_needed,ii) -> Operator(space_needed,iif ii)
-    | QualName xs ->
-        QualName (xs +> List.map (fun (nm, ii2) ->
-          (namef nm), iif ii2
-        ))
     | CppConcatenatedName xs ->
         CppConcatenatedName (xs +> List.map (fun ((x,ii1), ii2) ->
           (x, iif ii1), iif ii2
@@ -1470,9 +1465,24 @@ and vk_name_s = fun bigf ident ->
   in
   namef ident
 
+and vk_qualname_s = fun bigf ident ->
+  let iif ii = vk_ii_s bigf ii in
+  let rec namef x = bigf.kqualname_s (k,bigf) x
+  and k id =
+    let (unwrap_id, ii) = id in
+    (match unwrap_id with
+      Id(name) -> Id(vk_name_s bigf name)
+    | QualName(ty,name) ->
+        let ty = map_option (vk_type_s bigf) t in
+        let name = vk_name_s bigf name in
+	QualName(ty,name)
+    | TempName(qualname,args) ->
+	let qualname = vk_qualname bigf qualname in
+	let args = vk_argument_list bigf args in
+	TempName(qualname,args)),iif ii in
+  qualnamef ident
+
 (* ------------------------------------------------------------------------ *)
-
-
 
 and vk_statement_s = fun bigf st ->
   let rec statf st = bigf.kstatement_s (k, bigf) st

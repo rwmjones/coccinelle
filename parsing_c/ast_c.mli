@@ -24,10 +24,11 @@ and name =
   | CppConcatenatedName of string wrap wrap2 list
   | CppVariadicName of string wrap
   | CppIdentBuilder of string wrap * string wrap wrap2 list
-and qualname =
+and qualname = qualnamebis wrap
+and qualnamebis =
    | Id of name
    | QualName of fullType option * name 
-   | TempName of fullType * argument wrap2 (* , *) list
+   | TempName of qualname * argument wrap2 (* , *) list
 and fullType = typeQualifier * attribute list * typeC
 and typeC = typeCbis wrap
 and typeCbis =
@@ -48,7 +49,6 @@ and typeCbis =
   | TypeOfExpr of expression
   | TypeOfType of fullType
   | AutoType (* c++ >= 11 *)
-  | TemplateType of fullType * argument wrap2 (* , *) list (* C++ *)
 and baseType =
     Void
   | IntType of intType
@@ -132,7 +132,6 @@ and expressionbis =
   | ParenExpr of expression
   | New of (argument wrap2 list) option * fullType * (argument wrap2 list) option
   | Delete of bool (* true if [] *) * expression
-  | TemplateInst of expression * argument wrap2 list
   | TupleExpr of argument wrap2 (* , *) list
   | Defined of name
 and argument = (expression, weird_argument) Common.either

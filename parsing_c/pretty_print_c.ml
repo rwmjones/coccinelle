@@ -114,7 +114,7 @@ let mk_pretty_printers
 
   let rec pp_expression = fun ((exp, typ), ii) ->
     (match exp, ii with
-    | Ident (ident),         []     -> pp_name ident
+    | Ident (ident),         []     -> pp_qualname ident
     (* only a MultiString can have multiple ii *)
     | Constant (MultiString _), is     ->
 	is +> Common.print_between pr_space pr_elem
@@ -152,8 +152,6 @@ let mk_pretty_printers
         pp_expression e; pr_elem i1; pp_name name;
     | RecordPtAccess (e, name),     [i1] ->
         pp_expression e; pr_elem i1; pp_name name;
-    | QualifiedAccess(typ, name),   [i1] ->
-        do_option pp_type typ; pr_elem i1; pp_name name
             
     | SizeOfExpr  (e),     [i] ->
 	pr_elem i;
@@ -209,10 +207,6 @@ let mk_pretty_printers
     | Delete(true,t), [i1;i2;i3] ->
 	pr_elem i1; pr_space(); pr_elem i2; pr_elem i3; pr_space();
 	pp_expression t
-    | TemplateInst(name,es),[lab;rab] ->
-        pp_expression name; pr_elem lab;
-	pp_arg_list es;
-        pr_elem rab
     | TupleExpr(arg), [i1] ->
             pp_arg_list arg; pr_elem i1;
     | Defined name, [i1] ->
@@ -227,10 +221,10 @@ let mk_pretty_printers
     | (Ident (_) | Constant _ | StringConstant _ | FunCall (_,_)
     | CondExpr (_,_,_) | Sequence (_,_) | Assignment (_,_,_)
     | Postfix (_,_) | Infix (_,_) | Unary (_,_) | Binary (_,_,_)
-    | ArrayAccess (_,_) | RecordAccess (_,_) | RecordPtAccess (_,_) | QualifiedAccess(_,_)
+    | ArrayAccess (_,_) | RecordAccess (_,_) | RecordPtAccess (_,_)
     | SizeOfExpr (_) | SizeOfType (_) | Cast (_,_)
     | StatementExpr (_) | Constructor _
-    | ParenExpr (_) | New (_) | Delete (_,_) | TemplateInst(_,_) | TupleExpr(_)
+    | ParenExpr (_) | New (_) | Delete (_,_) | TupleExpr(_)
     | Defined (_)),_ -> raise (Impossible 95)
     );
 
@@ -288,11 +282,6 @@ let mk_pretty_printers
     | Operator(space_needed,_) ->
 	failwith "pretty print: bad operator"
 
-    | QualName xs ->
-        xs +> List.iter (fun (nm, ii2) ->
-          ii2 +> List.iter pr_elem;
-          pp_name nm)
-
     | CppConcatenatedName xs ->
         xs +> List.iter (fun ((x,ii1), ii2) ->
           ii2 +> List.iter pr_elem;
@@ -309,6 +298,17 @@ let mk_pretty_printers
           iix +> List.iter pr_elem;
         );
         pr_elem icp
+
+and pp_qualname (qualname,ii) =
+  match qualname with
+    Id(name) -> pp_name name
+  | QualName(ty,name) ->
+      Common.do_option  pp_type typ; pr_elem ii; pp_name name
+  | TempName(qualname,args) ->
+      let (i1,i2) = Common.tuple_of_list2 ii in
+      pp_qualname qualname; pr_elem i1;
+      pp_arg_list args;
+      pr_elem i2
 
 and pp_string_fragment (e,ii) =
   match (e,ii) with
@@ -744,11 +744,6 @@ and pp_string_format (e,ii) =
 	  pr_elem lp; pp_expression l; pr_elem cm;
 	  do_option pp_expression p; pr_elem rp
       
-      | (QualifiedType (typ,name), [iis]) ->
-         Common.do_option  pp_type typ; pr_elem iis; pp_name name
-      | (QualifiedType (typ,name), _) ->
-         Common.do_option  pp_type typ; pp_name name
-
       | (TypeName (name,typ), noii) ->
           assert (noii = []);
           let (_s, iis) = get_s_and_info_of_name name in
@@ -789,12 +784,6 @@ and pp_string_format (e,ii) =
               | _ -> raise (Impossible 106))
       | (AutoType, iis) ->
           print_sto_qu (fun _ -> print_order_ty iis)
-
-      | (TemplateType(name,es),ii) ->
-	  let (i1,i2) = Common.tuple_of_list2 ii in
-          pp_type name; pr_elem i1;
-	  pp_arg_list es;
-          pr_elem i2
 
       | (Pointer _ | (*ParenType _ |*) Array _ | FunctionType _ | Decimal _
             (* | StructUnion _ | Enum _ | BaseType _ *)
@@ -972,13 +961,11 @@ and pp_string_format (e,ii) =
       | (StructUnionName (s, structunion), iis) -> print_ident ident
       | (EnumName  (key, s), iis)               -> print_ident ident
       | (Decimal _, iis)                        -> print_ident ident
-      | (QualifiedType(_typ,_name), iis)        -> print_ident ident 
       | (TypeName (_name,_typ), iis)            -> print_ident ident
       | (FieldType (_typ,_,_), iis)             -> print_ident ident
       | (TypeOfExpr (e), iis)                   -> print_ident ident
       | (TypeOfType (e), iis)                   -> print_ident ident
       | (AutoType, _)                           -> print_ident ident
-      | (TemplateType _, _)                     -> print_ident ident
 
       | (Pointer t, [i]) ->
           (* subtil:  void ( *done)(int i)   is a Pointer
@@ -1100,12 +1087,10 @@ and pp_string_format (e,ii) =
       | (EnumName  (key, s), iis) -> ()
       | (Decimal(l,p), iis) -> ()
       | (TypeName (_name,_typ), iis) -> ()
-      | (QualifiedType(_typ,_name), iis) -> ()
       | FieldType (_, _, _), _ -> ()
       | TypeOfType _, _ -> ()
       | TypeOfExpr _, _ -> ()
       | AutoType, _ -> ()
-      | TemplateType _, _ -> ()
 
       | (FunctionType _ | Array _ | Pointer _), _ -> raise (Impossible 110)
 
@@ -1152,13 +1137,11 @@ and pp_string_format (e,ii) =
     | (EnumName  (key, s), iis) -> ()
     | (Decimal(l,p), iis) -> ()
     | (TypeName (name,_typ), iis) -> ()
-    | (QualifiedType(_typ,name), iis) -> ()
     | (FieldType (_, _, _), _) -> ()
 
     | TypeOfType _, _ -> ()
     | TypeOfExpr _, _ -> ()
     | AutoType, _ -> ()
-    | TemplateType _, _ -> ()
 
     | (FunctionType _ | Array _ | Pointer _), _ -> raise (Impossible 111)
 
@@ -1566,7 +1549,7 @@ and pp_init (init, iinit) =
 
   and pp_template_param = function
       TypenameOrClassParam((nm,tyopt),ii) ->
-	pr_elem (List.hd ii); pp_name nm;
+	pr_elem (List.hd ii); pp_qualname nm;
 	(match tyopt with
 	  None -> ()
 	| Some ty -> pr_elem (List.nth ii 1); pp_type ty)
