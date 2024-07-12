@@ -43,7 +43,7 @@ and typeCbis =
 	base_class wrap2 list (* C++ *) * structType (* new scope *)
   | EnumName of structUnion option * string option
   | StructUnionName of structUnion * qualname
-  | TypeName of name * fullType option
+  | TypeName of qualname * fullType option
   | FieldType of fullType * name * constExpression option
   | ParenType of fullType
   | TypeOfExpr of expression
@@ -110,7 +110,7 @@ and local =
   | NotLocalVar
 and test = Test | NotTest
 and expressionbis =
-    Ident of name
+    Ident of qualname
   | Constant of constant
   | StringConstant of string_fragment list * string * isWchar
   | FunCall of expression * argument wrap2 list

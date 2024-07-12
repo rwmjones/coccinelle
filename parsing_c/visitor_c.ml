@@ -385,7 +385,7 @@ and vk_name = fun bigf ident ->
   in
   namef ident
 
-and vk_qualname = fun bigf (ident : Ast_c.qualname) ->
+and vk_qualname = fun bigf ident ->
   let iif ii = vk_ii bigf ii in
 
   let rec qualnamef x = bigf.kqualname (k,bigf) x
@@ -539,20 +539,17 @@ and vk_type = fun bigf t ->
 	vk_enum_fields bigf enumt
 
     | StructUnion (sopt, su, optfinal, base_classes, fields) ->
-	do_option (vk_name bigf) su;
+	do_option (vk_qualname bigf) su;
 	do_option (vk_info bigf) optfinal;
 	vk_base_class_list bigf base_classes;
         vk_struct_fields bigf fields
 
-    | StructUnionName (s, name) -> vk_name bigf name
+    | StructUnionName (s, name) -> vk_qualname bigf name
     | EnumName  (s,structUnion) -> ()
 
     (* don't go in _typ *)
     | TypeName (name,_typ) ->
-        vk_name bigf name
-    | QualifiedType(t,name) ->
-        do_option (vk_type bigf) t;
-        vk_name bigf name
+        vk_qualname bigf name
     | FieldType (t, _, _) -> typef t
 
     | ParenType t -> typef t
@@ -1359,7 +1356,7 @@ let rec vk_expr_s = fun bigf expr ->
     let typ' = typ in
     let e' =
       match unwrap_e with
-      | Ident (name) -> Ident (vk_name_s bigf name)
+      | Ident (name) -> Ident (vk_qualname_s bigf name)
       | Constant (c) -> Constant (c)
       |	StringConstant(s,os,w) ->
 	  StringConstant(s +> (List.map (vk_string_fragment_s bigf)),os,w)
@@ -1392,8 +1389,6 @@ let rec vk_expr_s = fun bigf expr ->
                   ))
       | RecordAccess   (e, name) -> RecordAccess (exprf e, vk_name_s bigf name)
       | RecordPtAccess (e, name) -> RecordPtAccess (exprf e, vk_name_s bigf name)
-      | QualifiedAccess(t, name) -> 
-          QualifiedAccess (map_option(vk_type_s bigf) t, vk_name_s bigf name)
 
       | SizeOfExpr  (e) -> SizeOfExpr (exprf e)
       | SizeOfType  (t) -> SizeOfType (vk_type_s bigf t)
@@ -1467,19 +1462,21 @@ and vk_name_s = fun bigf ident ->
 
 and vk_qualname_s = fun bigf ident ->
   let iif ii = vk_ii_s bigf ii in
-  let rec namef x = bigf.kqualname_s (k,bigf) x
+  let rec qualnamef x = bigf.kqualname_s (k,bigf) x
   and k id =
     let (unwrap_id, ii) = id in
     (match unwrap_id with
       Id(name) -> Id(vk_name_s bigf name)
     | QualName(ty,name) ->
-        let ty = map_option (vk_type_s bigf) t in
+        let ty = map_option (vk_type_s bigf) ty in
         let name = vk_name_s bigf name in
 	QualName(ty,name)
     | TempName(qualname,args) ->
-	let qualname = vk_qualname bigf qualname in
-	let args = vk_argument_list bigf args in
-	TempName(qualname,args)),iif ii in
+	let qualname = vk_qualname_s bigf qualname in
+	TempName(qualname,
+		 args +> List.map (fun (e,ii) ->
+                   vk_argument_s bigf e, iif ii))),
+    iif ii in
   qualnamef ident
 
 (* ------------------------------------------------------------------------ *)
@@ -1668,28 +1665,21 @@ and vk_type_s = fun bigf t ->
 		   fmap (function baset -> baset) baset,
 		   vk_enum_fields_s bigf enumt)
       | StructUnion (sopt, su, optfinal, base_classes, fields) ->
-          StructUnion (sopt, map_option (vk_name_s bigf) su,
+          StructUnion (sopt, map_option (vk_qualname_s bigf) su,
 		       map_option (vk_info_s bigf) optfinal,
 		       vk_base_class_list_s bigf base_classes,
 		       vk_struct_fields_s bigf fields)
 
 
       | StructUnionName (s, name) ->
-	  StructUnionName (s, vk_name_s bigf name)
+	  StructUnionName (s, vk_qualname_s bigf name)
       | EnumName  (s, key) -> EnumName  (s, key)
-      | TypeName (name, typ) -> TypeName (vk_name_s bigf name, typ)
-      | QualifiedType(typ,name) ->
-          QualifiedType (map_option(vk_type_s bigf) typ,
-			 vk_name_s bigf name)
+      | TypeName (name, typ) -> TypeName (vk_qualname_s bigf name, typ)
       | FieldType (t, a, b) -> FieldType (typef t, a, b)
       | ParenType t -> ParenType (typef t)
       | TypeOfExpr e -> TypeOfExpr (vk_expr_s bigf e)
       | TypeOfType t -> TypeOfType (typef t)
       | AutoType -> AutoType
-      | TemplateType(name,es) ->
-          TemplateType(vk_type_s bigf name,
-		       es +> List.map (fun (e,ii) ->
-			 vk_argument_s bigf e, iif ii))
     in
     (q', iif_iiq),
     a',
