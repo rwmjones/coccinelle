@@ -1464,6 +1464,12 @@ let rec str_of_name = function
         (xs +> List.map (fun ((x,iix), iicomma) -> x) +> String.concat ",") ^
         ")"
 
+let rec shortstr_of_qualname qualname =
+  match unwrap qualname with
+    Id(name) -> str_of_name name
+  | QualName(ty,name) -> "...::"^(str_of_name name)
+  | TempName(qualname,args) -> shortstr_of_qualname qualname ^ "<...>"
+
 let rec get_s_and_ii_of_name name =
   match name with
   | RegularName (s, iis) -> s, iis

@@ -453,7 +453,6 @@ let rec expression e =
     | Ast_c.ArrayAccess (e1, e2) -> postfix
     | Ast_c.RecordAccess (e, name) -> postfix
     | Ast_c.RecordPtAccess (e, name) -> postfix
-    | Ast_c.QualifiedAccess (t, name) -> postfix
     | Ast_c.SizeOfExpr (e) -> unary
     | Ast_c.SizeOfType (t) -> unary
     | Ast_c.Cast (t, e) -> cast
@@ -462,7 +461,6 @@ let rec expression e =
     | Ast_c.ParenExpr (e) -> primary
     | Ast_c.New (_, t, _) -> unary
     | Ast_c.Delete(_,t) -> unary
-    | Ast_c.TemplateInst(tn,args) -> unary
     | Ast_c.TupleExpr(args) -> unary
     | Ast_c.Defined _ -> primary
   in

@@ -132,3 +132,4 @@ val string_of_flow: Control_flow_c.node -> string
 val string_of_toplevel: Ast_c.toplevel -> string
 val string_of_fullType: Ast_c.fullType -> string
 val string_of_name: Ast_c.name -> string
+val string_of_qualname: Ast_c.qualname -> string
