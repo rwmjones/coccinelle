@@ -135,13 +135,6 @@ let rec is_completed_and_simplified ty =
           (* recurse cos what if it's an alias of an alias ? *)
           is_completed_and_simplified t
       )
-  | QualifiedType (typ, _name) ->
-      (match typ with
-      | None -> false
-      | Some t ->
-              is_completed_and_simplified t
-      )
-
   | FieldType (t, _, _) ->
       is_completed_and_simplified t
 
@@ -157,7 +150,6 @@ let rec is_completed_and_simplified ty =
       true (* well we don't handle it, so can't really say it's completed *)
   | AutoType -> true (* this version is the most complete until we have
                         inference over auto *)
-  | TemplateType _ -> true
 
 
 let is_completed_typedef_fullType x = raise Todo

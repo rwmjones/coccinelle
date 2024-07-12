@@ -506,6 +506,7 @@ val s_of_inc_file : inc_file -> string
 val s_of_inc_file_bis : inc_file -> string
 val s_of_attr : (attributebis * info list) list -> string
 val str_of_name : name -> string
+val shortstr_of_qualname : qualname -> string
 val get_s_and_ii_of_name : name -> string * il
 val get_s_and_info_of_name : name -> string * info
 val info_of_name : name -> info

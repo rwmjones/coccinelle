@@ -303,7 +303,8 @@ and pp_qualname (qualname,ii) =
   match qualname with
     Id(name) -> pp_name name
   | QualName(ty,name) ->
-      Common.do_option  pp_type typ; pr_elem ii; pp_name name
+      let i1 = Common.tuple_of_list1 ii in
+      Common.do_option pp_type ty; pr_elem i1; pp_name name
   | TempName(qualname,args) ->
       let (i1,i2) = Common.tuple_of_list2 ii in
       pp_qualname qualname; pr_elem i1;
@@ -1952,6 +1953,16 @@ let string_of_flow n =
 let string_of_fullType t =
   Common.format_to_string (fun () ->
     pp_type_simple t
+  )
+
+let string_of_name name =
+  Common.format_to_string (fun () ->
+    pp_name name
+  )
+
+let string_of_qualname name =
+  Common.format_to_string (fun () ->
+    pp_qualname name
   )
 
 let (debug_info_of_node:

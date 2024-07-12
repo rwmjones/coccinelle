@@ -145,7 +145,7 @@ let get_function_name rule env =
 (* Print metavariable declarations *)
 
 let rec print_typedef pr = function
-    (Ast_c.TypeName(name,_),_) ->
+    (Ast_c.TypeName((Ast_c.Id(name),[]),_),_) ->
       let s = Ast_c.str_of_name name in
       let typedefs =
 	try List.assoc !current_outfile !typedefs
@@ -175,7 +175,6 @@ let rewrap_prefix_name prefix name =
       let iis = Common.tuple_of_list1 iiname in
       let iis' = rewrap_str (prefix^s) iis in
       Ast_c.RegularName (prefix ^ s, [iis'])
-  | Ast_c.QualName _ 
   | Ast_c.CppConcatenatedName _ | Ast_c.CppVariadicName _
   | Ast_c.CppIdentBuilder _ | Ast_c.Operator _
       -> raise Common.Todo
@@ -216,7 +215,7 @@ let make_exp = function
       let name' = rewrap_prefix_name prefix name in
 
       let exp =
-	((Ast_c.Ident (name'),ref no_info),Ast_c.noii) in
+	((Ast_c.Ident (Ast_c.Id(name'),[]),ref no_info),Ast_c.noii) in
       (name,(Common.Left exp,comma_ii))
   | _ -> failwith "bad parameter"
 
@@ -273,14 +272,14 @@ let rename argids env =
     { Visitor_c.default_visitor_c_s with
     Visitor_c.kexpr_s = (fun (k,bigf) e ->
       match e with
-	((Ast_c.Ident (name), info), []) ->
+	((Ast_c.Ident (Ast_c.Id(name),[]), info), []) ->
 
           (* pad: assert is_regular_ident ? *)
           let s = Ast_c.str_of_name name in
           let ii = Ast_c.info_of_name name in
 	  let new_name = lookup s in
           let new_id = Ast_c.RegularName (new_name, [rewrap_str new_name ii]) in
-	  ((Ast_c.Ident (new_id), info), Ast_c.noii)
+	  ((Ast_c.Ident (Ast_c.Id(new_id),[]), info), Ast_c.noii)
       | _ -> k e) } in
   List.map
     (function (x,vl) ->

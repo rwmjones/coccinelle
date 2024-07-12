@@ -473,19 +473,19 @@ let rec aux_statement : (nodei option * xinfo) -> statement -> nodei list -> nod
             (match Ast_c.unwrap_expr e with
             | FunCall (e, _args) ->
                 (match Ast_c.unwrap_expr e with
-                | Ident namef ->
-                    Ast_c.str_of_name namef ^ "(...)"
+                | Ident (name) ->
+                    Ast_c.shortstr_of_qualname name ^ "(...)"
                 | _ -> "statement"
                 )
             | Assignment (e1, (SimpleAssign,_), e2) ->
                 (match Ast_c.unwrap_expr e1 with
                 | Ident namevar ->
-                    Ast_c.str_of_name namevar ^ " = ... ;"
+                    Ast_c.shortstr_of_qualname namevar ^ " = ... ;"
                 | RecordAccess(e, field) ->
                     (match Ast_c.unwrap_expr e with
                     | Ident namevar ->
                         let sfield = Ast_c.str_of_name field in
-                        Ast_c.str_of_name namevar ^ "." ^ sfield ^ " = ... ;"
+                        Ast_c.shortstr_of_qualname namevar ^ "." ^ sfield ^ " = ... ;"
                     | _ -> "statement"
                     )
                 | _ -> "statement"
@@ -1441,7 +1441,7 @@ let aux_definition: nodei -> definition -> unit = fun topi funcdef ->
 let specialdeclmacro_to_stmt (s, args, ii) =
   let (iis, iiopar, iicpar, iiptvirg) = tuple_of_list4 ii in
   let ident = Ast_c.RegularName (s, [iis]) in
-  let identfinal = Ast_c.mk_e (Ast_c.Ident (ident)) Ast_c.noii in
+  let identfinal = Ast_c.mk_e (Ast_c.Ident (Ast_c.Id(ident),[])) Ast_c.noii in
   let f = Ast_c.mk_e (Ast_c.FunCall (identfinal, args)) [iiopar;iicpar] in
   let stmt = Ast_c.mk_st (Ast_c.ExprStatement (Some f)) [iiptvirg] in
   stmt,  (f, [iiptvirg]) in

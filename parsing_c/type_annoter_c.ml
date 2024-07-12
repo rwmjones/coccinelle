@@ -448,14 +448,11 @@ let rec type_unfold_one_step ty env =
               Ast_c.rewrap_typeC ty)
             (fun () -> ty)
       )
-  | QualifiedType(typ, _name) -> ty
-
   | FieldType (t, _, _) -> type_unfold_one_step t env
 
   | TypeOfExpr e -> type_of_expr (fun t -> t) ty e
   | TypeOfType t -> type_unfold_one_step t env
-  | AutoType -> ty
-  | TemplateType _ -> ty in
+  | AutoType -> ty in
   loop [] ty env
 
 and type_of_expr extra ty e =
