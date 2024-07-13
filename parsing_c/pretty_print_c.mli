@@ -32,7 +32,8 @@ type pretty_printers = {
   attribute       : Ast_c.attribute printer;
   attr_arg        : Ast_c.attr_arg printer;
   flow            : Control_flow_c.node printer;
-  name            : Ast_c.name printer
+  name            : Ast_c.name printer;
+  qualname        : Ast_c.qualname printer
 }
 
 val mk_pretty_printers :

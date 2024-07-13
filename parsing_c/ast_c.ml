@@ -1497,9 +1497,19 @@ let ii_of_name name =
   let (s,ii) = get_s_and_ii_of_name name in
   ii
 
+let ii_of_qualname (name,ii) =
+  match name with
+    Id name -> ii_of_name name
+  | _ -> ii
+
+let file_of_qualname (name,ii) =
+  match name with
+    Id name -> file_of_info (List.hd (ii_of_name name))
+  | _ -> file_of_info (List.hd ii)
+
 let get_local_ii_of_tybis_inlining_ii_of_name ty =
   match ty with
-  | TypeName (name, _typ), [] -> ii_of_name name
+  | TypeName (name, _typ), [] -> ii_of_qualname name
   | _, ii -> ii
 
 (* the following is used to obtain the argument to LocalVar *)
@@ -1510,17 +1520,6 @@ let info_of_type ft =
   match ii with
   | ii::_ -> Some ii.pinfo
   | [] -> None
-
-(* only Label and Goto have name *)
-let get_local_ii_of_st_inlining_ii_of_name st =
-  match st with
-  | Labeled (Label (name, st)), ii -> ii_of_name name @ ii
-  | Jump (Goto name), ii ->
-      let (i1, i3) = Common.tuple_of_list2 ii in
-      [i1] @ ii_of_name name @ [i3]
-  | _, ii -> ii
-
-
 
 (* ------------------------------------------------------------------------- *)
 let name_of_parameter param =

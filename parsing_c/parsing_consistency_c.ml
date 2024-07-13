@@ -86,7 +86,7 @@ let consistency_checking2 xs =
     Visitor_c.kexpr = (fun (k,bigf) x ->
       match Ast_c.unwrap_expr x with
       | Ast_c.Ident (id) ->
-          let s = Ast_c.str_of_name id in
+          let s = Pretty_print_c.string_of_qualname id in
           stat +>
             Common.hfind_default s v1 +> Common.hfind_default CIdent v2 +>
             (fun aref -> incr aref)
@@ -96,7 +96,7 @@ let consistency_checking2 xs =
     Visitor_c.ktype = (fun (k,bigf) t ->
       match Ast_c.unwrap_typeC t with
       | Ast_c.TypeName (name,_typ) ->
-          let s = Ast_c.str_of_name name in
+          let s = Pretty_print_c.string_of_qualname name in
           stat +>
             Common.hfind_default s v1 +> Common.hfind_default CTypedef v2 +>
             (fun aref -> incr aref)
@@ -153,7 +153,7 @@ let consistency_checking2 xs =
         | Ast_c.DefineExpr e ->
             (match Ast_c.unwrap_expr e with
             | Ast_c.Ident (ident)  ->
-                let s = Ast_c.str_of_name ident in
+                let s = Pretty_print_c.string_of_qualname ident in
                 if List.mem s !ident_to_type
                 then
                   let t = ident_to_typename ident in
@@ -173,7 +173,7 @@ let consistency_checking2 xs =
                 (match Ast_c.get_e_and_ii e with
                 | (Ast_c.Ident (ident), _), _ii  ->
 
-                    let s = Ast_c.str_of_name ident in
+                    let s = Pretty_print_c.string_of_qualname ident in
                     if List.mem s !ident_to_type
                     then
                       let t = ident_to_typename ident in

@@ -160,7 +160,7 @@ type namedef =
   (* also used for macro type aliases *)
   | TypeDef   of string * fullType
   (* the structType contains nested "idents" with struct scope *)
-  | StructUnionNameDef of Ast_c.name * (structUnion * structType) wrap
+  | StructUnionNameDef of Ast_c.qualname * (structUnion * structType) wrap
 
   (* cppext: *)
   | Macro        of string * (define_kind * define_val)
@@ -277,12 +277,12 @@ let member_env_lookup_typedef (s : string) (env : environment) =
 let lookup_structunion (_su, s) env =
   match env with
   | [] -> raise Not_found
-  | env :: _ -> StringMap.find (Ast_c.str_of_name s) env.struct_union_name_def
+  | env :: _ -> StringMap.find (Pretty_print_c.string_of_qualname s) env.struct_union_name_def
 
 let member_env_lookup_structunion (_su, s) env =
   match env with
   | [] -> false
-  | env :: _ -> StringMap.mem (Ast_c.str_of_name s) env.struct_union_name_def
+  | env :: _ -> StringMap.mem (Pretty_print_c.string_of_qualname s) env.struct_union_name_def
 
 let lookup_macro s env =
   match env with
@@ -319,7 +319,7 @@ let add_cache_binding_in_scope namedef =
 	  {fr with typedef = new_typedef_c}
       | IC.RetStructUnionNameDef (s, (su, typ)) ->
 	  {fr with
-	   struct_union_name_def = StringMap.add (Ast_c.str_of_name s) (su, typ) fr.struct_union_name_def}
+	   struct_union_name_def = StringMap.add (Pretty_print_c.string_of_qualname s) (su, typ) fr.struct_union_name_def}
       | IC.RetEnumConstant (s, body) ->
 	  {fr with
 	   enum_constant = StringMap.add s body fr.enum_constant} in
@@ -431,7 +431,7 @@ let rec type_unfold_one_step ty env =
       )
 
   | TypeName (name, _typ) ->
-      let s = Ast_c.str_of_name name in
+      let s = Pretty_print_c.string_of_qualname name in
       (try
           if !typedef_debug then pr2 "type_unfold_one_step: lookup_typedef";
           let (t', env') = lookup_typedef s env in
@@ -439,7 +439,7 @@ let rec type_unfold_one_step ty env =
 	  then type_unfold_one_step t' env'
           else loop (s::seen) t' env
        with Not_found ->
-          let f = Ast_c.file_of_info (Ast_c.info_of_name name) in
+          let f = Ast_c.file_of_qualname name in
           get_type_from_includes_cache
             f s [IC.CacheTypedef]
             (fun () ->
@@ -522,7 +522,7 @@ let rec typedef_fix ty env =
 
   (* keep the typename but complete with more information *)
     | TypeName (name, typ) ->
-	let s = Ast_c.str_of_name name in
+	let s = Pretty_print_c.string_of_qualname name in
 	(match typ with
 	| Some _ ->
             pr2 ("typedef value already there:" ^ s);
@@ -544,7 +544,7 @@ let rec typedef_fix ty env =
 	      TypeName (name, Some fixed) +>
 	      Ast_c.rewrap_typeC ty
             with Not_found ->
-              let f = Ast_c.file_of_info (Ast_c.info_of_name name) in
+              let f = Ast_c.file_of_qualname name in
               get_type_from_includes_cache
                 f s [IC.CacheTypedef]
                 (fun () ->
@@ -553,8 +553,6 @@ let rec typedef_fix ty env =
                    Ast_c.rewrap_typeC ty)
                 (fun () -> ty)
               ))
-    | QualifiedType (typ,_name) ->
-    QualifiedType (typ,_name) +> Ast_c.rewrap_typeC ty
     | FieldType (t, a, b) ->
 	FieldType (typedef_fix t env, a, b) +> Ast_c.rewrap_typeC ty
 
@@ -567,8 +565,7 @@ let rec typedef_fix ty env =
 	typedef_fix t env
     | AutoType ->
 	pr2_once ("Type_annoter: not handling unresolved auto");
-	ty
-    | TemplateType _ -> ty in
+	ty in
   loop [] ty env
 
 
@@ -655,7 +652,8 @@ let add_in_scope namedef =
 	  {current with typedef = new_typedef}
       | StructUnionNameDef (s, (su, typ)) ->
 	  {current with
-	   struct_union_name_def = StringMap.add (Ast_c.str_of_name s) (su, typ) current.struct_union_name_def}
+	   struct_union_name_def =
+	    StringMap.add (Pretty_print_c.string_of_qualname s) (su, typ) current.struct_union_name_def}
       | Macro (s, body) ->
 	  {current with macro = StringMap.add s body current.macro}
       | EnumConstant (s, body) ->
@@ -708,7 +706,7 @@ let add_binding2 namedef warning =
       | TypeDef   (s, typ) ->
           member_env_lookup_typedef s env, s
       | StructUnionNameDef (s, (su, typ)) ->
-          member_env_lookup_structunion (su, s) env, (Ast_c.str_of_name s)
+          member_env_lookup_structunion (su, s) env, (Pretty_print_c.string_of_qualname s)
       | Macro (s, body) ->
           member_env_lookup_macro s env, s
       | EnumConstant (s, body) ->
@@ -835,7 +833,7 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
           (* could typecheck if arguments agree with prototype *)
           Visitor_c.vk_argument bigf e
         );
-        let s = Ast_c.str_of_name ident in
+        let s = Pretty_print_c.string_of_qualname ident in
 
 	let get_return_type typ local =
           (* set type for ident *)
@@ -884,9 +882,7 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
                     Type_c.noTypeHere
                 )
             | None ->
-                let f =
-                  Ast_c.file_of_info
-                    (Ast_c.info_of_name ident) in
+                let f = Ast_c.file_of_qualname ident in
                 get_type_from_includes_cache
                   f s [IC.CacheVarFunc]
                   (fun () ->
@@ -913,7 +909,7 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
 
     (* -------------------------------------------------- *)
     | Ident (ident) ->
-        let s = Ast_c.str_of_name ident in
+        let s = Pretty_print_c.string_of_qualname ident in
         (match lookup_opt_env lookup_var s with
         | Some (typ,local) -> make_info_fix (typ,local)
         | None  ->
@@ -938,7 +934,7 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
                 | Some _ ->
                     make_info_def (type_of_s "int")
                 | None ->
-                    let f = Ast_c.file_of_info (Ast_c.info_of_name ident) in
+                    let f = Ast_c.file_of_qualname ident in
                     let failure_fn =
                       (fun () ->
                          if not (s =~ "[A-Z_]+") (* if macro then no warning *)
@@ -1067,7 +1063,7 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
                     | Not_found ->
                         pr2 (spf
                                 "TYPE-ERROR: field '%s' does not belong in struct %s"
-                                fld (match sopt with Some s -> (Ast_c.str_of_name s) |_ -> "<anon>"));
+                                fld (match sopt with Some s -> (Pretty_print_c.string_of_qualname s) |_ -> "<anon>"));
                         Type_c.noTypeHere
                     | Multi_found ->
                         pr2 "TAC:MultiFound";
@@ -1096,10 +1092,6 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
           )
         )
 
-    | QualifiedAccess(Some ty,_) ->
-        k expr;
-        make_info_def_fix(Lib.al_type ty)
-    | QualifiedAccess(None,_) -> Type_c.noTypeHere
     (* -------------------------------------------------- *)
     | Cast (t, e) ->
         k expr;
@@ -1195,10 +1187,6 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
 	pr2_once "Type annotater:not handling Delete";
 	Type_c.noTypeHere (* TODO *)
 
-    | TemplateInst(name,args) ->
-	k expr;
-	Type_c.noTypeHere
-    
     (* TODO: Make a proper tuple type *)
     | TupleExpr(args) ->
     k expr;
@@ -1584,7 +1572,7 @@ let annotate_test_expressions prog =
     | FunCall(e,args) -> (* not very nice, but so painful otherwise *)
 	(match (unwrap e,args) with
 	  ((Ident(i),_),[(Left a,_)]) ->
-	    let nm = str_of_name i in
+	    let nm = Pretty_print_c.string_of_qualname i in
 	    if List.mem nm ["likely";"unlikely"]
 	    then propagate_test a
 	    else ()

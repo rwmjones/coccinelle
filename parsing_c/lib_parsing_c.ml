@@ -87,6 +87,7 @@ let al_define_params x =
 let al_arguments x = Visitor_c.vk_arguments_s (strip_info_visitor()) x
 let al_fields    x = Visitor_c.vk_struct_fields_s (strip_info_visitor()) x
 let al_name      x = Visitor_c.vk_name_s      (strip_info_visitor()) x
+let al_qualname  x = Visitor_c.vk_qualname_s  (strip_info_visitor()) x
 let al_string_format x = Visitor_c.vk_string_format_s (strip_info_visitor()) x
 let al_string_fragments x =
   Visitor_c.vk_string_fragments_s (strip_info_visitor()) x
@@ -332,6 +333,7 @@ let ii_of_exec_code_list =
 let ii_of_attr = extract_info_visitor Visitor_c.vk_attribute
 let ii_of_attr_arg = extract_info_visitor Visitor_c.vk_attr_arg
 let ii_of_attrs = extract_info_visitor Visitor_c.vk_attrs_splitted
+let ii_of_qualname = extract_info_visitor Visitor_c.vk_qualname
 let ii_of_toplevel = extract_info_visitor Visitor_c.vk_toplevel
 
 (*****************************************************************************)
