@@ -572,7 +572,7 @@ let args_to_params l pb =
 
 %token <Ast_c.info> TOPar TCPar TOBrace TCBrace TOCro TCCro TOCroCro
 %token <Ast_c.info> TDot TColonColon TComma TNoComma TPtrOp
-%token <Ast_c.info> TQualType TQualExp TQualId
+%token <Ast_c.info> TQualType TQualExp
 %token <Ast_c.info> TInc TDec
 %token <Ast_c.assignOp> TAssign
 %token <Ast_c.info> TEq
@@ -860,7 +860,6 @@ ident_extra_cpp:
      { CppVariadicName (fst $2, [$1; snd $2]) }
  | TMacroIdentBuilder TOPar param_define_list TCPar
      { CppIdentBuilder ((fst $1, [snd $1;$2;$4]), $3) }
- | TQualId qualname { Ident $2 }
 
 identifier_cpp_list:
  | ident_or_kwd { [$1, []] }
@@ -984,7 +983,7 @@ cpp_type:
 cpp_type_noparen:
  | simple_type { fixSimpleTypeForCPPType $1 }
  | identifier_cpp
-     { let st = (Right3 (TypeName ($1, Ast_c.noTypedefDef())),[]) in
+     { let st = (Right3 (TypeName ((Id($1),[]), Ast_c.noTypedefDef())),[]) in
        fixSimpleTypeForCPPType st }
 
 arith_expr:
@@ -1071,7 +1070,7 @@ unary_op:
 
 postfix_expr:
    primary_expr          {$1}
- | TQualExp qualname    { Ident $2 }
+ | TQualExp qualname    { mk_e(Ident $2) [] }
  | postfix_expr TOCro argument_list_ne TCCro
      { mk_e(ArrayAccess ($1, $3)) [$2;$4] }
  | postfix_expr TOPar argument_list TCPar
@@ -1524,26 +1523,17 @@ simple_type:
 
 qualname:
  | ident
-     { let tyval _ =
-       let name = RegularName (mk_string_wrap $1) in
-       Right3 (TypeName (name, Ast_c.noTypedefDef())),[] in
-       Id (RegularName (mk_string_wrap $1)) }
+     { Id (RegularName (mk_string_wrap $1)), [] }
  | qualname TColonColon ident
-     { 
-       let name = RegularName (mk_string_wrap $3) in
-       let front = Some (fixSimpleTypeForCPPType (fst $1 ())) in
+     { let name = RegularName (mk_string_wrap $3) in
+       let front = Right3(TypeName ($1, Ast_c.noTypedefDef())),[] in
+       let front = Some (fixSimpleTypeForCPPType front) in
        QualName (front, name), [$2] }
  | TColonColon ident
      { let name = RegularName (mk_string_wrap $2) in
-     let tyval _ = Right3 (QualifiedType (None, name)), [$1] in
-     let expval _ = mk_e(QualifiedAccess (None, name)) [$1] in
-     (tyval,expval) }
+       QualName (None, name), [$1] }
  | qualname TTemplateStart argument_list TTemplateEnd
-     { let tyval _ =
-       let tname = fst $1 () in
-       Right3 (TemplateType (fixSimpleTypeForCPPType tname, $3)),[$2;$4] in
-     let expval _ = mk_e(TemplateInst (snd $1 (), $3)) [$2;$4] in
-     (tyval,expval) }
+     { TempName($1,$3), [$2;$4] }
 
 
 type_spec2_without_braces:

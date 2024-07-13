@@ -1486,9 +1486,19 @@ let ii_of_name name =
   let (s,ii) = get_s_and_ii_of_name name in
   ii
 
+let ii_of_qualname (name,ii) =
+  match name with
+    Id name -> ii_of_name name
+  | _ -> ii
+
+let file_of_qualname (name,ii) =
+  match name with
+    Id name -> file_of_info (List.hd (ii_of_name name))
+  | _ -> file_of_info (List.hd ii)
+
 let get_local_ii_of_tybis_inlining_ii_of_name ty =
   match ty with
-  | TypeName (name, _typ), [] -> ii_of_name name
+  | TypeName (name, _typ), [] -> ii_of_qualname name
   | _, ii -> ii
 
 (* the following is used to obtain the argument to LocalVar *)

@@ -61,7 +61,8 @@ type pretty_printers = {
   attribute       : Ast_c.attribute printer;
   attr_arg        : Ast_c.attr_arg printer;
   flow            : Control_flow_c.node printer;
-  name            : Ast_c.name printer
+  name            : Ast_c.name printer;
+  qualname        : Ast_c.qualname printer
 }
 
 
@@ -750,11 +751,9 @@ and pp_string_format (e,ii) =
       
       | (TypeName (name,typ), noii) ->
           assert (noii = []);
-          let (_s, iis) = get_s_and_info_of_name name in
           print_sto_qu
 	    (fun _ ->
-	      print_order_ty [iis];
-
+	      pp_qualname name;
               if !Flag_parsing_c.pretty_print_typedef_value
               then begin
 		pr_text "{*";
@@ -1556,7 +1555,7 @@ and pp_init (init, iinit) =
 
   and pp_template_param = function
       TypenameOrClassParam((nm,tyopt),ii) ->
-	pr_elem (List.hd ii); pp_qualname nm;
+	pr_elem (List.hd ii); pp_name nm;
 	(match tyopt with
 	  None -> ()
 	| Some ty -> pr_elem (List.nth ii 1); pp_type ty)
@@ -1798,6 +1797,7 @@ and pp_init (init, iinit) =
     format     = pp_string_format;
     flow       = pp_flow;
     name       = pp_name;
+    qualname   = pp_qualname;
   } in
   redo pr_elem
 
@@ -1859,6 +1859,7 @@ let pp_attribute_simple  = ppc.attribute
 let pp_attr_arg_simple   = ppc.attr_arg
 let pp_flow_simple       = ppc.flow
 let pp_name              = ppc.name
+let pp_qualname          = ppc.qualname
 
 
 let pp_elem_sp ~pr_elem ~pr_space =

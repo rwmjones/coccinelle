@@ -511,9 +511,8 @@ val get_s_and_ii_of_name : name -> string * il
 val get_s_and_info_of_name : name -> string * info
 val info_of_name : name -> info
 val ii_of_name : name -> il
-val get_local_ii_of_expr_inlining_ii_of_name :
-  (expressionbis * 'a) * il -> il
-val get_local_ii_of_tybis_inlining_ii_of_name : typeCbis * il -> il
+val ii_of_qualname : qualname -> il
+val file_of_qualname : qualname -> string
 val info_of_type : 'a * attribute list * (typeCbis * il) -> parse_info option
 val name_of_parameter : parameterType -> string option
 val put_annot_info :

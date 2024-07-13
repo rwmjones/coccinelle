@@ -52,6 +52,7 @@ val vk_ini_list  : visitor_c -> initialiser wrap2 list -> unit
 val vk_inis_splitted :
     visitor_c -> (initialiser, il) Common.either list -> unit
 val vk_name      : visitor_c -> name -> unit
+val vk_qualname  : visitor_c -> qualname -> unit
 val vk_def       : visitor_c -> definition  -> unit
 val vk_node      : visitor_c -> Control_flow_c.node -> unit
 val vk_string_fragment : visitor_c -> string_fragment -> unit
@@ -155,6 +156,7 @@ val vk_inis_splitted_s :
 
 val vk_def_s : visitor_c_s -> definition -> definition
 val vk_name_s : visitor_c_s -> name -> name
+val vk_qualname_s : visitor_c_s -> qualname -> qualname
 val vk_toplevel_s : visitor_c_s -> toplevel -> toplevel
 val vk_string_fragment_s : visitor_c_s -> string_fragment -> string_fragment
 val vk_string_fragments_s :

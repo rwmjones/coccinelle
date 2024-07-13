@@ -27,6 +27,8 @@ val al_define_params :
 val al_arguments :
   Ast_c.argument Ast_c.wrap2 list -> Ast_c.argument Ast_c.wrap2 list
 val al_fields : Ast_c.field list -> Ast_c.field list
+val al_name : Ast_c.name -> Ast_c.name
+val al_qualname : Ast_c.qualname -> Ast_c.qualname
 val al_string_format : Ast_c.string_format -> Ast_c.string_format
 val al_attribute : Ast_c.attribute -> Ast_c.attribute
 val al_attr_arg : Ast_c.attr_arg -> Ast_c.attr_arg

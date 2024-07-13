@@ -49,10 +49,15 @@ module Ast_c :
       Ast_c.name =
         RegularName of string wrap
       | Operator of bool wrap
-      | QualName of name wrap2 (* the :: separators *) list
       | CppConcatenatedName of string wrap wrap2 list
       | CppVariadicName of string wrap
       | CppIdentBuilder of string wrap * string wrap wrap2 list
+    and qualname = qualnamebis wrap
+    and qualnamebis =
+	Ast_c.qualnamebis =
+      | Id of name
+      | QualName of fullType option * name 
+      | TempName of qualname * argument wrap2 (* , *) list
     and fullType = typeQualifier * attribute list * typeC
     and typeC = typeCbis wrap
     and typeCbis =
@@ -631,9 +636,6 @@ module Ast_c :
     val get_s_and_info_of_name : name -> string * info
     val info_of_name : name -> info
     val ii_of_name : name -> il
-    val get_local_ii_of_expr_inlining_ii_of_name :
-      (expressionbis * 'a) * il -> il
-    val get_local_ii_of_tybis_inlining_ii_of_name : typeCbis * il -> il
     val info_of_type : 'a * attribute list * (typeCbis * il) -> parse_info option
     val name_of_parameter : parameterType -> string option
     val put_annot_info :
