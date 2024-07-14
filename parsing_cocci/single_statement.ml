@@ -91,6 +91,9 @@ let rec left_ident i =
   modif_before i ||
   match Ast0.unwrap i with
     Ast0.Id(name) -> modif_before_mcode name
+  | Ast0.QualName(Some qual,colons,name) -> left_typeC qual
+  | Ast0.QualName(None,colons,name) -> modif_before_mcode colons
+  | Ast0.TempName(tn,lb,args,rb) -> left_ident tn
   | Ast0.MetaId(name,_,_,_) -> modif_before_mcode name
   | Ast0.MetaFunc(name,_,_) -> modif_before_mcode name
   | Ast0.MetaLocalFunc(name,_,_) -> modif_before_mcode name
@@ -102,7 +105,7 @@ let rec left_ident i =
 (* --------------------------------------------------------------------- *)
 (* Expression *)
 
-let rec left_expression e =
+and left_expression e =
   modif_before e ||
   match Ast0.unwrap e with
     Ast0.Ident(id) -> left_ident id
@@ -121,15 +124,12 @@ let rec left_expression e =
   | Ast0.ArrayAccess(exp1,lb,exp2,rb) -> left_expression exp1
   | Ast0.RecordAccess(exp,pt,field) -> left_expression exp
   | Ast0.RecordPtAccess(exp,ar,field) -> left_expression exp
-  | Ast0.QualifiedAccess(Some ty,coloncolon,field) -> left_typeC ty
-  | Ast0.QualifiedAccess(None,coloncolon,field) -> modif_before_mcode coloncolon
   | Ast0.Cast(lp,ty,rp,exp) -> modif_before_mcode lp
   | Ast0.SizeOfExpr(szf,exp) -> modif_before_mcode szf
   | Ast0.SizeOfType(szf,lp,ty,rp) -> modif_before_mcode szf
   | Ast0.Delete(dlt,exp) -> modif_before_mcode dlt
   | Ast0.DeleteArr(dlt,lb,rb,exp) -> modif_before_mcode dlt
-  | Ast0.TemplateInst(name,lab,args,rab) -> left_expression name
-  | Ast0.TupleExpr(init) -> left_init init
+  | Ast0.TupleExpr(lb,args,rb) -> modif_before_mcode lb
   | Ast0.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt) -> modif_before_mcode nw
   | Ast0.TypeExp(ty) -> left_typeC ty
   | Ast0.Constructor(lp,ty,rp,init) -> modif_before_mcode lp
@@ -210,10 +210,7 @@ and left_typeC t =
   | Ast0.StructUnionDef(ty,lb,decls,rb) -> left_typeC ty
   | Ast0.TypeOfExpr(tf,_,_,_) -> modif_before_mcode tf
   | Ast0.TypeOfType(tf,_,_,_) -> modif_before_mcode tf
-  | Ast0.QualifiedType(Some ty,coloncolon,name) -> left_typeC ty
-  | Ast0.QualifiedType(None,coloncolon,name) -> modif_before_mcode coloncolon
   | Ast0.TypeName(name) -> modif_before_mcode name
-  | Ast0.TemplateType(name,_,_,_) -> left_typeC name
   | Ast0.AutoType(auto) -> modif_before_mcode auto
   | Ast0.MetaType(name,_,_) -> modif_before_mcode name
   | Ast0.DisjType(lp,types,mids,rp) -> List.exists left_typeC types

@@ -199,15 +199,6 @@ let rec left_ty t =
       call_right left_mcode tf t (function tf -> Ast0.TypeOfType(tf,lb,ty,rb))
   | Ast0.TypeName(name) ->
       call_right left_mcode name t (function name -> Ast0.TypeName(name))
-  | Ast0.QualifiedType(Some ty,coloncolon,name) ->
-      call_right left_ty ty t
-    (function ty -> Ast0.QualifiedType(Some ty,coloncolon,name))
-  | Ast0.QualifiedType(None,coloncolon,name) ->
-      call_right left_mcode coloncolon t
-    (function coloncolon -> Ast0.QualifiedType(None,coloncolon,name))
-  | Ast0.TemplateType(name,lp,args,rp) ->
-      call_right left_ty name t (function name ->
-          Ast0.TemplateType(name,lp,args,rp))
   | Ast0.AutoType(auto) ->
       call_right left_mcode auto t (function auto -> Ast0.AutoType(auto))
   | Ast0.MetaType(name,cstr,x) ->
@@ -222,6 +213,15 @@ and left_ident i =
   match Ast0.unwrap i with
     Ast0.Id(name) ->
       call_right left_mcode name i (function name -> Ast0.Id(name))
+  | Ast0.QualName(Some qual,colons,name) ->
+      call_right left_ty qual i
+	(function ty -> Ast0.QualName(Some ty,colons,name))
+  | Ast0.QualName(None,colons,name) ->
+      call_right left_mcode colons i
+	(function colons -> Ast0.QualName(None,colons,name))
+  | Ast0.TempName(tn,lb,args,rb) ->
+      call_right left_ident tn i
+	(function tn -> Ast0.TempName(tn,lb,args,rb))
   | Ast0.MetaId(name,a,b,c) ->
       call_right left_mcode name i (function name -> Ast0.MetaId(name,a,b,c))
   | Ast0.MetaFunc(name,a,b) ->

@@ -552,16 +552,26 @@ let match_maker checks_needed context_required whencode_allowed =
 	      if mcode_equal namea nameb
 	      then check_mcode namea nameb
 	      else return false
+	  | (Ast0.QualName(quala,coloncolona,fielda),
+             Ast0.QualName(qualb,coloncolonb,fieldb)) ->
+               conjunct_many_bindings
+		 [match_option match_typeC quala qualb; check_mcode coloncolona coloncolonb;
+		   match_ident fielda fieldb]
+	  | (Ast0.TempName(namea,laba,argsa,raba),Ast0.TempName(nameb,labb,argsb,rabb)) ->
+	      conjunct_many_bindings
+		[check_mcode laba labb; check_mcode raba rabb; match_ident namea nameb;
+		  match_dots match_expr is_elist_matcher do_elist_match
+		    argsa argsb]
 	  | (Ast0.DisjId(_,ids,_,_),_) | (Ast0.ConjId(_,ids,_,_),_) ->
 	      failwith "not allowed in the pattern of an isomorphism"
 	  | (Ast0.OptIdent(ida),Ast0.OptIdent(idb)) ->
 	      match_ident ida idb
 	  | (_,Ast0.OptIdent(idb)) -> match_ident pattern idb
 	  | _ -> return false
-	else return_false (ContextRequired (Ast0.IdentTag id)) in
+	else return_false (ContextRequired (Ast0.IdentTag id))
 
   (* should we do something about matching metavars against ...? *)
-  let rec match_expr pattern expr =
+  and match_expr pattern expr =
     match Ast0.unwrap pattern with
       Ast0.MetaExpr(name,_,ty,form,pure,_bitfield) ->
 	let form_ok =
@@ -762,11 +772,6 @@ let match_maker checks_needed context_required whencode_allowed =
 	       conjunct_many_bindings
 		 [check_mcode opa op; match_expr expa expb;
 		   match_ident fielda fieldb]
-      | (Ast0.QualifiedAccess(tya,coloncolona,fielda),
-         Ast0.QualifiedAccess(tyb,coloncolonb,fieldb)) ->
-           conjunct_many_bindings
-             [match_option match_typeC tya tyb; check_mcode coloncolona coloncolonb;
-              match_ident fielda fieldb]
 	  | (Ast0.Cast(lp1,tya,rp1,expa),
              Ast0.Cast(lp,tyb,rp,expb)) ->
 	      conjunct_many_bindings
@@ -788,16 +793,16 @@ let match_maker checks_needed context_required whencode_allowed =
 		   check_mcode dlt1 dlt; match_expr expa expb]
           | (Ast0.New(nw1,pp1_opt,lp1_opt,ty1,rp1_opt,args1_opt),
 	     Ast0.New(nw2,pp2_opt,lp2_opt,ty2,rp2_opt,args2_opt)) ->
-		 conjunct_many_bindings
-                 [check_mcode nw1 nw2; match_option check_args pp1_opt pp2_opt; match_option check_mcode lp1_opt lp2_opt;
-		  match_typeC ty1 ty2; match_option check_mcode rp1_opt rp2_opt; match_option check_args args1_opt args2_opt]
-	  | (Ast0.TemplateInst(namea,laba,argsa,raba),Ast0.TemplateInst(nameb,labb,argsb,rabb)) ->
-	      conjunct_many_bindings
-		[check_mcode laba labb; check_mcode raba rabb; match_expr namea nameb;
-		  match_dots match_expr is_elist_matcher do_elist_match
-		    argsa argsb]
-	| (Ast0.TupleExpr(inita),Ast0.TupleExpr(initb)) ->
-	   match_init inita initb
+	       conjunct_many_bindings
+                 [check_mcode nw1 nw2; match_option check_args pp1_opt pp2_opt;
+		   match_option check_mcode lp1_opt lp2_opt;
+		  match_typeC ty1 ty2; match_option check_mcode rp1_opt rp2_opt;
+		   match_option check_args args1_opt args2_opt]
+	  | (Ast0.TupleExpr(lba,argsa,rba),Ast0.TupleExpr(lbb,argsb,rbb)) ->
+              conjunct_many_bindings
+		[check_mcode lba lbb; check_mcode rba rbb;
+		  match_dots match_expr is_elist_matcher do_elist_match argsa
+		    argsb]
 	  | (Ast0.Constructor(lp1,tya,rp1,inita),
 	     Ast0.Constructor(lp,tyb,rp,initb)) ->
 	       conjunct_many_bindings
@@ -976,11 +981,6 @@ let match_maker checks_needed context_required whencode_allowed =
 	       conjunct_many_bindings
 		 [check_mcode lp1 lp; check_mcode rp1 rp;
 		   check_mcode tf1 tf; match_typeC tya tyb]
-          | (Ast0.QualifiedType(Some tya,coloncolon1,namea),
-             Ast0.QualifiedType(Some tyb,coloncolon,nameb)) ->
-               conjunct_many_bindings
-                 [check_mcode coloncolon1 coloncolon;
-                   match_typeC tya tyb; match_ident namea nameb]
 	  | (Ast0.TypeName(namea),Ast0.TypeName(nameb)) ->
 	      if mcode_equal namea nameb
 	      then check_mcode namea nameb
@@ -2024,10 +2024,8 @@ let instantiate bindings mv_bindings model =
                       | Ast0.Decimal(_, _, _, _, _, _)
                       | Ast0.EnumName(_, _, _)
                       | Ast0.StructUnionName (_, _)
-                      | Ast0.TemplateType _
                       | Ast0.TypeOfExpr(_, _, _, _)
                       | Ast0.TypeName _
-                      | Ast0.QualifiedType(_,_,_)
                       | Ast0.AutoType _ -> ty
                           in
 		    Some(List.map renamer types) in

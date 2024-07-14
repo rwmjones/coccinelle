@@ -364,6 +364,17 @@ and ident i =
   rewrap i (do_isos (Ast0.get_iso i))
     (match Ast0.unwrap i with
       Ast0.Id(name) -> Ast.Id(mcode name)
+    | Ast0.QualName(Some qual,colons,name) ->
+        let allminus = check_allminus.VT0.combiner_rec_ident i in
+        Ast.QualName(Some(typeC allminus qual),mcode colons,ident name)
+    | Ast0.QualName(None,colons,name) ->
+        Ast.QualName(None,mcode colons,mcode name)
+    | Ast0.TempName(tn,lb,args,rb) ->
+	let tn = ident tn in
+	let lb = mcode lb in
+	let args = dots expression args in
+	let rb = mcode rb in
+	Ast.TempName(tn,lb,args,rb)
     | Ast0.DisjId(_,id_list,_,_) ->
 	Ast.DisjId(List.map ident id_list)
     | Ast0.ConjId(_,id_list,_,_) ->
@@ -432,9 +443,6 @@ and expression e =
 	Ast.RecordAccess(expression exp,mcode pt,ident field)
     | Ast0.RecordPtAccess(exp,ar,field) ->
 	Ast.RecordPtAccess(expression exp,mcode ar,ident field)
-    | Ast0.QualifiedAccess(ty,coloncolon,field) ->
-        let allminus = check_allminus.VT0.combiner_rec_expression e in
-        Ast.QualifiedAccess(get_option (typeC allminus) ty,mcode coloncolon,ident field)
     | Ast0.Cast(lp,ty,rp,exp) ->
 	let allminus = check_allminus.VT0.combiner_rec_expression e in
 	Ast.Cast(mcode lp,typeC allminus ty,mcode rp,expression exp)
@@ -456,14 +464,11 @@ and expression e =
 	let rp2 = get_option mcode rp_opt in
 	let args_opt = get_option argslist args_opt in
 	Ast.New(nw,pp_opt,lp2,ty,rp2,args_opt)
-    | Ast0.TemplateInst(tn,lp,args,rp) ->
-	let tn = expression tn in
-	let lp = mcode lp in
+    | Ast0.TupleExpr(lb,args,rb) ->
+	let lb = mcode lb in
 	let args = dots expression args in
-	let rp = mcode rp in
-	Ast.TemplateInst(tn,lp,args,rp)
-    | Ast0.TupleExpr(init) ->
-        Ast.TupleExpr(initialiser init)
+	let rb = mcode rb in
+	Ast.TupleExpr(lb,args,rb)
     | Ast0.TypeExp(ty) ->
 	let allminus = check_allminus.VT0.combiner_rec_expression e in
 	Ast.TypeExp(typeC allminus ty)
@@ -592,11 +597,10 @@ and typeC allminus t =
     | Ast0.BaseType(_) | Ast0.Signed(_,_) | Ast0.Pointer(_,_)
     | Ast0.ParenType(_,_,_) | Ast0.FunctionType(_,_,_,_)
     | Ast0.Array(_,_,_,_) | Ast0.Decimal(_,_,_,_,_,_)
-    | Ast0.TemplateType(_,_,_,_)
     | Ast0.EnumName(_,_,_) | Ast0.StructUnionName(_,_)
     | Ast0.StructUnionDef(_,_,_,_) | Ast0.EnumDef(_,_,_,_,_)
     | Ast0.TypeOfExpr(_,_,_,_) | Ast0.TypeOfType(_,_,_,_)
-    | Ast0.TypeName(_) | Ast0.AutoType(_) | Ast0.MetaType(_,_,_) | Ast0.QualifiedType(_,_,_) ->
+    | Ast0.TypeName(_) | Ast0.AutoType(_) | Ast0.MetaType(_,_,_) ->
         Ast.Type(allminus,[],rewrap t no_isos (base_typeC allminus t),[])
     | Ast0.DisjType(_,types,_,_) ->
 	Ast.DisjType(List.map (typeC allminus) types)
@@ -641,19 +645,11 @@ and base_typeC allminus t =
   | Ast0.TypeOfType(tf,lp,ty,rp) ->
       let allminus = check_allminus.VT0.combiner_rec_typeC t in
       Ast.TypeOfType(mcode tf, mcode lp,typeC allminus ty,mcode rp)
-  | Ast0.QualifiedType(ty,coloncolon,name) ->
-      Ast.QualifiedType(get_option (typeC allminus) ty,mcode coloncolon,ident name)
   | Ast0.TypeName(name) -> Ast.TypeName(mcode name)
   | Ast0.AutoType(auto) -> Ast.AutoType(mcode auto)
   | Ast0.MetaType(name,cstr,_) ->
       let cstr' = constraints cstr in
       Ast.MetaType(mcode name,cstr',unitary,false)
-  | Ast0.TemplateType(tn,lp,args,rp) ->
-      let tn = typeC allminus tn in
-      let lp = mcode lp in
-      let args = dots expression args in
-      let rp = mcode rp in
-      Ast.TemplateType(tn,lp,args,rp)
   | _ -> failwith "ast0toast: unexpected type"
 
 (* --------------------------------------------------------------------- *)

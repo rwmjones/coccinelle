@@ -193,6 +193,13 @@ let general_constraint = function
 let rec ident i =
   match Ast.unwrap i with
     Ast.Id(name) -> mcode print_string name
+  | Ast.QualName(qual,colons,name) ->
+      print_option fullType qual; mcode print_string colons; ident name
+  | Ast.TempName(tn,lb,args,rb) ->
+      ident tn; print_string " ";
+      mcode print_string_box lb;
+      dots (function _ -> ()) expression args;
+      close_box(); mcode print_string rb
   | Ast.MetaId(name,_,keep,inherited) -> mcode print_meta name
   | Ast.MetaFunc(name,_,_,_) -> mcode print_meta name
   | Ast.MetaLocalFunc(name,_,_,_) -> mcode print_meta name
@@ -209,7 +216,7 @@ and print_unitary = function
 (* --------------------------------------------------------------------- *)
 (* Expression *)
 
-let rec expression e =
+and expression e =
   match Ast.unwrap e with
     Ast.Ident(id) -> ident id
   | Ast.Constant(const) -> mcode constant const
@@ -251,8 +258,6 @@ let rec expression e =
       expression exp; mcode print_string pt; ident field
   | Ast.RecordPtAccess(exp,ar,field) ->
       expression exp; mcode print_string ar; ident field
-  | Ast.QualifiedAccess(ty,coloncolon,field) ->
-      print_option fullType ty; mcode print_string coloncolon; ident field
   | Ast.Cast(lp,ty,rp,exp) ->
       mcode print_string_box lp; fullType ty; close_box();
       mcode print_string rp; expression exp
@@ -276,13 +281,10 @@ let rec expression e =
       print_option (function e -> mcode print_string e) rp_opt;
       print_string " ";
       print_option print_args args_opt;
-  | Ast.TemplateInst(name,lp,args,rp) ->
-      expression name; print_string " ";
-      mcode print_string_box lp;
+  | Ast.TupleExpr(lb,args,rb) ->
+      mcode print_string lb; 
       dots (function _ -> ()) expression args;
-      close_box(); mcode print_string rp
-  | Ast.TupleExpr(init) ->
-      initialiser init
+      close_box(); mcode print_string rb;
   | Ast.TypeExp(ty) -> fullType ty
   | Ast.Constructor(lp,ty,rp,init) ->
       mcode print_string_box lp; fullType ty; close_box();
@@ -564,19 +566,10 @@ and typeC ty =
       mcode print_string typeof;
       mcode print_string_box lp; fullType ty; close_box();
       mcode print_string rp
-  | Ast.QualifiedType(ty,coloncolon,name) ->
-      print_option fullType ty;
-      mcode print_string coloncolon;
-      ident name
   | Ast.TypeName(name) -> mcode print_string name; print_string " "
   | Ast.AutoType(auto) -> mcode print_string auto; print_string " "
   | Ast.MetaType(name,_,_,_) ->
       mcode print_meta name; print_string " "
-  | Ast.TemplateType(name,lp,args,rp) ->
-      fullType name; print_string " ";
-      mcode print_string_box lp;
-      dots (function _ -> ()) expression args;
-      close_box(); mcode print_string rp
 
 and baseType ty = print_string (Ast.string_of_baseType ty ^ " ")
 

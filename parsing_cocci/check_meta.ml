@@ -108,6 +108,12 @@ let rec ident context old_metas table minus i =
 		(Printf.sprintf "should %s be a metavariable?" name)
 	| _ -> ())
   | Ast0.Id _ -> ()
+  | Ast0.QualName(qual,colons,name) ->
+      get_opt (typeC old_metas table minus) qual;
+      ident FIELD old_metas table minus name
+  | Ast0.TempName(tn,lb,args,rb) ->
+      ident ID old_metas table minus tn;
+      dots (expression ID old_metas table minus) args
   | Ast0.MetaId(name,cstr,seedval,_) ->
       check_table table minus name;
       constraints table minus cstr;
@@ -203,9 +209,6 @@ and expression context old_metas table minus e =
   | Ast0.RecordPtAccess(exp,ar,field) ->
       expression ID old_metas table minus exp;
       ident FIELD old_metas table minus field
-  | Ast0.QualifiedAccess(ty,coloncolon,field) ->
-      get_opt (typeC old_metas table minus) ty;
-      ident FIELD old_metas table minus field
   | Ast0.Cast(lp,ty,rp,exp) ->
       typeC old_metas table minus ty;
       expression ID old_metas table minus exp
@@ -217,11 +220,8 @@ and expression context old_metas table minus e =
       typeC old_metas table minus ty;
       get_opt (check_args (expression ID old_metas table minus)) pp_opt;
       get_opt (check_args (expression ID old_metas table minus)) args_opt;
-  | Ast0.TemplateInst(name,lab,args,rab) ->
-      expression ID old_metas table minus name;
+  | Ast0.TupleExpr(lb,args,rb) ->
       dots (expression ID old_metas table minus) args
-  | Ast0.TupleExpr(init) ->
-      initialiser old_metas table minus init
   | Ast0.TypeExp(ty) -> typeC old_metas table minus ty
   | Ast0.Constructor(lp,ty,rp,init) ->
       typeC old_metas table minus ty; initialiser old_metas table minus init
@@ -293,9 +293,6 @@ and typeC old_metas table minus t =
       get_opt (expression ID old_metas table minus) precision_opt
   | Ast0.TypeOfExpr(_, _, exp, _) -> expression ID old_metas table minus exp
   | Ast0.TypeOfType(_, _, ty, _) -> typeC old_metas table minus ty
-  | Ast0.TemplateType(name,lab,args,rab) ->
-      typeC old_metas table minus name;
-      dots (expression ID old_metas table minus) args
   | Ast0.MetaType(name,cstr,_) ->
       check_table table minus name;
       constraints table minus cstr

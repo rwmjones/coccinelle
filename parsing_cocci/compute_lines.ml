@@ -267,6 +267,22 @@ let rec full_ident i =
       let nm = normal_mcode nm in
       let name = promote_mcode nm in
       mkidres i (Ast0.Id(nm)) name name (Some name)
+  | Ast0.QualName(Some qual,colons,name) ->
+      let qual = typeC qual in
+      let colons = normal_mcode colons in
+      let name = ident name in
+      mkidres i (Ast0.QualName(Some qual,colons,name)) qual name
+  | Ast0.QualName(None,colons,name) ->
+      let colons = normal_mcode colons in
+      let name = ident name in
+      mkidres i (Ast0.QualName(None,colons,name)) (promote_mcode colons)
+	name
+  | Ast0.TempName(tn,lb,args,rb) ->
+      let tn = ident tn in
+      let lb = normal_mcode lb in
+      let args = dots is_exp_dots (Some(promote_mcode lp)) expression args in
+      let rb = normal_mcode rb in
+      mkidres i (Ast0.TempName(tn,lb,args,rb)) tn (promote_mcode rb)
   | Ast0.MetaId(nm,a,b,c) ->
       let nm = normal_mcode nm in
       let name = promote_mcode nm in
@@ -300,17 +316,17 @@ and ident i = let (id,_) = full_ident i in id
 (* --------------------------------------------------------------------- *)
 (* Expression *)
 
-let is_exp_dots e =
+and is_exp_dots e =
   match Ast0.unwrap e with
     Ast0.Edots(_,_) -> true
   | _ -> false
 
-let is_str_dots e =
+and is_str_dots e =
   match Ast0.unwrap e with
     Ast0.Strdots(_) -> true
   | _ -> false
 
-let assignOp op =
+and assignOp op =
   let (newop, promoted) = match Ast0.unwrap op with
     | Ast0.SimpleAssign op0 ->
       let op1 = normal_mcode op0 in
@@ -326,7 +342,7 @@ let assignOp op =
       ( Ast0.MetaAssign(mv1, c, pure), mv2) in
   mkres op newop promoted promoted
 
-let binaryOp op =
+and binaryOp op =
   let (newop, promoted) = match Ast0.unwrap op with
     | Ast0.Arith op0 ->
       let op1 = normal_mcode op0 in
@@ -342,7 +358,7 @@ let binaryOp op =
       ( Ast0.MetaBinary(mv1, c, pure), mv2) in
   mkres op newop promoted promoted
 
-let rec expression e =
+and expression e =
   match Ast0.unwrap e with
     Ast0.Ident(id) ->
       let id = ident id in
@@ -425,17 +441,6 @@ let rec expression e =
       let ar = normal_mcode ar in
       let field = ident field in
       mkres e (Ast0.RecordPtAccess(exp,ar,field)) exp field
-  | Ast0.QualifiedAccess(None,coloncolon,field) ->
-      let coloncolon = normal_mcode coloncolon in
-      let field = ident field in
-      mkres e (Ast0.QualifiedAccess(None,coloncolon,field))
-        (promote_mcode coloncolon) field
-  | Ast0.QualifiedAccess(Some ty,coloncolon,field) ->
-      let ty = typeC ty in
-      let coloncolon = normal_mcode coloncolon in
-      let field = ident field in
-      mkres e (Ast0.QualifiedAccess(Some ty,coloncolon,field))
-          ty field
   | Ast0.Cast(lp,ty,rp,exp) ->
       let lp = normal_mcode lp in
       let exp = expression exp in
@@ -473,15 +478,11 @@ let rec expression e =
       | (None,None) -> mkres e tmp (promote_mcode nw) ty
       | (None,Some x) -> mkres e tmp (promote_mcode nw) (promote_mcode x)
       | (Some (lp,args,rp),_) -> mkres e tmp (promote_mcode nw) (promote_mcode rp))
-  | Ast0.TemplateInst(tn,lp,args,rp) ->
-      let tn = expression tn in
-      let lp = normal_mcode lp in
-      let args = dots is_exp_dots (Some(promote_mcode lp)) expression args in
-      let rp = normal_mcode rp in
-      mkres e (Ast0.TemplateInst(tn,lp,args,rp)) tn (promote_mcode rp)
-  | Ast0.TupleExpr(init) ->
-      let init = initialiser init in
-      mkres e (Ast0.TupleExpr(init)) init init
+  | Ast0.TupleExpr(lb,args,rb) ->
+      let lb = normal_mcode lb in
+      let args = dots is_exp_dots (Some(promote_mcode lb)) expression args in
+      let rb = normal_mcode rb in
+      mkres e (Ast0.TupleExpr(lb,args,rb)) args (promote_mcode rb)
   | Ast0.TypeExp(ty) ->
       let ty = typeC ty in mkres e (Ast0.TypeExp(ty)) ty ty
   | Ast0.Constructor(lp,ty,rp,init) ->
@@ -710,25 +711,10 @@ and typeC t =
       let rp = normal_mcode rp in
       mkres t (Ast0.TypeOfType(tf,lp,typeC ty,rp))
         (promote_mcode tf) (promote_mcode rp)
-  | Ast0.QualifiedType(Some ty,coloncolon,name) ->
-      let ty = typeC ty in
-      let coloncolon = normal_mcode coloncolon in
-      let name = ident name in
-      mkres t (Ast0.QualifiedType(Some ty,coloncolon,name)) ty name
-  | Ast0.QualifiedType(None,coloncolon,name) ->
-      let coloncolon = normal_mcode coloncolon in
-      let name = ident name in
-      mkres t (Ast0.QualifiedType(None,coloncolon,name)) (promote_mcode coloncolon) name
   | Ast0.TypeName(name) ->
       let name = normal_mcode name in
       let ln = promote_mcode name in
       mkres t (Ast0.TypeName(name)) ln ln
-  | Ast0.TemplateType(tn,lp,args,rp) ->
-      let tn = typeC tn in
-      let lp = normal_mcode lp in
-      let args = dots is_exp_dots (Some(promote_mcode lp)) expression args in
-      let rp = normal_mcode rp in
-      mkres t (Ast0.TemplateType(tn,lp,args,rp)) tn (promote_mcode rp)
   | Ast0.AutoType(auto) ->
       let auto = normal_mcode auto in
       let la = promote_mcode auto in

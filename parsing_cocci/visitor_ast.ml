@@ -181,6 +181,17 @@ let combiner bind option_default mcode donothing
     let k i =
       match Ast.unwrap i with
 	Ast.Id(name) -> string_mcode name
+      | Ast.QualName(qual,colons,name) ->
+	  let lqual = get_option fullType qual in
+	  let lcolons = string_mcode colons in 
+	  let lname = ident name in
+	  multibind [lqual; lcolons; lname]
+      | Ast.TempName(tn,lb,args,rb) ->
+	  let ltn = ident tn in
+	  let llb = string_mcode lb in
+	  let largs = expression_dots args in
+	  let lrb = string_mcode rb in
+	  multibind [ltn; llb; largs; lrb]
       | Ast.MetaId(name,_,_,_) -> meta_mcode name
       | Ast.MetaFunc(name,_,_,_) -> meta_mcode name
       | Ast.MetaLocalFunc(name,_,_,_) -> meta_mcode name
@@ -270,11 +281,6 @@ let combiner bind option_default mcode donothing
 	  let lar = string_mcode ar in
 	  let lfield = ident field in
 	  multibind [lexp; lar; lfield]
-      | Ast.QualifiedAccess(ty,coloncolon,field) ->
-      let lty = get_option fullType ty in
-      let lcoloncolon = string_mcode coloncolon in 
-      let lfield = ident field in
-      multibind [lty; lcoloncolon; lfield]
       | Ast.Cast(lp,ty,rp,exp) ->
 	  let llp = string_mcode lp in
 	  let lty = fullType ty in
@@ -309,14 +315,11 @@ let combiner bind option_default mcode donothing
 	  let lrp = get_option string_mcode rp_opt in
 	  let largs_opt = get_option argslist args_opt in
           multibind [lnw; lpp_opt; llp; lty; lrp; largs_opt]
-      | Ast.TemplateInst(name,lab,args,rab) ->
-	  let lname = expression name in
-	  let llab = string_mcode lab in
+      | Ast.TupleExpr(lb,args,rb) ->
+	  let llb = string_mcode lb in
 	  let largs = expression_dots args in
-	  let lrab = string_mcode rab in
-	  multibind [lname; llab; largs; lrab]
-      | Ast.TupleExpr(args) ->
-	  initialiser args
+	  let lrb = string_mcode rb in
+	  multibind [llb; largs; lrb]
       | Ast.TypeExp(ty) -> fullType ty
       | Ast.Constructor(lp,ty,rp,init) ->
 	  let llp = string_mcode lp in
@@ -534,18 +537,7 @@ let combiner bind option_default mcode donothing
 	  let lrp = string_mcode rp in
 	  multibind [ltf; llp; lty; lrp]
       | Ast.TypeName(name) -> string_mcode name
-      | Ast.QualifiedType(ty,coloncolon,name) ->
-      let lty = get_option fullType ty in
-      let lcoloncolon = string_mcode coloncolon in
-      let lname = ident name in
-      multibind [lty;lcoloncolon;lname]
       | Ast.AutoType(auto) -> string_mcode auto
-      | Ast.TemplateType(name,lab,args,rab) ->
-	  let lname = fullType name in
-	  let llab = string_mcode lab in
-	  let largs = expression_dots args in
-	  let lrab = string_mcode rab in
-	  multibind [lname; llab; largs; lrab]
       | Ast.MetaType(name,_,_,_) -> meta_mcode name in
     tyfn all_functions k ty
 
@@ -1433,6 +1425,14 @@ let rebuilder mcode donothing
       Ast.rewrap i
 	(match Ast.unwrap i with
 	  Ast.Id(name) -> Ast.Id(string_mcode name)
+	| Ast.QualName(qual,colons,name) ->
+            let lqual = get_option fullType qual in
+            let lcolons = string_mcode colons in
+            let lname = ident name in
+            Ast.QualName(lqual,lcolons,lname)
+	| Ast.TempName(tn,lb,args,rb) ->
+	    Ast.TempName(ident tn,string_mcode lb,
+			 expression_dots args,string_mcode rb)
 	| Ast.MetaId(name,constraints,keep,inherited) ->
 	    Ast.MetaId(meta_mcode name,constraints,keep,inherited)
 	| Ast.MetaFunc(name,constraints,keep,inherited) ->
@@ -1522,11 +1522,6 @@ let rebuilder mcode donothing
 	    let lar = string_mcode ar in
 	    let lfield = ident field in
 	    Ast.RecordPtAccess(lexp, lar, lfield)
-    | Ast.QualifiedAccess(ty,coloncolon,field) ->
-        let lty = get_option fullType ty in
-        let lcoloncolon = string_mcode coloncolon in
-        let lfield = ident field in
-        Ast.QualifiedAccess(lty,lcoloncolon,lfield)
 	| Ast.Cast(lp,ty,rp,exp) ->
 	    let llp = string_mcode lp in
 	    let lty = fullType ty in
@@ -1554,18 +1549,18 @@ let rebuilder mcode donothing
 	    let lexp = expression exp in
 	    Ast.DeleteArr(ldlt, llb, lrb, lexp)
 	| Ast.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt) ->
-	  let lnw = string_mcode nw in
-	  let lpp_opt = get_option argslist pp_opt in
-	  let llp_opt = get_option string_mcode lp_opt in
-	  let lty = fullType ty in
-	  let lrp_opt = get_option string_mcode rp_opt in
-	  let largs_opt = get_option argslist args_opt in
-	  Ast.New(lnw,lpp_opt,llp_opt,lty,lrp_opt,largs_opt)
-	| Ast.TemplateInst(name,lab,args,rab) ->
-	    Ast.TemplateInst(expression name,string_mcode lab,
-			     expression_dots args,string_mcode rab)
-	| Ast.TupleExpr(init) ->
-	  Ast.TupleExpr(initialiser init)
+	    let lnw = string_mcode nw in
+	    let lpp_opt = get_option argslist pp_opt in
+	    let llp_opt = get_option string_mcode lp_opt in
+	    let lty = fullType ty in
+	    let lrp_opt = get_option string_mcode rp_opt in
+	    let largs_opt = get_option argslist args_opt in
+	    Ast.New(lnw,lpp_opt,llp_opt,lty,lrp_opt,largs_opt)
+	| Ast.TupleExpr(lb,args,rb) ->
+            let llb = string_mcode lb in
+            let largs = expression_dots args in
+            let lrb = string_mcode rb in
+            Ast.TupleExpr(llb, largs, lrb)
 	| Ast.TypeExp(ty) -> Ast.TypeExp(fullType ty)
 	| Ast.Constructor(lp,ty,rp,init) ->
 	    let llp = string_mcode lp in
@@ -1751,15 +1746,8 @@ let rebuilder mcode donothing
 	    let lty = fullType ty in
 	    let lrp = string_mcode rp in
 	    Ast.TypeOfType(ltf, llp, lty, lrp)
-        | Ast.QualifiedType(ty,coloncolon,name) ->
-            let lty = get_option fullType ty in
-            let lcoloncolon = string_mcode coloncolon in
-            let lname = ident name in
-            Ast.QualifiedType(lty,lcoloncolon,lname)
 	| Ast.TypeName(name) -> Ast.TypeName(string_mcode name)
 	| Ast.AutoType(auto) -> Ast.AutoType(string_mcode auto)
-	| Ast.TemplateType(name,lab,args,rab) ->
-	    Ast.TemplateType(fullType name,string_mcode lab,expression_dots args,string_mcode rab)
 	| Ast.MetaType(name,cstr,keep,inherited) ->
 	    Ast.MetaType(meta_mcode name,cstr,keep,inherited)) in
     tyfn all_functions k ty
