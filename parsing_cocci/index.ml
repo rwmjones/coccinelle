@@ -5,7 +5,7 @@
  *)
 
 (* create an index for each constructor *)
-(* current max is 202, also unused: {9,161}
+(* current max is 202, also unused: {9,161,118,195}
 *)
 
 (* doesn't really work - requires that identical terms with no token
@@ -35,14 +35,16 @@ let define_param_dots x =7 :: dots x
 
 let ident i =
   match Ast0.unwrap i with
-      Ast0.Id(name) -> [10]
-    | Ast0.MetaId(name,_,_,_) -> [11]
-    | Ast0.MetaFunc(name,_,_) -> [12]
-    | Ast0.MetaLocalFunc(name,_,_) -> [13]
-    | Ast0.DisjId(_,id_list,_,_) -> [152]
-    | Ast0.ConjId(_,id_list,_,_) -> [67]
-    | Ast0.OptIdent(id) -> [14]
-    | Ast0.AsIdent _ -> failwith "not possible"
+    Ast0.Id(name) -> [10]
+  | Ast0.QualName(qual,colons,name) -> [111]
+  | Ast0.TempName(tn,lb,args,rb) -> [202]
+  | Ast0.MetaId(name,_,_,_) -> [11]
+  | Ast0.MetaFunc(name,_,_) -> [12]
+  | Ast0.MetaLocalFunc(name,_,_) -> [13]
+  | Ast0.DisjId(_,id_list,_,_) -> [152]
+  | Ast0.ConjId(_,id_list,_,_) -> [67]
+  | Ast0.OptIdent(id) -> [14]
+  | Ast0.AsIdent _ -> failwith "not possible"
 
 let expression e =
   match Ast0.unwrap e with
@@ -62,14 +64,12 @@ let expression e =
   | Ast0.ArrayAccess(exp1,lb,exp2,rb) -> [27]
   | Ast0.RecordAccess(exp,pt,field) -> [28]
   | Ast0.RecordPtAccess(exp,ar,field) -> [29]
-  | Ast0.QualifiedAccess(ty,coloncolon,field) -> [111]
   | Ast0.Cast(lp,ty,rp,exp) -> [30]
   | Ast0.SizeOfExpr(szf,exp) -> [98] (* added after *)
   | Ast0.SizeOfType(szf,lp,ty,rp) -> [99] (* added after *)
   | Ast0.Delete(dlt,exp) -> [85]
   | Ast0.DeleteArr(dlt,lb,rb,exp) -> [86]
   | Ast0.New(nw,pp_opt,lp_opt,ty,rp_opt,args) -> [57]
-  | Ast0.TemplateInst(name,lab,args,rab) -> [202]
   | Ast0.TupleExpr(lb,args,rb) -> [15]
   | Ast0.TypeExp(ty) -> [123] (* added after *)
   | Ast0.Constructor(lp,ty,rp,init) -> [155]
@@ -111,8 +111,6 @@ let typeC t =
   | Ast0.TypeOfExpr(tf,lp,exp,rp) -> [135]
   | Ast0.TypeOfType(tf,lp,ty,rp) -> [136]
   | Ast0.TypeName(name) -> [52]
-  | Ast0.QualifiedType(ty,coloncolon,name) -> [118]
-  | Ast0.TemplateType(_,_,_,_) -> [195]
   | Ast0.AutoType _ -> [192]
   | Ast0.MetaType(name,_,_) -> [53]
   | Ast0.DisjType(_,type_list,_,_) -> [130]

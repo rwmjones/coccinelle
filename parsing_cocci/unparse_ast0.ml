@@ -137,6 +137,12 @@ let rec ident i =
     (function _ ->
       match Ast0.unwrap i with
 	Ast0.Id(name) -> mcode print_string name
+      | Ast0.QualName(qual,colons,name) ->
+	  print_option typeC qual; mcode print_string colons; ident name
+      | Ast0.TempName(tn,lb,args,rb) ->
+	  expression tn; mcode print_string_box lb;
+	  let _ = dots (function _ -> ()) expression args in
+	  close_box(); mcode print_string rb
       | Ast0.MetaId(name,_,_,_) -> mcode print_meta name
       | Ast0.MetaFunc(name,_,_) -> mcode print_meta name
       | Ast0.MetaLocalFunc(name,_,_) -> mcode print_meta name
@@ -148,23 +154,23 @@ let rec ident i =
 (* --------------------------------------------------------------------- *)
 (* Expression *)
 
-let print_string_box s = print_string s; open_box 0
+and print_string_box s = print_string s; open_box 0
 
-let assignOp op =
+and assignOp op =
   print_context op
     (function _ -> match Ast0.unwrap op with
       | Ast0.SimpleAssign op' -> mcode U.simpleAssignOp op'
       | Ast0.OpAssign op' -> mcode U.opAssignOp op'
       | Ast0.MetaAssign(name,_,_) -> mcode print_meta name)
 
-let binaryOp op =
+and binaryOp op =
   print_context op
     (function _ -> match Ast0.unwrap op with
       | Ast0.Arith op' -> mcode U.arithOp op'
       | Ast0.Logical op' -> mcode U.logicalOp op'
       | Ast0.MetaBinary(name,_,_) -> mcode print_meta name)
 
-let rec expression e =
+and expression e =
   print_option print_type (Ast0.get_type e);
   print_context e
     (function _ ->
@@ -222,8 +228,6 @@ let rec expression e =
 	  expression exp; mcode print_string pt; ident field
       | Ast0.RecordPtAccess(exp,ar,field) ->
 	  expression exp; mcode print_string ar; ident field
-      | Ast0.QualifiedAccess(ty,coloncolon,field) ->
-      print_option typeC ty; mcode print_string coloncolon; ident field 
       | Ast0.Cast(lp,ty,rp,exp) ->
 	  mcode print_string_box lp; typeC ty; close_box();
 	  mcode print_string rp; expression exp
@@ -247,14 +251,6 @@ let rec expression e =
 	  print_option (function e -> mcode print_string e) rp_opt;
 	  print_string " ";
 	  print_option (print_args false) args_opt;
-      | Ast0.TemplateInst(tn,lp,args,rp) ->
-	  expression tn; mcode print_string_box lp;
-	  let _ = dots (function _ -> ()) expression args in
-	  close_box(); mcode print_string rp
-      | Ast0.TupleExpr(lb,args,rb) ->
-      mcode print_string lb;
-      let _ = dots (function _ -> ()) expression args in
-      close_box(); mcode print_string rb
       | Ast0.TypeExp(ty) -> typeC ty
       | Ast0.Constructor(lp,ty,rp,init) ->
 	  mcode print_string_box lp; typeC ty; close_box();
@@ -412,20 +408,12 @@ and typeC t =
           mcode print_string tf;
 	  mcode print_string_box lp; typeC ty; close_box();
 	  mcode print_string rp
-      | Ast0.QualifiedType(ty,coloncolon,name) ->
-          print_option typeC ty;
-          mcode print_string coloncolon;
-          ident name;
       | Ast0.TypeName(name)-> mcode print_string name; print_string " "
       | Ast0.AutoType(auto) -> mcode print_string auto; print_string " "
       | Ast0.MetaType(name,_,_)-> mcode print_meta name; print_string " "
       | Ast0.DisjType(_,types,_,_) -> do_disj types typeC "|"
       | Ast0.ConjType(_,types,_,_) -> do_disj types typeC "&"
       | Ast0.OptType(ty) -> print_string "?"; typeC ty
-      | Ast0.TemplateType(tn,lp,args,rp) ->
-	  typeC tn; mcode print_string_box lp;
-	  let _ = dots (function _ -> ()) expression args in
-	  close_box(); mcode print_string rp
       | Ast0.AsType(ty,asty) -> typeC ty; print_string "@"; typeC asty)
 
 (* --------------------------------------------------------------------- *)

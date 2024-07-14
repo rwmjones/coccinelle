@@ -86,6 +86,14 @@ and base_ident =
   | MetaId        of Ast.meta_name mcode * constraints * Ast.seed * pure
   | MetaFunc      of Ast.meta_name mcode * constraints * pure
   | MetaLocalFunc of Ast.meta_name mcode * constraints * pure
+
+and qualname = base_qualname wrap
+
+and base_qualname =
+    Id            of string mcode
+  | QualName      of typeC option * string mcode (* :: *) * ident (* can't be qual or temp *)
+  | TempName      of ident (* name *) * string mcode (* < *) * expression dots
+	             * string mcode (* > *)
   | AsIdent       of ident * ident (* as ident, always metavar *)
   | DisjId        of string mcode * ident list *
                      string mcode list (* the |s *) * string mcode
@@ -121,7 +129,6 @@ and base_expression =
 	              string mcode (* ] *)
   | RecordAccess   of expression * string mcode (* . *) * ident
   | RecordPtAccess of expression * string mcode (* -> *) * ident
-  | QualifiedAccess of typeC option * string mcode (* :: *) * ident
   | Cast           of string mcode (* ( *) * typeC *
                       string mcode (* ) *) * expression
   | SizeOfExpr     of string mcode (* sizeof *) * expression
@@ -133,8 +140,6 @@ and base_expression =
   | New            of string mcode (* new *) * arguments option *
 	           string mcode (* ( *) option *  typeC *
 	           string mcode (* ) *) option * arguments option (* argument list *)
-  | TemplateInst of expression (* name *) * string mcode (* < *) *
-        expression dots * string mcode (* > *)
   | TupleExpr      of string mcode (* { *) * expression dots * string mcode (* } *)
   | TypeExp        of typeC (* type name used as an expression, only in args *)
   | Constructor    of string mcode (* ( *) * typeC * string mcode (* ) *) *
@@ -230,10 +235,7 @@ and base_typeC =
   | TypeOfType      of string mcode (* typeof *) * string mcode (* ( *) *
                        typeC * string mcode (* ) *)
   | TypeName        of string mcode
-  | QualifiedType   of typeC option * string mcode (* :: *) * ident
   | AutoType        of string mcode (* auto *) (* c++ >= 11 *)
-  | TemplateType    of typeC (* name *) * string mcode (* < *) *
-                       expression dots * string mcode (* > *)
   | MetaType        of Ast.meta_name mcode * constraints * pure
   | AsType          of typeC * typeC (* as type, always metavar *)
   | DisjType        of string mcode * typeC list *

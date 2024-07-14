@@ -144,6 +144,9 @@ and 'a dots = 'a list wrap
 
 and base_ident =
     Id            of string mcode
+  | QualName      of fullType option * string mcode (* :: *) * ident (* can't be qual or temp *)
+  | TempName      of ident (* name *) * string mcode (* < *) * expression dots
+	             * string mcode (* > *)
   | MetaId        of
       meta_name mcode * constraints * keep_binding * inherited
   | MetaFunc      of
@@ -181,7 +184,6 @@ and base_expression =
 	              string mcode (* ] *)
   | RecordAccess   of expression * string mcode (* . *) * ident
   | RecordPtAccess of expression * string mcode (* -> *) * ident
-  | QualifiedAccess of fullType option * string mcode (* :: *) * ident
   | Cast           of string mcode (* ( *) * fullType *
                       string mcode (* ) *) * expression
 
@@ -194,8 +196,6 @@ and base_expression =
   | New            of string mcode (* new *) * arguments option *
 	           string mcode (* ( *) option * fullType *
                    string mcode (* ) *) option * arguments option
-  | TemplateInst   of expression (* name *) * string mcode (* < *) *
-                      expression dots * string mcode (* > *)
   | TupleExpr      of string mcode (* { *) * expression dots * string mcode (* } *)
   | TypeExp        of fullType
 
@@ -361,10 +361,7 @@ and base_typeC =
   | TypeOfType      of string mcode (* typeof *) * string mcode (* ( *) *
                        fullType * string mcode (* ) *)
   | TypeName        of string mcode
-  | QualifiedType   of fullType option * string mcode (* :: *) * ident
   | AutoType        of string mcode (* auto *) (* c++ >= 11 *)
-  | TemplateType    of fullType (* name *) * string mcode (* < *) *
-                       expression dots * string mcode (* > *)
 
   | MetaType        of meta_name mcode * constraints * keep_binding *
 	inherited

@@ -77,6 +77,17 @@ let visitor mode bind option_default
 	(match Ast0.unwrap i with
 	  Ast0.Id(name) ->
 	    let (n,name) = string_mcode name in (n,Ast0.Id(name))
+	| Ast0.QualName(qual,colons,name) ->
+            let (qual_n,qual) = get_option typeC qual in
+            let (colons_n,colons) = string_mcode colons in
+            let (name_n,name) = ident name in
+            (multibind [qual_n;colons_n;name_n], Ast0.QualName(qual,colons,name))
+	| Ast0.TempName(tn,lb,args,rb) ->
+	    let (tn_n,tn) = ident tn in
+	    let (lb_n,lb) = string_mcode lb in
+	    let (args_n,args) = expression_dots args in
+	    let (rb_n,rb) = string_mcode rb in
+	    (multibind [tn_n;lb_n;args_n;rb_n], Ast0.TempName(tn,lb,args,rb))
 	| Ast0.MetaId(name,constraints,seed,pure) ->
 	    let (n,name) = meta_mcode name in
 	    (n,Ast0.MetaId(name,constraints,seed,pure))
@@ -184,11 +195,6 @@ let visitor mode bind option_default
 	    let (ar_n,ar) = string_mcode ar in
 	    let (field_n,field) = ident field in
 	    (multibind [exp_n;ar_n;field_n], Ast0.RecordPtAccess(exp,ar,field))
-        | Ast0.QualifiedAccess(ty,coloncolon,field) ->
-            let (ty_n,ty) = get_option typeC ty in
-            let (coloncolon_n,coloncolon) = string_mcode coloncolon in
-            let (field_n,field) = ident field in
-            (multibind [ty_n;coloncolon_n;field_n], Ast0.QualifiedAccess(ty,coloncolon,field))
 	| Ast0.Cast(lp,ty,rp,exp) ->
 	    let (lp_n,lp) = string_mcode lp in
 	    let (ty_n,ty) = typeC ty in
@@ -224,17 +230,11 @@ let visitor mode bind option_default
 	    let (rp2_n,rp2) = get_option string_mcode rp2_opt in
 	    let (args_n, args) = get_option argslist args_opt in
 	    (multibind [nw_n;pp_opt_n;lp2_n;ty_n;rp2_n;args_n], Ast0.New(nw,pp_opt,lp2,ty,rp2,args_opt))
-	| Ast0.TemplateInst(tn,lp,args,rp) ->
-	    let (tn_n,tn) = expression tn in
-	    let (lp_n,lp) = string_mcode lp in
-	    let (args_n,args) = expression_dots args in
-	    let (rp_n,rp) = string_mcode rp in
-	    (multibind [tn_n;lp_n;args_n;rp_n], Ast0.TemplateInst(tn,lp,args,rp))
-    | Ast0.TupleExpr(lb,args,rb) ->
-        let (lb_n,lb) = string_mcode lb in
-        let (args_n,args) = expression_dots args in
-        let (rb_n,rb) = string_mcode rb in
-        (multibind [lb_n;args_n;rb_n], Ast0.TupleExpr(lb,args,rb))
+	| Ast0.TupleExpr(lb,args,rb) ->
+            let (lb_n,lb) = string_mcode lb in
+            let (args_n,args) = expression_dots args in
+            let (rb_n,rb) = string_mcode rb in
+            (multibind [lb_n;args_n;rb_n], Ast0.TupleExpr(lb,args,rb))
 	| Ast0.TypeExp(ty) ->
 	    let (ty_n,ty) = typeC ty in
 	    (ty_n,Ast0.TypeExp(ty))
@@ -439,11 +439,6 @@ let visitor mode bind option_default
 	| Ast0.TypeName(name) ->
 	    let (name_n,name) = string_mcode name in
 	    (name_n,Ast0.TypeName(name))
-        | Ast0.QualifiedType(ty,coloncolon,name) ->
-            let (ty_n,ty) = get_option typeC ty in
-            let (coloncolon_n,coloncolon) = string_mcode coloncolon in
-            let (name_n,name) = ident name in
-            (multibind [ty_n;coloncolon_n;coloncolon_n;name_n], Ast0.QualifiedType(ty,coloncolon,name))
 	| Ast0.AutoType(auto) ->
 	    let (lauto, auto) = string_mcode auto in
 	    (lauto, Ast0.AutoType(auto))
@@ -463,13 +458,7 @@ let visitor mode bind option_default
 	| Ast0.AsType(ty,asty) ->
 	    let (ty_n,ty) = typeC ty in
 	    let (asty_n,asty) = typeC asty in
-	    (bind ty_n asty_n, Ast0.AsType(ty,asty))
-	| Ast0.TemplateType(tn,lp,args,rp) ->
-	    let (tn_n,tn) = typeC tn in
-	    let (lp_n,lp) = string_mcode lp in
-	    let (args_n,args) = expression_dots args in
-	    let (rp_n,rp) = string_mcode rp in
-	    (multibind [tn_n;lp_n;args_n;rp_n], Ast0.TemplateType(tn,lp,args,rp))) in
+	    (bind ty_n asty_n, Ast0.AsType(ty,asty))) in
     tyfn all_functions k t
 
   (* returns ((bind value,original value),id) since id may have been updated*)
