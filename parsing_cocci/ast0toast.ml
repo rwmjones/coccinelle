@@ -368,7 +368,7 @@ and ident i =
         let allminus = check_allminus.VT0.combiner_rec_ident i in
         Ast.QualName(Some(typeC allminus qual),mcode colons,ident name)
     | Ast0.QualName(None,colons,name) ->
-        Ast.QualName(None,mcode colons,mcode name)
+        Ast.QualName(None,mcode colons,ident name)
     | Ast0.TempName(tn,lb,args,rb) ->
 	let tn = ident tn in
 	let lb = mcode lb in
