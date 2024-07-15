@@ -1200,12 +1200,12 @@ and string_of_expression e =
     Ident id -> string_of_ident id
   | _ -> "?"
 
-let string_of_structUnion = function
+and string_of_structUnion = function
     Struct -> "struct"
   | Union -> "union"
   | Class -> "class"
 
-let rec string_of_typeC ty =
+and string_of_typeC ty =
   match unwrap ty with
     BaseType (bt, _) -> string_of_baseType bt ^ " "
   | SignedT (sign, ty') ->
@@ -1404,6 +1404,14 @@ let fullType_iter tr ty =
 let rec ident_fold_meta_names f ident v =
   match unwrap ident with
     Id _ -> v
+  | QualName(Some qual,colons,name) ->
+      let v' = fullType_fold_meta_names f qual v in
+      ident_fold_meta_names f name v'
+  | QualName(None,colons,name) ->
+      ident_fold_meta_names f name v
+  | TempName(tn,lb,args,rb) ->
+      let v' = ident_fold_meta_names f tn v in
+      args_fold_meta_names f args v'
   | MetaId (tyname, _, _, _)
   | MetaFunc (tyname, _, _, _)
   | MetaLocalFunc (tyname, _, _, _) -> f (unwrap_mcode tyname) v
@@ -1414,9 +1422,9 @@ let rec ident_fold_meta_names f ident v =
       List.fold_left (fun v' ident' -> ident_fold_meta_names f ident' v') v l
   | OptIdent ident' -> ident_fold_meta_names f ident' v
 
-let expression_fold_ident f e v = f (Common.just (ident_of_expression_opt e)) v
+and expression_fold_ident f e v = f (Common.just (ident_of_expression_opt e)) v
 
-let fullType_fold_meta_names f ty v =
+and fullType_fold_meta_names f ty v =
   let structUnionName _ ident v =
     Common.default v (fun ident' -> ident_fold_meta_names f ident' v) ident in
   let enumName _ _ ident v =

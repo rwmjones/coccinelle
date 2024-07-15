@@ -133,6 +133,8 @@ let rec propagate_types env =
       Ast0.Id((s, _, _, _, _, _) as id) ->
 	(try Some(List.assoc (Id(Ast0.unwrap_mcode id)) env)
 	with Not_found -> None)
+    | Ast0.QualName _ | Ast0.TempName _ ->
+	None (* seems unlikely we can find info *)
     | Ast0.MetaId(id,_,_,_) ->
 	(try Some(List.assoc (Meta(Ast0.unwrap_mcode id)) env)
 	with Not_found -> None)
@@ -308,15 +310,12 @@ let rec propagate_types env =
                | Some x ->
                    let ty = Ast0.wrap x in
                    err exp ty "non-structure pointer type in field ref")
-    | Ast0.QualifiedAccess(Some ty,coloncolon,field) -> Some ty
-    | Ast0.QualifiedAccess(None,coloncolon,field) -> None
 	| Ast0.Cast(lp,ty,rp,exp) -> Some ty
 	| Ast0.SizeOfExpr(szf,exp) -> Some (Ast0.wrap int_type)
 	| Ast0.SizeOfType(szf,lp,ty,rp) -> Some (Ast0.wrap int_type)
 	| Ast0.Delete(dlt,exp) -> Some (Ast0.wrap void_type)
 	| Ast0.DeleteArr(dlr,lb,rb,exp) -> Some (Ast0.wrap void_type)
 	| Ast0.New(nw,pp,lp_opt,ty,rp_opt,args) -> Some ty
-	| Ast0.TemplateInst(name,lab,args,rab) -> None
     | Ast0.TupleExpr(lb,args,rb) -> None (* TODO: Make a proper return type for tuples *)
 	| Ast0.TypeExp(ty) -> None
 	| Ast0.Constructor(lp,ty,rp,init) -> Some ty
