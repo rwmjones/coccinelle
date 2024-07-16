@@ -119,7 +119,7 @@ let rec ident opt_allowed tgt i =
       make_id i tgt arity (Ast0.QualName(qual,colons,name))
   | Ast0.TempName(tn,lb,args,rb) ->
       let arity = all_same opt_allowed tgt (mcode2line lb) [mcode2arity lb;mcode2arity rb] in
-      let tn = ident arity tn in
+      let tn = ident false arity tn in
       let (lb,args,rb) = arg_list tgt (lb,args,rb) in
       make_id i tgt arity (Ast0.TempName(tn,lb,args,rb))
   | Ast0.MetaId(name,constraints,seed,pure) ->
@@ -165,12 +165,12 @@ let rec ident opt_allowed tgt i =
 (* --------------------------------------------------------------------- *)
 (* Expression *)
 
-let make_exp =
+and make_exp =
   make_opt
     (function x -> Ast0.OptExp x)
 
 
-let rec top_expression opt_allowed tgt expr =
+and top_expression opt_allowed tgt expr =
   let exp_same = all_same opt_allowed tgt in
   match Ast0.unwrap expr with
     Ast0.Ident(id) ->

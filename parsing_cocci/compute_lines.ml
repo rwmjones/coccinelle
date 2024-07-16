@@ -271,18 +271,21 @@ let rec full_ident i =
       let qual = typeC qual in
       let colons = normal_mcode colons in
       let name = ident name in
-      mkidres i (Ast0.QualName(Some qual,colons,name)) qual name
+      (* return None at the end because can't be the name of a macro *)
+      mkidres i (Ast0.QualName(Some qual,colons,name)) qual name None
   | Ast0.QualName(None,colons,name) ->
       let colons = normal_mcode colons in
       let name = ident name in
+      (* return None at the end because can't be the name of a macro *)
       mkidres i (Ast0.QualName(None,colons,name)) (promote_mcode colons)
-	name
+	name None
   | Ast0.TempName(tn,lb,args,rb) ->
       let tn = ident tn in
       let lb = normal_mcode lb in
-      let args = dots is_exp_dots (Some(promote_mcode lp)) expression args in
+      let args = dots is_exp_dots (Some(promote_mcode lb)) expression args in
       let rb = normal_mcode rb in
-      mkidres i (Ast0.TempName(tn,lb,args,rb)) tn (promote_mcode rb)
+      (* return None at the end because can't be the name of a macro *)
+      mkidres i (Ast0.TempName(tn,lb,args,rb)) tn (promote_mcode rb) None
   | Ast0.MetaId(nm,a,b,c) ->
       let nm = normal_mcode nm in
       let name = promote_mcode nm in
