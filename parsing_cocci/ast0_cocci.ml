@@ -83,17 +83,13 @@ and 'a dots = 'a list wrap
 
 and base_ident =
     Id            of string mcode
-  | MetaId        of Ast.meta_name mcode * constraints * Ast.seed * pure
-  | MetaFunc      of Ast.meta_name mcode * constraints * pure
-  | MetaLocalFunc of Ast.meta_name mcode * constraints * pure
-
-and qualname = base_qualname wrap
-
-and base_qualname =
-    Id            of string mcode
   | QualName      of typeC option * string mcode (* :: *) * ident (* can't be qual or temp *)
   | TempName      of ident (* name *) * string mcode (* < *) * expression dots
 	             * string mcode (* > *)
+  | MetaId        of Ast_cocci.meta_name mcode * constraints *
+		     Ast_cocci.seed * pure
+  | MetaFunc      of Ast_cocci.meta_name mcode * constraints * pure
+  | MetaLocalFunc of Ast_cocci.meta_name mcode * constraints * pure
   | AsIdent       of ident * ident (* as ident, always metavar *)
   | DisjId        of string mcode * ident list *
                      string mcode list (* the |s *) * string mcode
@@ -822,6 +818,9 @@ let rec meta_pos_name = function
 let rec meta_names_of_ident ident =
   match unwrap ident with
     Id _ -> []
+  | QualName _ | TempName _ ->
+      (* seems to only want immediate names *)
+      []
   | MetaId (tyname, _, _, _)
   | MetaFunc (tyname, _, _)
   | MetaLocalFunc (tyname, _, _) -> [unwrap_mcode tyname]
