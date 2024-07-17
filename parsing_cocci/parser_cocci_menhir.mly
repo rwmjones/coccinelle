@@ -3097,10 +3097,12 @@ disj_fullident:
        mfullident { $1 }
      | s = close_disj_ident(disj_fullident) { s }
 
+// ident for cases where someone else handles exprs, disjs
 func_ident:
        fullident { $1 }
      | metafunc { $1 }
 
+// ident for cases where only an ident is allowed, so no ambiguity concerns
 fn_ident: disj_fullident { $1 }
      | metafunc { $1 }
 
@@ -3728,11 +3730,11 @@ script_virt_name_decl:
 
 %inline
 attr_list:
-                           { [] }
+                            { [] }
  | a=attr f=full_attr_list  { a::f }
 
 full_attr_list:
-                           { [] }
+                            { [] }
  | a=attr f=full_attr_list  { a::f }
 
 attr:
