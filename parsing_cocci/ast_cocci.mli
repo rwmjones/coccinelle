@@ -1010,11 +1010,6 @@ val fullType_iter: unit transformer -> fullType -> unit
   * that match one of the kinds, which a function has been given for in [tr].
   *)
 
-val meta_names_of_fullType: fullType -> meta_name list
-(**
- * [meta_names_of_fullType ty] enumerates all the meta names that occur in [ty].
- *)
-
 val string_of_expression: expression -> string option
 (** [string_of_expression e] returns [Some id] if [e] is of the form
     [Ident (Id id)], [None] otherwise.
