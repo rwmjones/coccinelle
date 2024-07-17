@@ -20,7 +20,7 @@ let end_block _str =
   close_box(); force_newline ()
 
 let print_option = Common.do_option
-let print_between = Common.print_between
+let print_between x y z = Common.print_between x y z
 
 (* --------------------------------------------------------------------- *)
 (* Positions *)
@@ -140,7 +140,7 @@ let rec ident i =
       | Ast0.QualName(qual,colons,name) ->
 	  print_option typeC qual; mcode print_string colons; ident name
       | Ast0.TempName(tn,lb,args,rb) ->
-	  expression tn; mcode print_string_box lb;
+	  ident tn; mcode print_string_box lb;
 	  let _ = dots (function _ -> ()) expression args in
 	  close_box(); mcode print_string rb
       | Ast0.MetaId(name,_,_,_) -> mcode print_meta name
@@ -186,11 +186,11 @@ and expression e =
 	  let _ = dots (function _ -> ()) expression args in
 	  close_box(); mcode print_string rp
       | Ast0.Assignment(left,op,right,_) ->
-	expression left;
-        print_string " ";
-        assignOp op;
-	print_string " ";
-        expression right
+	  expression left;
+          print_string " ";
+          assignOp op;
+	  print_string " ";
+          expression right
       | Ast0.Sequence(left,op,right) ->
 	  expression left; mcode print_string op;
 	  print_string " "; expression right
@@ -240,7 +240,8 @@ and expression e =
       | Ast0.Delete(dlt,exp) ->
 	  mcode print_string dlt; print_string " "; expression exp
       | Ast0.DeleteArr(dlt,lb,rb,exp) ->
-	  mcode print_string dlt; print_string " "; mcode print_string lb; mcode print_string rb; print_string " ";
+	  mcode print_string dlt; print_string " ";
+	  mcode print_string lb; mcode print_string rb; print_string " ";
 	  expression exp
       | Ast0.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt) ->
 	  mcode print_string nw;
@@ -251,6 +252,10 @@ and expression e =
 	  print_option (function e -> mcode print_string e) rp_opt;
 	  print_string " ";
 	  print_option (print_args false) args_opt;
+      | Ast0.TupleExpr(lb,args,rb) ->
+	  mcode print_string lb;
+	  let _ = dots (function _ -> ()) expression args in
+	  close_box(); mcode print_string rb
       | Ast0.TypeExp(ty) -> typeC ty
       | Ast0.Constructor(lp,ty,rp,init) ->
 	  mcode print_string_box lp; typeC ty; close_box();

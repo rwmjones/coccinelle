@@ -1401,48 +1401,6 @@ let fullType_iter tr ty =
     tr.metaType
   } ty ()
 
-let rec ident_fold_meta_names f ident v =
-  match unwrap ident with
-    Id _ -> v
-  | QualName(Some qual,colons,name) ->
-      let v' = fullType_fold_meta_names f qual v in
-      ident_fold_meta_names f name v'
-  | QualName(None,colons,name) ->
-      ident_fold_meta_names f name v
-  | TempName(tn,lb,args,rb) ->
-      let v' = ident_fold_meta_names f tn v in
-      args_fold_meta_names f args v'
-  | MetaId (tyname, _, _, _)
-  | MetaFunc (tyname, _, _, _)
-  | MetaLocalFunc (tyname, _, _, _) -> f (unwrap_mcode tyname) v
-  | AsIdent (ident0, ident1) ->
-      let v' = ident_fold_meta_names f ident0 v in
-      ident_fold_meta_names f ident1 v'
-  | DisjId l | ConjId l ->
-      List.fold_left (fun v' ident' -> ident_fold_meta_names f ident' v') v l
-  | OptIdent ident' -> ident_fold_meta_names f ident' v
-
-and expression_fold_ident f e v = f (Common.just (ident_of_expression_opt e)) v
-
-and fullType_fold_meta_names f ty v =
-  let structUnionName _ ident v =
-    Common.default v (fun ident' -> ident_fold_meta_names f ident' v) ident in
-  let enumName _ _ ident v =
-    Common.default v (fun ident' -> ident_fold_meta_names f ident' v) ident in
-  fullType_fold { empty_transformer with
-    decimal = Some (fun _ _ e1 _ e2 _ v ->
-      let v' = expression_fold_ident (ident_fold_meta_names f) e1 v in
-      Common.default v'
-	(fun e -> expression_fold_ident (ident_fold_meta_names f) e v) e2);
-    enumName = Some enumName;
-    structUnionName = Some structUnionName;
-    metaType = Some (fun tyname _ _ _ v -> f (unwrap_mcode tyname) v)
-  } ty v
-
-let meta_names_of_fullType ty =
-  fullType_fold_meta_names
-    (fun meta_name meta_names -> meta_name :: meta_names) ty []
-
 let string_of_expression e =
   match unwrap e with
     Ident id ->
