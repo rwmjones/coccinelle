@@ -1005,12 +1005,6 @@ signable_types_no_ident:
 | p=TMetaType
     { let (nm,cstr,pure,clt) = p in
       Ast0_cocci.wrap(Ast0_cocci.MetaType(Parse_aux.clt2mcode nm clt,cstr,pure)) }
-| p=TMetaType TTemplateStart eexpr_list TTemplateEnd
-    { let (nm,cstr,pure,clt) = p in
-      let nm = Ast0_cocci.wrap(Ast0_cocci.MetaType(Parse_aux.clt2mcode nm clt,cstr,pure)) in
-      Ast0_cocci.wrap
-	(Ast0_cocci.TemplateType
-	   (nm,Parse_aux.clt2mcode "<" $2,$3,Parse_aux.clt2mcode ">" $4)) }
 | ty1=Tlong
     { Ast0_cocci.wrap(Ast0_cocci.BaseType(Ast_cocci.LongType,[Parse_aux.clt2mcode "long" ty1])) }
 | ty1=Tlong ty2=Tint
@@ -2662,17 +2656,9 @@ postfix_expr(r,pe):
 
 qual_expr(r,pe):
    primary_expr(r,pe)          {$1}
- | qual_type TColonColon type_ident
-     { Ast0_cocci.wrap(Ast0_cocci.QualifiedAccess (Some $1, Parse_aux.clt2mcode "::" $2, $3)) }
- | TColonColon type_ident
-     { Ast0_cocci.wrap(Ast0_cocci.QualifiedAccess (None, Parse_aux.clt2mcode "::" $1, $2)) }
      
 qual_type:
    qual_ident          {$1}
- | qual_type TColonColon type_ident
-     { Ast0_cocci.wrap(Ast0_cocci.QualifiedType (Some $1, Parse_aux.clt2mcode "::" $2, $3)) }
- | TColonColon type_ident
-     { Ast0_cocci.wrap(Ast0_cocci.QualifiedType (None, Parse_aux.clt2mcode "::" $1, $2)) }
  
 primary_expr(recurser,primary_extra):
    func_ident   { Ast0_cocci.wrap(Ast0_cocci.Ident($1)) }
@@ -2681,10 +2667,6 @@ primary_expr(recurser,primary_extra):
        Ast0_cocci.wrap(Ast0_cocci.FunCall(fn,Parse_aux.clt2mcode "<<<" $2,
 			      $3,
 			      Parse_aux.clt2mcode ">>>" $4)) }
- | postfix_expr(recurser,primary_extra) TTemplateStart eexpr_list TTemplateEnd
-     { Ast0_cocci.wrap
-	 (Ast0.TemplateInst($1,Parse_aux.clt2mcode "<" $2,$3,
-			    Parse_aux.clt2mcode ">" $4)) }
  | TAndLog ident
      { let op = Parse_aux.clt2mcode Ast_cocci.GetRefLabel (snd $1) in
      Ast0_cocci.wrap
@@ -3073,17 +3055,7 @@ sub_meta_ident:
     { Parse_aux.check_inherited_constraint i
 	(function mv -> Ast_cocci.MetaExpDecl(Ast_cocci.NONE,mv,None,None)) }
 
-func_ident:
-       ident { $1 }
-     | TMetaFunc
-         { let (nm,constraints,pure,clt) = $1 in
-	 Ast0_cocci.wrap(Ast0_cocci.MetaFunc(Parse_aux.clt2mcode nm clt,constraints,pure)) }
-     | TMetaLocalFunc
-	 { let (nm,constraints,pure,clt) = $1 in
-	 Ast0_cocci.wrap
-	   (Ast0_cocci.MetaLocalFunc(Parse_aux.clt2mcode nm clt,constraints,pure)) }
-
-fn_ident: disj_ident { $1 }
+metafunc:
      | TMetaFunc
          { let (nm,constraints,pure,clt) = $1 in
 	 Ast0_cocci.wrap(Ast0_cocci.MetaFunc(Parse_aux.clt2mcode nm clt,constraints,pure)) }
@@ -3099,17 +3071,41 @@ ident: pure_ident
          { let (nm,constraints,seed,pure,clt) = $1 in
          Ast0_cocci.wrap(Ast0_cocci.MetaId(Parse_aux.clt2mcode nm clt,constraints,seed,pure)) }
 
-mident: pure_ident
+fullident: pure_ident
          { Ast0_cocci.wrap(Ast0_cocci.Id(Parse_aux.id2mcode $1)) }
+     | qual_type TColonColon type_ident
+	 { Ast0_cocci.wrap(Ast0_cocci.QualName (Some $1, Parse_aux.clt2mcode "::" $2, $3)) }
+     | TColonColon type_ident
+	 { Ast0_cocci.wrap(Ast0_cocci.QualName (None, Parse_aux.clt2mcode "::" $1, $2)) }
+     | fullident TTemplateStart eexpr_list TTemplateEnd
+	 { Ast0_cocci.wrap
+	     (Ast0.TempName($1,Parse_aux.clt2mcode "<" $2,$3,
+			    Parse_aux.clt2mcode ">" $4)) }
      | wrapped_sym_ident { $1 }
-     | TMeta { tmeta_to_ident $1 }
      | TMetaId
          { let (nm,constraints,seed,pure,clt) = $1 in
          Ast0_cocci.wrap(Ast0_cocci.MetaId(Parse_aux.clt2mcode nm clt,constraints,seed,pure)) }
 
+mident: TMeta { tmeta_to_ident $1 }
+      | ident { $1 }
+
+mfullident: TMeta { tmeta_to_ident $1 }
+      | fullident { $1 }
+
 disj_ident:
        mident { $1 }
      | s = close_disj_ident(disj_ident) { s }
+
+disj_fullident:
+       mfullident { $1 }
+     | s = close_disj_ident(disj_fullident) { s }
+
+func_ident:
+       fullident { $1 }
+     | metafunc { $1 }
+
+fn_ident: disj_fullident { $1 }
+     | metafunc { $1 }
 
 close_disj_ident(sub_ident):
      | lp=TOPar0 t=midzero_list(sub_ident,sub_ident) rp=TCPar0
@@ -3131,11 +3127,6 @@ type_ident: disj_ident { $1 }
 type_ident_or_template:
      | p=TTypeId
 	 { Ast0_cocci.wrap(Ast0_cocci.TypeName(Parse_aux.id2mcode p)) }
-     | p=TTypeId TTemplateStart eexpr_list TTemplateEnd
-	 { let nm = Ast0_cocci.wrap(Ast0_cocci.TypeName(Parse_aux.id2mcode p)) in
-	   Ast0_cocci.wrap
-	   (Ast0_cocci.TemplateType
-	      (nm,Parse_aux.clt2mcode "<" $2,$3,Parse_aux.clt2mcode ">" $4)) }
 
 ident_or_template_type:
      | p=pure_ident_or_symbol
