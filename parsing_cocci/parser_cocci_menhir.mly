@@ -259,14 +259,14 @@ let inline_id aft = function
 %token <Data.clt> TBreak TContinue TGoto TSizeof TFunDecl TFunProto TNew Tdelete
 %token <string * Data.clt> TTypeof
 %token <Data.clt> Tdecimal Texec
-%token <string * Data.clt> TIdent TTypeId TDeclarerId TIteratorId TSymId TQualId
+%token <string * Data.clt> TIdent TTypeId TDeclarerId TIteratorId TSymId
 %token <Ast_cocci.added_string * Data.clt> TDirective
 %token <Data.clt> TAttr_
 
 %token <Parse_aux.midinfo>       TMetaId
 %token <Parse_aux.cstrinfo>        TMetaFunc TMetaLocalFunc
 %token <Parse_aux.cstrinfo>        TMetaIterator TMetaDeclarer
-%token <Parse_aux.assignOpinfo>  TMetaAssignOp TMetaType TMetaQual
+%token <Parse_aux.assignOpinfo>  TMetaAssignOp TMetaType
 %token <Parse_aux.binaryOpinfo>  TMetaBinaryOp TMetaPragmaInfo
 %token <Parse_aux.expinfo>       TMetaErr
 %token <Parse_aux.cstrinfo>          TMetaParam TMetaStm
@@ -2637,10 +2637,7 @@ postfix_expr(r,pe):
 
 qual_expr(r,pe):
    primary_expr(r,pe)          {$1}
-     
-qual_type:
-   qual_ident          {$1}
- 
+
 primary_expr(recurser,primary_extra):
    func_ident   { Ast0_cocci.wrap(Ast0_cocci.Ident($1)) }
  | func_ident TInf3 eexpr_list TSup3
@@ -3054,8 +3051,8 @@ ident: pure_ident
 
 fullident: pure_ident
          { Ast0_cocci.wrap(Ast0_cocci.Id(Parse_aux.id2mcode $1)) }
-     | qual_type TColonColon type_ident
-	 { Ast0_cocci.wrap(Ast0_cocci.QualName (Some $1, Parse_aux.clt2mcode "::" $2, $3)) }
+     | fullident TColonColon type_ident
+	 { Ast0_cocci.wrap(Ast0_cocci.QualName (Some (Ast0_cocci.wrap (Ast0_cocci.TypeName($1))), Parse_aux.clt2mcode "::" $2, $3)) }
      | TColonColon type_ident
 	 { Ast0_cocci.wrap(Ast0_cocci.QualName (None, Parse_aux.clt2mcode "::" $1, $2)) }
      | fullident TTemplateStart eexpr_list TTemplateEnd
@@ -3134,13 +3131,6 @@ typedef_ident:
          { Ast0_cocci.wrap(Ast0_cocci.TypeName(Parse_aux.id2mcode $1)) }
      | TMeta { tmeta_to_type $1 }
      | TMetaType
-         { let (nm,cstr,pure,clt) = $1 in
-	 Ast0_cocci.wrap(Ast0_cocci.MetaType(Parse_aux.clt2mcode nm clt,cstr,pure)) }
-
-qual_ident:
-       TQualId
-         { Ast0_cocci.wrap(Ast0_cocci.TypeName(Parse_aux.id2mcode $1)) }
-     | TMetaQual
          { let (nm,cstr,pure,clt) = $1 in
 	 Ast0_cocci.wrap(Ast0_cocci.MetaType(Parse_aux.clt2mcode nm clt,cstr,pure)) }
 

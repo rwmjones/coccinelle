@@ -715,9 +715,8 @@ and typeC t =
       mkres t (Ast0.TypeOfType(tf,lp,typeC ty,rp))
         (promote_mcode tf) (promote_mcode rp)
   | Ast0.TypeName(name) ->
-      let name = normal_mcode name in
-      let ln = promote_mcode name in
-      mkres t (Ast0.TypeName(name)) ln ln
+      let name = ident name in
+      mkres t (Ast0.TypeName(name)) name name
   | Ast0.AutoType(auto) ->
       let auto = normal_mcode auto in
       let la = promote_mcode auto in

@@ -645,7 +645,7 @@ and base_typeC allminus t =
   | Ast0.TypeOfType(tf,lp,ty,rp) ->
       let allminus = check_allminus.VT0.combiner_rec_typeC t in
       Ast.TypeOfType(mcode tf, mcode lp,typeC allminus ty,mcode rp)
-  | Ast0.TypeName(name) -> Ast.TypeName(mcode name)
+  | Ast0.TypeName(name) -> Ast.TypeName(ident name)
   | Ast0.AutoType(auto) -> Ast.AutoType(mcode auto)
   | Ast0.MetaType(name,cstr,_) ->
       let cstr' = constraints cstr in

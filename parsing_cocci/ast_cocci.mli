@@ -360,7 +360,7 @@ and base_typeC =
                        expression * string mcode (* ) *)
   | TypeOfType      of string mcode (* typeof *) * string mcode (* ( *) *
                        fullType * string mcode (* ) *)
-  | TypeName        of string mcode
+  | TypeName        of ident
   | AutoType        of string mcode (* auto *) (* c++ >= 11 *)
 
   | MetaType        of meta_name mcode * constraints * keep_binding *
@@ -936,18 +936,6 @@ val make_mcode : 'a -> 'a mcode
 
 val equal_pos : fixpos -> fixpos -> bool
 
-val string_of_arithOp : arithOp -> string
-val string_of_logicalOp : logicalOp -> string
-val string_of_assignOp : assignOp -> string
-val string_of_binaryOp : binaryOp -> string
-
-val string_of_sign : sign -> string
-val string_of_baseType : baseType -> string
-val string_of_const_vol : const_vol -> string
-val string_of_structUnion : structUnion -> string
-val string_of_typeC : typeC -> string
-val string_of_fullType : fullType -> string
-
 val typeC_of_fullType_opt : fullType -> typeC option
 (**
  * [typeC_of_fullType_opt ty] returns [Some ty'] iff [ty] is of the form
@@ -967,7 +955,7 @@ type 'a transformer = {
       string mcode option -> expression option -> string mcode -> 'a) option;
     enumName: (string mcode -> structUnion mcode option -> ident option -> 'a) option;
     structUnionName: (structUnion mcode -> ident option -> 'a) option;
-    typeName: (string mcode -> 'a) option;
+    typeName: (ident -> 'a) option;
     metaType: (meta_name mcode -> constraints -> keep_binding ->
       inherited -> 'a) option
   }

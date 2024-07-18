@@ -377,7 +377,7 @@ and base_typeC =
                        expression * string mcode (* ) *)
   | TypeOfType      of string mcode (* sizeof *) * string mcode (* ( *) *
                        fullType * string mcode (* ) *)
-  | TypeName        of string mcode (* pad: should be 'of ident' ? *)
+  | TypeName        of ident
   | AutoType        of string mcode (* auto *) (* c++ >= 11 *)
 
   | MetaType        of meta_name mcode * constraints * keep_binding *
@@ -1109,153 +1109,6 @@ let equal_pos x y = x = y
 (* used for error messages in type_infer and for printing type constraints in
    pretty_print_cocci.ml *)
 
-let string_of_arithOp = function
-  | Plus -> "+"
-  | Minus -> "-"
-  | Mul -> "*"
-  | Div -> "/"
-  | Mod -> "%"
-  | DecLeft -> "<<"
-  | DecRight -> ">>"
-  | And s -> s
-  | Or s -> s
-  | Xor s -> s
-  | Min -> "<?"
-  | Max -> ">?"
-
-let string_of_logicalOp = function
-  | Eq -> "=="
-  | NotEq s -> s
-  | InfEq -> "<="
-  | SupEq -> ">="
-  | Sup -> ">"
-  | Inf -> "<"
-  | AndLog s -> s
-  | OrLog s -> s
-
-let string_of_binaryOp op = match (unwrap op) with
-  | Arith arithOp -> string_of_arithOp (unwrap_mcode arithOp)
-  | Logical logicalOp -> string_of_logicalOp (unwrap_mcode logicalOp)
-  | MetaBinary _ -> "MetaBinary"
-
-let string_of_assignOp op = match (unwrap op) with
-  | SimpleAssign _ -> "="
-  | OpAssign op' ->
-    let s = string_of_arithOp (unwrap_mcode op') in
-    s ^ "="
-  | MetaAssign _ -> "MetaAssign"
-
-let string_of_sign = function
-    Signed -> "signed"
-  | Unsigned -> "unsigned"
-
-let string_of_baseType = function
-    VoidType -> "void"
-  | CharType -> "char"
-  | ShortType -> "short"
-  | ShortIntType -> "short int"
-  | IntType -> "int"
-  | DoubleType -> "double"
-  | LongDoubleType -> "long double"
-  | FloatType -> "float"
-  | LongDoubleComplexType -> "long double complex"
-  | DoubleComplexType -> "double complex"
-  | FloatComplexType -> "float complex"
-  | LongType -> "long"
-  | LongIntType -> "long int"
-  | LongLongType -> "long long"
-  | LongLongIntType -> "long long int"
-  | SizeType -> "size_t"
-  | SSizeType -> "ssize_t"
-  | PtrDiffType -> "ptrdiff_t"
-  | BoolType -> "bool"
-  | Unknown -> "unknown"
-
-let string_of_const_vol = function
-    Const -> "const"
-  | Volatile -> "volatile"
-
-let string_of_meta_name (_, name) = name
-
-let rec string_of_ident id =
-  match unwrap id with
-    Id id -> unwrap_mcode id
-  | QualName(Some ty,_,name) -> string_of_fullType ty ^ "::" ^ string_of_ident name ^ " "
-  | QualName(None,_,name) -> "::" ^ string_of_ident name ^ " "
-  | TempName (tn, _, args, _) ->
-      let args =
-	String.concat ", "
-	  (List.map string_of_expression (unwrap args)) in
-      Printf.sprintf "%s<%s>" (string_of_ident tn) args
-  | MetaId (m, _, _, _)
-  | MetaFunc (m, _, _, _)
-  | MetaLocalFunc (m, _, _, _) -> string_of_meta_name (unwrap_mcode m)
-  | AsIdent (id, _) -> string_of_ident id
-  | OptIdent id -> string_of_ident id ^ "?"
-  | DisjId l -> String.concat "|" (List.map string_of_ident l)
-  | ConjId l -> String.concat "&" (List.map string_of_ident l)
-
-and string_of_expression e =
-  match unwrap e with
-    Ident id -> string_of_ident id
-  | _ -> "?"
-
-and string_of_structUnion = function
-    Struct -> "struct"
-  | Union -> "union"
-  | Class -> "class"
-
-and string_of_typeC ty =
-  match unwrap ty with
-    BaseType (bt, _) -> string_of_baseType bt ^ " "
-  | SignedT (sign, ty') ->
-      let ssign = string_of_sign (unwrap_mcode sign) in
-      ssign ^ " " ^ Common.default "" string_of_typeC ty'
-  | Pointer (ty', _) ->
-      string_of_fullType ty' ^ "*"
-  | ParenType (_ , ty', _) ->
-      "(" ^ string_of_fullType ty' ^ ")"
-  | FunctionType (ty' , _, _, _) ->
-      string_of_fullType ty' ^ "()"
-  | Array (ty', _, _, _) ->
-      string_of_fullType ty' ^ "[]"
-  | Decimal(_, _, e0, _, e1, _) ->
-      let s0 = string_of_expression e0
-      and s1 = Common.default "?" string_of_expression e1 in
-      Printf.sprintf "decimal(%s,%s) " s0 s1
-  | EnumName (_, key, name) ->
-      "enum " ^
-      (Common.default ""
-	 (function x -> string_of_structUnion (unwrap_mcode x)) key) ^
-      (Common.default ""
-	 (function x -> " ") key) ^ (Common.default "" string_of_ident name)
-  | StructUnionName (kind, name) ->
-      Printf.sprintf "%s %s"
-	(string_of_structUnion (unwrap_mcode kind))
-	(Common.default "?" string_of_ident name)
-  | EnumDef (ty', _ , _, _, _)
-  | StructUnionDef (ty', _, _, _) -> string_of_fullType ty'
-  | TypeOfExpr(_,_,e,_) -> "typeof("^string_of_expression e^")"
-  | TypeOfType(_,_,t,_) -> "typeof("^string_of_fullType t^")"
-  | TypeName (name) -> unwrap_mcode name ^ " "
-  | AutoType _ -> "auto"
-  | MetaType (m, _, _, _) -> string_of_meta_name (unwrap_mcode m) ^ " "
-and string_of_fullType ty =
-  match unwrap ty with
-    Type (_, cvbefore, ty', cvafter) ->
-      let do_cvattr = function
-	  CV cv -> string_of_const_vol (unwrap_mcode cv)
-	| Attr attr -> "TODO: attrs" in
-      (String.concat " " (List.map do_cvattr cvbefore)) ^
-      (if cvbefore = [] then "" else " ") ^
-      (string_of_typeC ty') ^
-      (if cvbefore = [] then "" else " ") ^
-      (String.concat " " (List.map do_cvattr cvafter))
-  | AsType (ty', _) -> string_of_fullType ty'
-  | DisjType l -> String.concat "|" (List.map string_of_fullType l)
-  | ConjType l -> String.concat "&" (List.map string_of_fullType l)
-  | OptType ty -> string_of_fullType ty ^ "?"
-
 let typeC_of_fullType_opt ty =
   match unwrap ty with
     Type (_, [], ty', []) -> Some ty'
@@ -1275,7 +1128,7 @@ type 'a transformer = {
       string mcode option -> expression option -> string mcode -> 'a) option;
     enumName: (string mcode -> structUnion mcode option -> ident option -> 'a) option;
     structUnionName: (structUnion mcode -> ident option -> 'a) option;
-    typeName: (string mcode -> 'a) option;
+    typeName: (ident -> 'a) option;
     metaType: (meta_name mcode -> constraints -> keep_binding ->
       inherited -> 'a) option
   }
