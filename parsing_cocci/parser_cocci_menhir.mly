@@ -1551,25 +1551,25 @@ directive:
       Ast0_cocci.wrap
 	(Ast0_cocci.Pragma
 	   (Parse_aux.clt2mcode "#pragma" clt, inline_id aft ident,body)) }
-| TUsing TNamespace ident TPtVirg
+| TUsing TNamespace fullident TPtVirg
     {
       Ast0_cocci.wrap
         (Ast0_cocci.UsingNamespace (Parse_aux.clt2mcode "using" $1, Parse_aux.clt2mcode "namespace" $2, $3, Parse_aux.clt2mcode ";" (snd $4)))
     }
-| TUsing ident TEq Ttypename ctype TPtVirg
+| TUsing fullident TEq Ttypename ctype TPtVirg
     {
       Ast0_cocci.wrap
         (Ast0_cocci.UsingTypename (Parse_aux.clt2mcode "using" $1, $2,
          Parse_aux.clt2mcode "=" $3, Some (Parse_aux.clt2mcode "typename" $4),
          $5, Parse_aux.clt2mcode ";" (snd $6)))
     }
-| TUsing ident TEq ctype TPtVirg
+| TUsing fullident TEq ctype TPtVirg
     {
       Ast0_cocci.wrap
         (Ast0_cocci.UsingTypename (Parse_aux.clt2mcode "using" $1, $2,
          Parse_aux.clt2mcode "=" $3, None, $4, Parse_aux.clt2mcode ";" (snd $5)))
     }
-| TUsing ident TPtVirg
+| TUsing fullident TPtVirg
     {
       Ast0_cocci.wrap
         (Ast0_cocci.UsingMember (Parse_aux.clt2mcode "using" $1, $2, Parse_aux.clt2mcode ";" (snd $3)))
@@ -3118,7 +3118,7 @@ close_disj_ident(sub_ident):
 	   (Ast0_cocci.ConjId(Parse_aux.id2mcode lp,code,mids, Parse_aux.id2mcode rp)) }
 
 top_ident:
-  disj_ident { Ast0_cocci.wrap(Ast0_cocci.OTHER(Ast0_cocci.wrap(Ast0_cocci.TopId($1)))) }
+  disj_fullident { Ast0_cocci.wrap(Ast0_cocci.OTHER(Ast0_cocci.wrap(Ast0_cocci.TopId($1)))) }
 
 type_ident: disj_ident { $1 }
      | TTypeId
