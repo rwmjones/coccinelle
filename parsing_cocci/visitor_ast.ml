@@ -536,7 +536,7 @@ let combiner bind option_default mcode donothing
 	  let lty = fullType ty in
 	  let lrp = string_mcode rp in
 	  multibind [ltf; llp; lty; lrp]
-      | Ast.TypeName(name) -> string_mcode name
+      | Ast.TypeName(name) -> ident name
       | Ast.AutoType(auto) -> string_mcode auto
       | Ast.MetaType(name,_,_,_) -> meta_mcode name in
     tyfn all_functions k ty
@@ -1746,7 +1746,7 @@ let rebuilder mcode donothing
 	    let lty = fullType ty in
 	    let lrp = string_mcode rp in
 	    Ast.TypeOfType(ltf, llp, lty, lrp)
-	| Ast.TypeName(name) -> Ast.TypeName(string_mcode name)
+	| Ast.TypeName(name) -> Ast.TypeName(ident name)
 	| Ast.AutoType(auto) -> Ast.AutoType(string_mcode auto)
 	| Ast.MetaType(name,cstr,keep,inherited) ->
 	    Ast.MetaType(meta_mcode name,cstr,keep,inherited)) in

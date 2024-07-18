@@ -437,7 +437,7 @@ let visitor mode bind option_default
             let (rp_n,rp) = string_mcode rp in
 	    (multibind [tf_n;lp_n;ty_n;rp_n], Ast0.TypeOfType(tf,lp,ty,rp))
 	| Ast0.TypeName(name) ->
-	    let (name_n,name) = string_mcode name in
+	    let (name_n,name) = ident name in
 	    (name_n,Ast0.TypeName(name))
 	| Ast0.AutoType(auto) ->
 	    let (lauto, auto) = string_mcode auto in

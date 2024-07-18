@@ -982,9 +982,7 @@ let match_maker checks_needed context_required whencode_allowed =
 		 [check_mcode lp1 lp; check_mcode rp1 rp;
 		   check_mcode tf1 tf; match_typeC tya tyb]
 	  | (Ast0.TypeName(namea),Ast0.TypeName(nameb)) ->
-	      if mcode_equal namea nameb
-	      then check_mcode namea nameb
-	      else return false
+	      match_ident namea nameb
 	  | (Ast0.AutoType(autoa), Ast0.AutoType(autob)) ->
 	      check_mcode autoa autob
 	  | (Ast0.DisjType(_,typesa,_,_),_)

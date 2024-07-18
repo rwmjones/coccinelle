@@ -552,11 +552,13 @@ and top_typeC tgt opt_allowed typ =
       let ty = typeC arity ty in
       let rp = mcode rp in
       make_typeC typ tgt arity (Ast0.TypeOfType(tf,lp,ty,rp))
-  | Ast0.TypeName(name) ->
-      let arity =
-	all_same opt_allowed tgt (mcode2line name) [mcode2arity name] in
-      let name = mcode name in
-      make_typeC typ tgt arity (Ast0.TypeName(name))
+  | Ast0.TypeName(id) ->
+      let new_id = ident opt_allowed tgt id in
+      Ast0.rewrap typ
+	(match Ast0.unwrap new_id with
+	  Ast0.OptIdent(id) ->
+	    Ast0.OptType(Ast0.rewrap typ (Ast0.TypeName(id)))
+	| _ -> Ast0.TypeName(new_id))
   | Ast0.AutoType(auto) ->
       let arity =
 	all_same opt_allowed tgt (mcode2line auto) [mcode2arity auto] in
