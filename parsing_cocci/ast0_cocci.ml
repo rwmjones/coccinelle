@@ -5,6 +5,7 @@
  *)
 
 module Ast = Ast_cocci
+module U = Pretty_print_cocci
 
 (* --------------------------------------------------------------------- *)
 (* Modified code *)
@@ -892,19 +893,6 @@ let lub_pure x y =
 (* --------------------------------------------------------------------- *)
 
 let rule_name = ref "" (* for the convenience of the parser *)
-
-let string_of_binaryOp op = match (unwrap op) with
-  | Arith arithOp -> Ast.string_of_arithOp (unwrap_mcode arithOp)
-  | Logical logicalOp -> Ast.string_of_logicalOp (unwrap_mcode logicalOp)
-  | MetaBinary _ -> "MetaBinary"
-
-let string_of_assignOp op = match (unwrap op) with
-  | SimpleAssign _ -> "="
-  | OpAssign op' ->
-    let op'' = rewrap op (Arith op') in
-    let s = string_of_binaryOp op'' in
-    s ^ "="
-  | MetaAssign _ -> "MetaAssign"
 
 let is_unknown_type ty =
   match unwrap ty with

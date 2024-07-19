@@ -20,6 +20,7 @@ val print_mcodekind : Ast_cocci.mcodekind -> unit
 
 val constant : Ast_cocci.constant -> unit
 val assignOp : Ast_cocci.assignOp -> unit
+val assignOp_to_string : Ast_cocci.assignOp -> string
 val simpleAssignOp : Ast_cocci.simpleAssignOp -> unit
 val opAssignOp : Ast_cocci.arithOp -> unit
 val fixOp : Ast_cocci.fixOp -> unit
@@ -27,12 +28,15 @@ val unaryOp : Ast_cocci.unaryOp -> unit
 val binaryOp : Ast_cocci.binaryOp -> unit
 val arithOp : Ast_cocci.arithOp -> unit
 val logicalOp : Ast_cocci.logicalOp -> unit
+val logicalOp_to_string : Ast_cocci.logicalOp -> string
 val const_vol : Ast_cocci.const_vol -> unit
 val sign : Ast_cocci.sign -> unit
 val structUnion : Ast_cocci.structUnion -> unit
 val storage : Ast_cocci.storage -> unit
 val baseType : Ast_cocci.baseType -> unit
+val baseType_to_string : Ast_cocci.baseType -> string
 val fullType : Ast_cocci.fullType -> unit
+val fullType_to_string : Ast_cocci.fullType -> string
 val typeC : Ast_cocci.typeC -> unit
 val inc_file : Ast_cocci.inc_file -> unit
 
