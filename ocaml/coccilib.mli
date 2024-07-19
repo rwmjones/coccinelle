@@ -2855,7 +2855,7 @@ module Ast_cocci :
           string mcode
       | TypeOfExpr of string mcode * string mcode * expression * string mcode
       | TypeOfType of string mcode * string mcode * fullType * string mcode
-      | TypeName of string mcode
+      | TypeName of ident
       | QualifiedType of fullType option * string mcode * ident
       | AutoType of string mcode (* auto *) (* c++ >= 11 *)
       | TemplateType of fullType (* name *) * string mcode (* < *) *
@@ -3581,7 +3581,7 @@ module Ast0_cocci :
       | StructUnionDef of typeC * string mcode * field dots * string mcode
       | TypeOfExpr of string mcode * string mcode * expression * string mcode
       | TypeOfType of string mcode * string mcode * typeC * string mcode
-      | TypeName of string mcode
+      | TypeName of ident
       | QualifiedType of typeC option * string mcode * ident
       | AutoType of string mcode (* auto *) (* c++ >= 11 *)
       | TemplateType of typeC (* name *) * string mcode (* < *) *
