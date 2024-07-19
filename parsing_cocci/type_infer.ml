@@ -20,7 +20,8 @@ but perhaps other needs will become apparent. *)
 let bool_functions = ["likely";"unlikely"]
 
 let print_type ty =
-  print_string (Ast.string_of_fullType (Ast0toast.typeC false ty))
+  print_string
+    (Pretty_print_cocci.fullType_to_string (Ast0toast.typeC false ty))
 
 let err wrapped ty s =
   print_type ty; Format.print_newline();
@@ -350,6 +351,9 @@ let rec propagate_types env =
   let rec strip id =
     match Ast0.unwrap id with
       Ast0.Id(name)                -> [Id(Ast0.unwrap_mcode name)]
+    | Ast0.QualName _ | Ast0.TempName _ ->
+	(* no info, see propagate_types *)
+	[]
     | Ast0.MetaId(name,_,_,_)      -> [Meta(Ast0.unwrap_mcode name)]
     | Ast0.MetaFunc(name,_,_)      -> [Meta(Ast0.unwrap_mcode name)]
     | Ast0.MetaLocalFunc(name,_,_) -> [Meta(Ast0.unwrap_mcode name)]

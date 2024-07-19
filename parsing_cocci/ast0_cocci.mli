@@ -738,9 +738,6 @@ val lub_pure : pure -> pure -> pure
 
 val rule_name : string ref (* for the convenience of the parser *)
 
-val string_of_assignOp : assignOp -> string
-val string_of_binaryOp : binaryOp -> string
-
 val is_unknown_type : typeC -> bool
 (**
  * [is_unknown_type ty] returns true iff [ty] is an unknown type

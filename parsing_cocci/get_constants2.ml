@@ -402,35 +402,6 @@ let do_get_constants constants keywords env (neg_pos,_) =
     | Ast.DisjId(ids) -> disj_union_all (List.map r.V.combiner_ident ids)
     | _ -> k i in
 
-  let type_collect ty =
-    let add x res = build_and res x in
-    let add_ident ident =
-      match Ast.unwrap ident with
-        Ast.Id name -> add (constants (Ast.unwrap_mcode name))
-      | Ast.MetaId(name,_,_,_) -> add (minherited name)
-      | _ -> Common.id in
-    let structUnionName _ ident res =
-      Common.default res (fun ident' -> add_ident ident' res) ident in
-    let enumName _ _ ident res =
-      Common.default res (fun ident' -> add_ident ident' res) ident in
-    let pieces ty res =
-      Ast.fullType_fold
-	{ Ast.empty_transformer with
-	  Ast.decimal = Some (fun _ _ _ _ _ _ -> add (keywords "decimal"));
-	  metaType =
-	  Some (fun tyname _ _ _ -> add (inherited (Ast.unwrap_mcode tyname)));
-	  typeName =
-	  Some(fun tyname -> add (constants (Ast.unwrap_mcode tyname)));
-	  enumName = Some enumName;
-	  structUnionName = Some structUnionName
-	} ty res in
-    let rec loop ty =
-      match Ast.unwrap ty with
-	Ast.DisjType l ->
-	  List.fold_left (fun prev ty -> build_or prev (loop ty)) False l
-      | _ -> pieces ty option_default in
-    loop ty in
-
   (* no point to do anything special for records because glimpse is
      word-oriented *)
   let expression r k e =
@@ -481,8 +452,8 @@ let do_get_constants constants keywords env (neg_pos,_) =
 	  match type_list with
 	    [] -> True (* no constraint *)
 	  | _ -> (* at least one constraint must be satisfied *)
-	      List.fold_left (fun prev ty -> build_or (type_collect ty) prev)
-		(type_collect(List.hd type_list)) (List.tl type_list) in
+	      List.fold_left (fun prev ty -> build_or (r.V.combiner_fullType ty) prev)
+		(r.V.combiner_fullType (List.hd type_list)) (List.tl type_list) in
 	bind (k e) (bind (minherited name) types)
     | Ast.MetaErr(name,_,_,_) | Ast.MetaExpr(name,_,_,_,_,_,_) ->
 	bind (k e) (minherited name)
@@ -538,14 +509,13 @@ let do_get_constants constants keywords env (neg_pos,_) =
     | Ast.OptType(ty) -> option_default
     | _ -> k ft in
 
-  let baseType ty = keywords (Ast.string_of_baseType ty) in
+  let baseType ty = keywords (Pretty_print_cocci.baseType_to_string ty) in
 
   let typeC r k ty =
     match Ast.unwrap ty with
       Ast.BaseType(ty1,strings) -> bind (k ty) (baseType ty1)
     | Ast.TypeOfExpr(sizeof,lp,e,rp) -> bind (keywords "typeof") (k ty)
     | Ast.TypeOfType(sizeof,lp,t,rp) -> bind (keywords "typeof") (k ty)
-    | Ast.TypeName(name) -> bind (k ty) (constants (Ast.unwrap_mcode name))
     | Ast.MetaType(name,_,_,_) -> bind (minherited name) (k ty)
     | _ -> k ty in
 

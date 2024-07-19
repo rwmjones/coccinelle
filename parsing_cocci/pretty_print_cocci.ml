@@ -350,7 +350,7 @@ and assignOp op =
 
 and simpleAssignOp op = print_string "="
 
-and opAssignOp op = simple_arithOp (fun s -> print_string s; print_string "=") op
+and opAssignOp op = print_string(arithOp_to_string op); print_string "="
 
 and fixOp = function
     Ast.Dec -> print_string "--"
@@ -358,35 +358,38 @@ and fixOp = function
 
 and binaryOp op =
   match Ast.unwrap op with
-    Ast.Arith(aop) -> mcode arithOp aop
+    Ast.Arith(aop)   -> mcode arithOp aop
   | Ast.Logical(lop) -> mcode logicalOp lop
   | Ast.MetaBinary(metavar,_,_,_) -> mcode print_meta metavar
 
-and simple_arithOp aprint_string = function
-    Ast.Plus -> aprint_string "+"
-  | Ast.Minus -> aprint_string "-"
-  | Ast.Mul -> aprint_string "*"
-  | Ast.Div -> aprint_string "/"
-  | Ast.Min -> aprint_string "<?"
-  | Ast.Max -> aprint_string ">?"
-  | Ast.Mod -> aprint_string "%"
-  | Ast.DecLeft -> aprint_string "<<"
-  | Ast.DecRight -> aprint_string ">>"
-  | Ast.And s -> print_string s
-  | Ast.Or s -> print_string s
-  | Ast.Xor s -> print_string s
+and arithOp_to_string = function
+      Ast.Plus     -> "+"
+    | Ast.Minus    -> "-"
+    | Ast.Mul      -> "*"
+    | Ast.Div      -> "/"
+    | Ast.Min      -> "<?"
+    | Ast.Max      -> ">?"
+    | Ast.Mod      -> "%"
+    | Ast.DecLeft  -> "<<"
+    | Ast.DecRight -> ">>"
+    | Ast.And s    -> s
+    | Ast.Or s     -> s
+    | Ast.Xor s    -> s
 
-and arithOp op = simple_arithOp print_string op
+and arithOp op =
+  print_string (arithOp_to_string op)
 
-and  logicalOp = function
-    Ast.Inf -> print_string "<"
-  | Ast.Sup -> print_string ">"
-  | Ast.InfEq -> print_string "<="
-  | Ast.SupEq -> print_string ">="
-  | Ast.Eq -> print_string "=="
-  | Ast.NotEq s -> print_string s
-  | Ast.AndLog s -> print_string s
-  | Ast.OrLog s -> print_string s
+and logicalOp op =
+  let logicalOp_to_string = function
+      Ast.Inf      -> "<"
+    | Ast.Sup      -> ">"
+    | Ast.InfEq    -> "<="
+    | Ast.SupEq    -> ">="
+    | Ast.Eq       -> "=="
+    | Ast.NotEq s  -> s
+    | Ast.AndLog s -> s
+    | Ast.OrLog s  -> s in
+  print_string (logicalOp_to_string op)
 
 and constant = function
     Ast.String(s,sz) ->
@@ -571,13 +574,49 @@ and typeC ty =
   | Ast.MetaType(name,_,_,_) ->
       mcode print_meta name; print_string " "
 
-and baseType ty = print_string (Ast.string_of_baseType ty ^ " ")
+and baseType_to_string = function
+    Ast.VoidType -> "void"
+  | Ast.CharType -> "char"
+  | Ast.ShortType -> "short"
+  | Ast.ShortIntType -> "short int"
+  | Ast.IntType -> "int"
+  | Ast.DoubleType -> "double"
+  | Ast.LongDoubleType -> "long double"
+  | Ast.FloatType -> "float"
+  | Ast.LongDoubleComplexType -> "long double complex"
+  | Ast.DoubleComplexType -> "double complex"
+  | Ast.FloatComplexType -> "float complex"
+  | Ast.LongType -> "long"
+  | Ast.LongIntType -> "long int"
+  | Ast.LongLongType -> "long long"
+  | Ast.LongLongIntType -> "long long int"
+  | Ast.SizeType -> "size_t"
+  | Ast.SSizeType -> "ssize_t"
+  | Ast.PtrDiffType -> "ptrdiff_t"
+  | Ast.BoolType -> "bool"
+  | Ast.Unknown -> "unknown"
 
-and structUnion ty = print_string (Ast.string_of_structUnion ty ^ " ")
+and baseType ty =
+  print_string (baseType_to_string ty ^ " ")
 
-and sign s = print_string (Ast.string_of_sign s ^ " ")
+and structUnion ty =
+  let string_of_structUnion = function
+      Ast.Struct -> "struct"
+    | Ast.Union -> "union"
+    | Ast.Class -> "class" in
+  print_string (string_of_structUnion ty ^ " ")
 
-and const_vol const_vol = print_string (Ast.string_of_const_vol const_vol ^ " ")
+and sign s =
+  let string_of_sign = function
+      Ast.Signed -> "signed"
+    | Ast.Unsigned -> "unsigned" in
+  print_string (string_of_sign s ^ " ")
+
+and const_vol const_vol =
+  let string_of_const_vol = function
+      Ast.Const -> "const"
+    | Ast.Volatile -> "volatile" in
+  print_string (string_of_const_vol const_vol ^ " ")
 
 (* --------------------------------------------------------------------- *)
 (* Variable declaration *)
@@ -1143,15 +1182,12 @@ let print_listlen rule = function
       print_string "] "
   | Ast.AnyLen -> print_string " "
 
-(* why does this not use typeC? *)
 let print_types = function
     None -> ()
-  | Some [ty] -> print_string (Ast.string_of_fullType ty); print_string " "
+  | Some [ty] -> fullType ty; print_string " "
   | Some l ->
       print_string "{";
-      print_between (fun _ -> print_string ",")
-	(fun ty -> print_string (Ast.string_of_fullType ty))
-	l;
+      print_between (fun _ -> print_string ",") fullType l;
       print_string "} "
 
 let print_seed_elem rule = function
@@ -1441,6 +1477,18 @@ let ident_to_string x =
 let expression_to_string x =
   print_newlines_disj := true;
   Common.format_to_string (function _ -> expression x)
+
+let fullType_to_string x =
+  print_newlines_disj := true;
+  Common.format_to_string (function _ -> fullType x)
+
+let assignOp_to_string x =
+  print_newlines_disj := true;
+  Common.format_to_string (function _ -> assignOp x)
+
+let logicalOp_to_string x =
+  print_newlines_disj := true;
+  Common.format_to_string (function _ -> logicalOp x)
 
 let unparse_to_string x =
   print_newlines_disj := true;

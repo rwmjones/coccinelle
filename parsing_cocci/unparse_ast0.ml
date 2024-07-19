@@ -118,7 +118,7 @@ let do_disj lst processor sep =
 (* --------------------------------------------------------------------- *)
 
 let print_type ty =
-  print_string (Ast.string_of_fullType (Ast0toast.typeC false ty))
+  print_string (U.fullType_to_string (Ast0toast.typeC false ty))
 
 let print_types = function
     None -> ()
@@ -996,9 +996,9 @@ let rec unparse_anything x =
       print_string "Exp:"; force_newline();
       expression d
   | Ast0.AssignOpTag(d) ->
-      print_string ("AssignOp: " ^ (Ast0.string_of_assignOp d)); force_newline();
+      print_string "AssignOp: "; assignOp d; force_newline();
   | Ast0.BinaryOpTag(d) ->
-      print_string ("BinaryOp: " ^ (Ast0.string_of_binaryOp d)); force_newline();
+      print_string "BinaryOp: "; binaryOp d; force_newline();
   | Ast0.TypeCTag(d) -> typeC d
   | Ast0.ParamTag(d) -> parameterTypeDef d
   | Ast0.TemplateParamTag(d) -> templateParameterTypeDef d
