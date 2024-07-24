@@ -30,7 +30,6 @@ val prepare : 'a -> Ast_cocci.rule list -> string option
 val prepare_simple : string -> string
 val find_cmifile : string -> string
 module ModuleSet : Set.S with type elt = string
-val approx_coccilib_deps : string -> (string, unit) Hashtbl.t
 val filter_dep :
   (string, 'a) Hashtbl.t ->
   string list * string list -> string -> string list * string list

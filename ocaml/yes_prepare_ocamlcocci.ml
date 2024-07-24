@@ -24,6 +24,12 @@ let check_cmd cmd =
       Unix.WEXITED 0 -> true
     | _ -> false
 
+let check_cmd_and_string cmd =
+  let (s,stat) = Common.cmd_to_list_and_status cmd in
+  match stat with
+      Unix.WEXITED 0 -> Some s
+    | _ -> None
+
 (* this function does not work when the executable has an extension like .exe *)
 let to_opt cmd =
   let n = String.length cmd in
@@ -430,7 +436,38 @@ let find_cmifile name =
 
 module ModuleSet = Set.Make(String)
 
-let approx_coccilib_deps cmi =
+let requires_obj _ (* >= 5.1.0 *) =
+  let version =
+    let cmd = to_opt (!Flag.ocamlc) ^ " -version 2>&1" in
+    match check_cmd_and_string cmd with
+      Some (s::_) -> s
+    | _ ->
+	let cmd = !Flag.ocamlc ^ " -version 2>&1" in
+	match check_cmd_and_string cmd with
+	  Some (s::_) -> s
+	| _ -> failwith "unknown version" in
+  match String.split_on_char '.' version with
+    "5"::"0"::_ -> false
+  | x::_ -> int_of_string x >=5
+  | _ -> failwith "bad ocaml version"
+
+let approx_coccilib_deps_obj cmi =
+  let lines = Common.cmd_to_list ("ocamlobjinfo "^cmi) in
+  let tbl = Hashtbl.create 1024 in
+  let rec loop = function
+      "Interfaces imported:"::xs ->
+	List.iter
+	  (fun x ->
+	    match Str.split (Str.regexp "[ \t]+") x with
+	      [_;name] -> Hashtbl.add tbl (String.trim name) ()
+	    | _ -> failwith "expected output from ocamlobjinfo")
+	  xs;
+	tbl
+    | _::xs -> loop xs
+    | [] -> tbl in
+  loop lines
+
+let approx_coccilib_deps_cmi cmi =
   let chan = open_in_bin cmi in
   let tbl = Hashtbl.create 1024 in
   let buf = Buffer.create 140 in
@@ -523,7 +560,10 @@ let get_dir p =
 
 let parse_dep cmifile mlfile depout =
   let empty_deps = ([], "") in
-  let existing_deps = approx_coccilib_deps cmifile in
+  let existing_deps =
+    if requires_obj()
+    then approx_coccilib_deps_obj cmifile
+    else approx_coccilib_deps_cmi cmifile in
   let re_colon = Str.regexp_string ":" in
   match Str.split re_colon depout with
     _::[dep] ->
