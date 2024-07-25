@@ -102,6 +102,7 @@ val ii_of_def : Ast_c.definition -> Ast_c.info list
 val ii_of_decl : Ast_c.declaration -> Ast_c.info list
 val ii_of_field : Ast_c.field -> Ast_c.info list
 val ii_of_node : Control_flow_c.node -> Ast_c.info list
+val ii_of_name : Ast_c.name -> Ast_c.info list
 val ii_of_expr : Ast_c.expression -> Ast_c.info list
 val ii_of_assignOp : Ast_c.assignOp -> Ast_c.info list
 val ii_of_binaryOp : Ast_c.binaryOp -> Ast_c.info list

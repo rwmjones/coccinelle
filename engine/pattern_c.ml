@@ -317,6 +317,7 @@ module XMATCH = struct
 	tag_mck_pos_mcode mcode posmck x tin
 
   let distrf_e              = distrf Lib_parsing_c.ii_of_expr
+  let distrf_name           = distrf Lib_parsing_c.ii_of_name
   let distrf_assignOp       = distrf Lib_parsing_c.ii_of_assignOp
   let distrf_binaryOp       = distrf Lib_parsing_c.ii_of_binaryOp
   let distrf_pragma_info    = distrf (fun x -> [x])

@@ -778,6 +778,7 @@ module XTRANS = struct
 
 
   let distrf_e    = distrf (Lib_parsing_c.ii_of_expr,  distribute_mck_expr)
+  let distrf_name = distrf (Lib_parsing_c.ii_of_name,  distribute_mck_name)
   let distrf_assignOp = distrf (Lib_parsing_c.ii_of_assignOp, distribute_mck_assignOp)
   let distrf_binaryOp = distrf (Lib_parsing_c.ii_of_binaryOp, distribute_mck_binaryOp)
   let distrf_pragma_info = distrf ((fun x -> [x]), distribute_mck_pragma_info)

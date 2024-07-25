@@ -874,9 +874,9 @@ and newlines = Keep | Compress
 
 and metavars_binding = (Ast_cocci.meta_name, metavar_binding_kind) assoc
   and metavar_binding_kind =
-  | MetaIdVal        of string
-  | MetaFuncVal      of string
-  | MetaLocalFuncVal of string
+  | MetaIdVal        of name
+  | MetaFuncVal      of name
+  | MetaLocalFuncVal of name
 
   | MetaExprVal      of expression (* a "clean expr" *) * expression (* original expr *) *
 	                (*subterm constraints, currently exprs*)
