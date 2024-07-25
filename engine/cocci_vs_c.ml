@@ -211,15 +211,10 @@ let equal_unwrap a b = B.unwrap a = B.unwrap b
 
 let equal_metavarval valu valu' =
   match valu, valu' with
-  | Ast_c.MetaIdVal a, Ast_c.MetaIdVal b -> a = b
   | Ast_c.MetaAssignOpVal a, Ast_c.MetaAssignOpVal b -> equal_unwrap a b
   | Ast_c.MetaBinaryOpVal a, Ast_c.MetaBinaryOpVal b -> equal_unwrap a b
   | Ast_c.MetaPragmaInfoVal a, Ast_c.MetaPragmaInfoVal b ->
       Lib_parsing_c.al_info a = Lib_parsing_c.al_info b
-  | Ast_c.MetaFuncVal a, Ast_c.MetaFuncVal b -> a = b
-  | Ast_c.MetaLocalFuncVal a, Ast_c.MetaLocalFuncVal b ->
-      (* do something more ? *)
-      a = b
 
   (* al_expr before comparing !!! and accept when they match.
    * Note that here we have Astc._expression, so it is a match
@@ -232,6 +227,12 @@ let equal_metavarval valu valu' =
   | Ast_c.MetaExprListVal(a,_), Ast_c.MetaExprListVal(b,_) ->
       Lib_parsing_c.al_arguments a = Lib_parsing_c.al_arguments b
 
+  | Ast_c.MetaIdVal a, Ast_c.MetaIdVal b ->
+      Lib_parsing_c.al_name a = Lib_parsing_c.al_name b
+  | Ast_c.MetaFuncVal a, Ast_c.MetaFuncVal b ->
+      Lib_parsing_c.al_name a = Lib_parsing_c.al_name b
+  | Ast_c.MetaLocalFuncVal a, Ast_c.MetaLocalFuncVal b ->
+      Lib_parsing_c.al_name a = Lib_parsing_c.al_name b
   | Ast_c.MetaFmtVal a, Ast_c.MetaFmtVal b ->
       Lib_parsing_c.al_string_format a = Lib_parsing_c.al_string_format b
   | Ast_c.MetaAttrArgVal(a,_), Ast_c.MetaAttrArgVal(b,_) ->
@@ -310,7 +311,6 @@ metavariables containing expressions are stripped in advance. But don't
 know which one is which... *)
 let equal_inh_metavarval valu valu'=
   match valu, valu' with
-  | Ast_c.MetaIdVal a, Ast_c.MetaIdVal b -> a = b
   | Ast_c.MetaAssignOpVal a, Ast_c.MetaAssignOpVal b -> equal_unwrap a b
   | Ast_c.MetaBinaryOpVal a, Ast_c.MetaBinaryOpVal b -> equal_unwrap a b
   | Ast_c.MetaPragmaInfoVal a, Ast_c.MetaPragmaInfoVal b ->
@@ -333,6 +333,12 @@ let equal_inh_metavarval valu valu'=
   | Ast_c.MetaExprListVal(a,_), Ast_c.MetaExprListVal(b,_) ->
       Lib_parsing_c.al_inh_arguments a = Lib_parsing_c.al_inh_arguments b
 
+  | Ast_c.MetaIdVal a, Ast_c.MetaIdVal b ->
+      Lib_parsing_c.al_inh_name a = Lib_parsing_c.al_inh_name b
+  | Ast_c.MetaFuncVal a, Ast_c.MetafuncVal b ->
+      Lib_parsing_c.al_inh_name a = Lib_parsing_c.al_inh_name b
+  | Ast_c.MetaLocalFuncVal a, Ast_c.MetaLocalFuncVal b ->
+      Lib_parsing_c.al_inh_name a = Lib_parsing_c.al_inh_name b
   | Ast_c.MetaFmtVal a, Ast_c.MetaFmtVal b ->
       Lib_parsing_c.al_inh_string_format a =
       Lib_parsing_c.al_inh_string_format b
@@ -707,6 +713,8 @@ module type PARAM =
 
     val distrf_e :
       (A.meta_name A.mcode, B.expression) matcher
+    val distrf_name :
+      (A.meta_name A.mcode, B.name) matcher
     val distrf_assignOp :
       (A.meta_name A.mcode, B.assignOp) matcher
     val distrf_binaryOp :
@@ -1595,24 +1603,6 @@ let rec (expression: (A.expression, Ast_c.expression) matcher) =
    * todo?: do some iso-by-absence on cast ?
    *    by trying | ea, B.Case (typb, eb) -> match_e_e ea eb ?
    *)
-  | A.QualifiedAccess(Some typa,ia1,ida), ((B.QualifiedAccess(Some typb,idb), typ), ii) ->
-      let (ib1) = tuple_of_list1 ii in
-      fullType typa typb >>= (fun typa typb ->
-      tokenf ia1 ib1 >>= (fun ia1 ib1 ->
-      ident_cpp DontKnow ida idb >>= (fun ida idb ->
-        return (
-            ((A.QualifiedAccess (Some typa, ia1, ida))) +> wa,
-            ((B.QualifiedAccess (Some typb, idb),typ), [ib1])
-        ))))
-  | A.QualifiedAccess(None,ia1,ida), ((B.QualifiedAccess(None,idb), typ), ii) ->
-      let (ib1) = tuple_of_list1 ii in
-      tokenf ia1 ib1 >>= (fun ia1 ib1 ->
-      ident_cpp DontKnow ida idb >>= (fun ida idb ->
-        return (
-            ((A.QualifiedAccess (None,ia1, ida))) +> wa,
-            ((B.QualifiedAccess (None,idb), typ), [ib1])
-        )))
-
   | A.Cast (ia1, typa, ia2, ea),
     ((B.Cast (typb, eb), typ),ii) ->
 
@@ -1722,18 +1712,6 @@ let rec (expression: (A.expression, Ast_c.expression) matcher) =
           ((B.Delete (true, expb),typ),[dltb;lbb;rbb])
       )))))
 
-    | A.TemplateInst(nma,laba,argsa,raba),
-	((B.TemplateInst(nmb,argsb), typ), ii) ->
-	  let (labb,rabb) = tuple_of_list2 ii in
-	  expression nma nmb >>= (fun nma nmb ->
-	  tokenf laba labb >>= (fun laba labb ->
-          arguments (seqstyle argsa) (A.unwrap argsa) argsb >>= (fun argsaunwrap argsb ->
-	  tokenf raba rabb >>= (fun raba rabb ->
-          let argsa = A.rewrap argsa argsaunwrap in
-	  return(
-	  (A.TemplateInst(nma,laba,argsa,raba)) +> wa,
-	  ((B.TemplateInst(nmb,argsb),typ), [labb;rabb]))))))
-
     | A.TupleExpr(lba,argsa,rba), ((B.TupleExpr(argsb),typ),ii) ->
       let (lbb, rbb) = tuple_of_list2 ii in
       tokenf rba rbb >>= (fun rba rbb ->
@@ -1840,11 +1818,11 @@ let rec (expression: (A.expression, Ast_c.expression) matcher) =
      (((B.Cast ( _, _)|B.ParenExpr _|B.SizeOfType _|B.SizeOfExpr _|
      B.Constructor (_, _)|
      B.RecordPtAccess (_, _)|
-     B.RecordAccess (_, _)|B.ArrayAccess (_, _)| B.QualifiedAccess(_,_) |
+     B.RecordAccess (_, _)|B.ArrayAccess (_, _)|
      B.Binary (_, _, _)|B.Unary (_, _)|
      B.Infix (_, _)|B.Postfix (_, _)|
      B.Assignment (_, _, _)|B.CondExpr (_, _, _)|
-     B.FunCall (_, _)|B.TemplateInst (_, _)|B.TupleExpr(_)|B.Constant _|B.StringConstant _|
+     B.FunCall (_, _)|B.TupleExpr(_)|B.Constant _|B.StringConstant _|
      B.Ident _),
      _),_)
        -> fail
@@ -2065,32 +2043,52 @@ and (ident_cpp: info_ident -> (A.ident, B.name) matcher) =
 	 would require implementing an appropriate distr function *)
 	 fail
 
-and (ident: info_ident -> (A.ident, string * Ast_c.info) matcher) =
- fun infoidb ida ((idb, iib) as ib) -> (* (idb, iib) as ib *)
+and (ident: info_ident -> (A.ident, B.name) matcher) =
+ fun infoidb ida ((idb, iib) as ib) ->
   X.all_bound (A.get_inherited ida) >&&>
-  match A.unwrap ida with
-  | A.Id sa ->
+  match A.unwrap ida, idb with
+  | A.Id sa, B.RegularName (idb, iis) ->
       if (term sa) = idb then
       tokenf sa iib >>= (fun sa iib ->
         return (
           ((A.Id sa)) +> A.rewrap ida,
-          (idb, iib)
+	  (B.RegularName (idb, iis), iib)
         ))
       else fail
 
-  | A.MetaId(mida,constraints,keep,inherited) ->
-      check_constraints constraints mida (B.MetaIdVal idb)
+  | A.QualName(qual,colons,name), B.QualName(ty,name) ->
+      let ib1 = Common.tuple_of_list1 ii in
+      fullType typa typb >>= (fun typa typb ->
+      tokenf ia1 ib1 >>= (fun ia1 ib1 ->
+      ident_cpp DontKnow ida idb >>= (fun ida idb ->
+        return (
+            ((A.QualName (Some typa, ia1, ida))) +> wa,
+            (B.QualName (Some typb, idb), [ib1])
+        ))))
+
+  | A.TempName(tn,lb,argsa,rb), B.TempName(qualname,argsb) ->
+      let (labb,rabb) = Common.tuple_of_list2 ii in
+      expression nma nmb >>= (fun nma nmb ->
+      tokenf laba labb >>= (fun laba labb ->
+      arguments (seqstyle argsa) (A.unwrap argsa) argsb >>= (fun argsaunwrap argsb ->
+      tokenf raba rabb >>= (fun raba rabb ->
+      let argsa = A.rewrap argsa argsaunwrap in
+      return(
+        (A.TempName(nma,laba,argsa,raba)) +> wa,
+        (B.TempName(nmb,argsb), [labb;rabb]))))))
+
+  | A.MetaId(mida,constraints,keep,inherited),_ ->
+      check_constraints constraints mida (B.MetaIdVal bstr)
       (fun () ->
       let max_min _ = [iib] in
       (* use drop_pos for ids so that the pos is not added a second time in
 	 the call to tokenf *)
-      X.envf keep inherited (A.drop_pos mida, Ast_c.MetaIdVal idb, max_min)
+      X.envf keep inherited (A.drop_pos mida, Ast_c.MetaIdVal , max_min)
 	(fun () ->
-        tokenf mida iib >>= (fun mida iib ->
+        X.distrf_name mida ib >>= (fun mida ib ->
           return (
             ((A.MetaId (mida, constraints, keep, inherited)) +> A.rewrap ida,
-            (idb, iib)
-            )))
+            ib)))
       ))
 
   | A.MetaFunc(mida,constraints,keep,inherited) ->
@@ -4333,35 +4331,6 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
           -> raise Todo
         )
 
-    | A.QualifiedType(Some typa,ia1,ida), (B.QualifiedType(Some typb,idb), ii) ->
-        let ib1 = tuple_of_list1 ii in
-        fullType typa typb >>= (fun typa typb ->
-        tokenf ia1 ib1 >>= (fun ia1 ib1 ->
-        ident_cpp DontKnow ida idb >>= (fun ida idb ->
-          return (
-              ((A.QualifiedType (Some typa, ia1, ida))) +> A.rewrap ta,
-              (B.QualifiedType (Some typb, idb), [ib1])
-        ))))
-    | A.QualifiedType(None,ia1,ida), (B.QualifiedType(None, idb), ii) ->
-        let (ib1) = tuple_of_list1 ii in
-        tokenf ia1 ib1 >>= (fun ia1 ib1 ->
-        ident_cpp DontKnow ida idb >>= (fun ida idb ->
-            return (
-              ((A.QualifiedType (None,ia1, ida))) +> A.rewrap ta,
-              (B.QualifiedType (None, idb),[ib1])
-        )))
-
-    | A.TemplateType(nma,laba,argsa,raba),
-	(B.TemplateType(nmb,argsb), [labb;rabb]) ->
-	  fullType nma nmb >>= (fun nma nmb ->
-	  tokenf laba labb >>= (fun laba labb ->
-          arguments (seqstyle argsa) (A.unwrap argsa) argsb >>= (fun argsaunwrap argsb ->
-	  tokenf raba rabb >>= (fun raba rabb ->
-          let argsa = A.rewrap argsa argsaunwrap in
-	  return(
-	  A.TemplateType(nma,laba,argsa,raba) +> A.rewrap ta,
-	  (B.TemplateType(nmb,argsb), [labb;rabb]))))))
-
     | _, (B.FieldType ((_,_,tyb), _, _), _) ->
 	typeC ta tyb
 
@@ -4441,7 +4410,7 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
           ))
 
     | _,
-     ((B.AutoType | B.TemplateType _ | B.TypeName _ | B.QualifiedType (_, _) | B.StructUnionName (_, _) |
+     ((B.AutoType | B.TypeName _ | B.StructUnionName (_, _) |
       B.EnumName _ | B.StructUnion (_, _, _, _, _) |
       B.FunctionType _ | B.Array (_, _) | B.Decimal(_, _) |
       B.Pointer _ | B.BaseType _),
@@ -4842,6 +4811,26 @@ and compatible_base_type_meta a signa qua attr b ii local =
   | _, (B.Void|B.FloatType _|B.IntType _
         |B.SizeType|B.SSizeType|B.PtrDiffType) -> fail
 
+and compatible_name a b =
+  match A.unwrap a, B.unwrap b with
+    let rec ident i =
+    Ast.Id(name) -> mcode print_string name
+  | Ast.QualName(qual,colons,name) ->
+      print_option fullType qual; mcode print_string colons; ident name
+  | Ast.TempName(tn,lb,args,rb) ->
+      ident tn; print_string " ";
+      mcode print_string_box lb;
+      dots (function _ -> ()) expression args;
+      close_box(); mcode print_string rb
+  | Ast.MetaId(name,_,keep,inherited) -> mcode print_meta name
+  | Ast.MetaFunc(name,_,_,_) -> mcode print_meta name
+  | Ast.MetaLocalFunc(name,_,_,_) -> mcode print_meta name
+  | Ast.AsIdent(id,asid) -> ident id; print_string "@"; ident asid
+  | Ast.DisjId(id_list) -> print_disj_list ident id_list "|"
+  | Ast.ConjId(id_list) -> print_disj_list ident id_list "&"
+  | Ast.OptIdent(id) -> print_string "?"; ident id
+
+
 and compatible_type a (b,local) =
   match A.unwrap a, b with
     A.Type (false, [], a', []), _ ->
@@ -4965,12 +4954,12 @@ and compatible_typeC a (b,local) =
     | (_,
       (_,_,
       ((
-       B.AutoType| B.TemplateType _|
+       B.AutoType|
        B.TypeOfType _|B.TypeOfExpr _|
        B.EnumName (_, _ )|B.StructUnion (_, _, _, _, _)|B.EnumDef (_, _, _)|
        B.StructUnionName (_, _)|
        B.FunctionType _|
-       B.Array (_, _)|B.Decimal (_, _)|B.Pointer _|B.TypeName _| B.QualifiedType(_, _) |
+       B.Array (_, _)|B.Decimal (_, _)|B.Pointer _|B.TypeName _|
        B.BaseType _
       ),
       _))) -> fail
@@ -5285,7 +5274,7 @@ and directive = fun dira dirb ->
     let check_string f =
       let s =
 	match idb with
-	  B.MetaIdVal s -> Some s
+	  B.MetaIdVal s -> Some (Pretty_print_c.string_of_name s)
 	| B.MetaExprVal (e, _, _, _) -> Some (string_of_expression e)
 	| B.MetaTypeVal(_,t) -> Some (Pretty_print_c.string_of_fullType t)
 	| B.MetaAssignOpVal op ->

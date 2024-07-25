@@ -374,9 +374,9 @@ and metavars_binding =
     (Ast_cocci.meta_name, metavar_binding_kind) Common.assoc
 and newlines = Keep | Compress
 and metavar_binding_kind =
-    MetaIdVal of string
-  | MetaFuncVal of string
-  | MetaLocalFuncVal of string
+    MetaIdVal of name
+  | MetaFuncVal of name
+  | MetaLocalFuncVal of name
   | MetaExprVal of expression * expression * Ast_cocci.meta_name list * stripped
   | MetaExprListVal of argument wrap2 list * argument wrap2 list
   | MetaParamVal of parameterType * parameterType

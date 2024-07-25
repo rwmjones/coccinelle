@@ -301,6 +301,7 @@ let ii_of_def = extract_info_visitor Visitor_c.vk_def
 let ii_of_decl = extract_info_visitor Visitor_c.vk_decl
 let ii_of_field = extract_info_visitor Visitor_c.vk_struct_field
 let ii_of_node = extract_info_visitor Visitor_c.vk_node
+let ii_of_name = extract_info_visitor Visitor_c.vk_name
 let ii_of_expr = extract_info_visitor Visitor_c.vk_expr
 let ii_of_assignOp = extract_info_visitor Visitor_c.vk_assignOp
 let ii_of_binaryOp = extract_info_visitor Visitor_c.vk_binaryOp
