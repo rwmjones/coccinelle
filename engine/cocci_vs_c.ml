@@ -4342,9 +4342,9 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
                   (B.TypeName (B.RegularName (sb, [iidb1]), typb), noii)
                    ))
                else fail
-	   | B.QualName _ | B.Operator _ -> failwith "unexpected type name"
-           | B.CppConcatenatedName _ | B.CppVariadicName _ |B.CppIdentBuilder _
-               -> raise Todo
+	| B.QualName _ | B.Operator _ -> failwith "unexpected type name"
+        | B.CppConcatenatedName _ | B.CppVariadicName _ |B.CppIdentBuilder _
+          -> raise Todo
         )
 
     | A.QualifiedType(Some typa,ia1,ida), (B.QualifiedType(Some typb,idb), ii) ->
