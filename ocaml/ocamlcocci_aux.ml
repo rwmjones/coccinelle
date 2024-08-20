@@ -16,12 +16,12 @@ let call_pretty0 f a = caller "" f a
 let exprrep = call_pretty Pretty_print_c.pp_expression_gen
 
 let stringrep = function
-  Ast_c.MetaIdVal        s -> s
+  Ast_c.MetaIdVal        s -> Pretty_print_c.string_of_name s
 | Ast_c.MetaAssignOpVal op -> call_pretty Pretty_print_c.pp_assignOp_gen op
 | Ast_c.MetaBinaryOpVal op -> call_pretty Pretty_print_c.pp_binaryOp_gen op
 | Ast_c.MetaPragmaInfoVal v -> Ast_c.str_of_info v
-| Ast_c.MetaFuncVal      s -> s
-| Ast_c.MetaLocalFuncVal s -> s
+| Ast_c.MetaFuncVal      s -> Pretty_print_c.string_of_name s
+| Ast_c.MetaLocalFuncVal s -> Pretty_print_c.string_of_name s
 | Ast_c.MetaExprVal      (_,expr,_,_) -> exprrep expr
 | Ast_c.MetaExprListVal  (_,expr_list) ->
     call_pretty Pretty_print_c.pp_arg_list_gen expr_list

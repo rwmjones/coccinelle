@@ -315,10 +315,6 @@ let equal_inh_metavarval valu valu'=
   | Ast_c.MetaBinaryOpVal a, Ast_c.MetaBinaryOpVal b -> equal_unwrap a b
   | Ast_c.MetaPragmaInfoVal a, Ast_c.MetaPragmaInfoVal b ->
       Lib_parsing_c.al_inh_info a = Lib_parsing_c.al_inh_info b
-  | Ast_c.MetaFuncVal a, Ast_c.MetaFuncVal b -> a = b
-  | Ast_c.MetaLocalFuncVal a, Ast_c.MetaLocalFuncVal b ->
-      (* do something more ? *)
-      a = b
 
   (* al_expr before comparing !!! and accept when they match.
    * Note that here we have Astc._expression, so it is a match
@@ -335,7 +331,7 @@ let equal_inh_metavarval valu valu'=
 
   | Ast_c.MetaIdVal a, Ast_c.MetaIdVal b ->
       Lib_parsing_c.al_inh_name a = Lib_parsing_c.al_inh_name b
-  | Ast_c.MetaFuncVal a, Ast_c.MetafuncVal b ->
+  | Ast_c.MetaFuncVal a, Ast_c.MetaFuncVal b ->
       Lib_parsing_c.al_inh_name a = Lib_parsing_c.al_inh_name b
   | Ast_c.MetaLocalFuncVal a, Ast_c.MetaLocalFuncVal b ->
       Lib_parsing_c.al_inh_name a = Lib_parsing_c.al_inh_name b
@@ -597,7 +593,9 @@ let one_initialisation_to_affectation x =
 
           let typ = ref (Some (typexp,local), Ast_c.NotTest) in
           let ident = name in
-          let idexpr = Ast_c.mk_e_bis (B.Ident ident) typ Ast_c.noii in
+          let idexpr =
+	    Ast_c.mk_e_bis (B.Ident (B.Id ident,Ast_c.noii))
+	      typ Ast_c.noii in
           let assign =
             Ast_c.mk_e (B.Assignment (idexpr, (B.SimpleAssign, [iini]), e)) [] in
           Some assign
@@ -1201,7 +1199,7 @@ let rec (expression: (A.expression, Ast_c.expression) matcher) =
 	    let rec matches = function
 		B.Constant(c) -> true
               | B.Ident (nameidb) ->
-                  let s = Ast_c.str_of_name nameidb in
+                  let s = Pretty_print_c.string_of_qualname nameidb in
                   if s =~ "^[A-Z_][A-Z_0-9]*$"
                   then begin
 		    pr2_once ("warning: " ^ s ^ " treated as a constant");
@@ -2044,7 +2042,7 @@ and (ident_cpp: info_ident -> (A.ident, B.name) matcher) =
 	 would require implementing an appropriate distr function *)
 	 fail
 
-and (ident: info_ident -> (A.ident, B.name) matcher) =
+and (ident: info_ident -> (A.ident, B.qualname) matcher) =
  fun infoidb ida ((idb, iib) as ib) ->
   X.all_bound (A.get_inherited ida) >&&>
   match A.unwrap ida, idb with
@@ -2084,7 +2082,7 @@ and (ident: info_ident -> (A.ident, B.name) matcher) =
       let max_min _ = [iib] in
       (* use drop_pos for ids so that the pos is not added a second time in
 	 the call to tokenf *)
-      X.envf keep inherited (A.drop_pos mida, Ast_c.MetaIdVal , max_min)
+      X.envf keep inherited (A.drop_pos mida, Ast_c.MetaIdVal, max_min)
 	(fun () ->
         X.distrf_name mida ib >>= (fun mida ib ->
           return (
@@ -2726,7 +2724,7 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
          | Some s ->
              pr2 (Printf.sprintf
               "warning: both a typedef (%s) and struct name introduction (%s)"
-              (Ast_c.str_of_name nameidb) (Ast_c.str_of_name s)
+              (Pretty_print_c.string_of_name nameidb) (Pretty_print_c.string_of_name s)
              );
              pr2 "warning: I will consider only the typedef";
              let (iisub, iisb, lbb, rbb) = tuple_of_list4 ii in
@@ -4218,7 +4216,7 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
         if equal_structUnion  (term sua) sub
         then
           let nb_original_name = nb in
-          ident DontKnow sa (Ast_c.str_of_name nb, ib2) >>= (fun sa (sb, ib2) ->
+          ident DontKnow sa (Pretty_print_c.string_of_name nb, ib2) >>= (fun sa (sb, ib2) ->
           tokenf sua ib1 >>= (fun sua ib1 ->
             return (
               (A.StructUnionName (sua, Some sa)) +> A.rewrap ta,
@@ -4828,26 +4826,6 @@ and compatible_base_type_meta a signa qua attr b ii local =
   | _, (B.Void|B.FloatType _|B.IntType _
         |B.SizeType|B.SSizeType|B.PtrDiffType) -> fail
 
-and compatible_name a b =
-  match A.unwrap a, B.unwrap b with
-    let rec ident i =
-    Ast.Id(name) -> mcode print_string name
-  | Ast.QualName(qual,colons,name) ->
-      print_option fullType qual; mcode print_string colons; ident name
-  | Ast.TempName(tn,lb,args,rb) ->
-      ident tn; print_string " ";
-      mcode print_string_box lb;
-      dots (function _ -> ()) expression args;
-      close_box(); mcode print_string rb
-  | Ast.MetaId(name,_,keep,inherited) -> mcode print_meta name
-  | Ast.MetaFunc(name,_,_,_) -> mcode print_meta name
-  | Ast.MetaLocalFunc(name,_,_,_) -> mcode print_meta name
-  | Ast.AsIdent(id,asid) -> ident id; print_string "@"; ident asid
-  | Ast.DisjId(id_list) -> print_disj_list ident id_list "|"
-  | Ast.ConjId(id_list) -> print_disj_list ident id_list "&"
-  | Ast.OptIdent(id) -> print_string "?"; ident id
-
-
 and compatible_type a (b,local) =
   match A.unwrap a, b with
     A.Type (false, [], a', []), _ ->
@@ -4926,7 +4904,7 @@ and compatible_typeC a (b,local) =
     | A.StructUnionName (sua, name),
 	(qub, attrb, (B.StructUnionName (sub, sb),ii)) ->
 	  if equal_structUnion_type_cocci sua sub
-	  then structure_type_name name (Ast_c.str_of_name sb) ii
+	  then structure_type_name name (Pretty_print_c.string_of_name sb) ii
 	  else fail
     | A.EnumName (_, sta, name),
 	(qub, attrb, (B.EnumName (stb, Some sb),ii)) ->
@@ -4941,7 +4919,7 @@ and compatible_typeC a (b,local) =
 	    else
 	      fail
     | A.TypeName sa, (qub, attrb, (B.TypeName (namesb, _typb),noii)) ->
-        let sb = Ast_c.str_of_name namesb in
+        let sb = Pretty_print_c.string_of_qualname namesb in
 	if A.unwrap_mcode sa = sb
 	then ok
 	else fail

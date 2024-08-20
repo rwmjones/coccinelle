@@ -26,9 +26,9 @@ val opAssignOp : Ast_cocci.arithOp -> unit
 val fixOp : Ast_cocci.fixOp -> unit
 val unaryOp : Ast_cocci.unaryOp -> unit
 val binaryOp : Ast_cocci.binaryOp -> unit
+val binaryOp_to_string : Ast_cocci.binaryOp -> string
 val arithOp : Ast_cocci.arithOp -> unit
 val logicalOp : Ast_cocci.logicalOp -> unit
-val logicalOp_to_string : Ast_cocci.logicalOp -> string
 val const_vol : Ast_cocci.const_vol -> unit
 val sign : Ast_cocci.sign -> unit
 val structUnion : Ast_cocci.structUnion -> unit

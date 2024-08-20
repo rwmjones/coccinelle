@@ -1118,6 +1118,35 @@ let equal_pos x y = x = y
 (* used for error messages in type_infer and for printing type constraints in
    pretty_print_cocci.ml *)
 
+let string_of_structUnion = function
+    Struct -> "struct"
+  | Union -> "union"
+  | Class -> "class"
+
+and string_of_arithOp = function
+    Plus     -> "+"
+  | Minus    -> "-"
+  | Mul      -> "*"
+  | Div      -> "/"
+  | Min      -> "<?"
+  | Max      -> ">?"
+  | Mod      -> "%"
+  | DecLeft  -> "<<"
+  | DecRight -> ">>"
+  | And s    -> s
+  | Or s     -> s
+  | Xor s    -> s
+
+let string_of_logicalOp = function
+  | Eq -> "=="
+  | NotEq s -> s
+  | InfEq -> "<="
+  | SupEq -> ">="
+  | Sup -> ">"
+  | Inf -> "<"
+  | AndLog s -> s
+  | OrLog s -> s
+
 let typeC_of_fullType_opt ty =
   match unwrap ty with
     Type (_, [], ty', []) -> Some ty'

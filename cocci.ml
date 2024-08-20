@@ -1470,7 +1470,8 @@ let apply_script_rule r cache newes e rules_that_have_matched
 	List.filter
 	  (function (_, ("merge", _), _, _) -> false | _ -> true) mv in
       let ve =
-	(List.map (function (n,v) -> (("virtual",n),Ast_c.MetaIdVal (v)))
+	(List.map
+	   (function (n,v) -> (("virtual",n),Ast_c.MetaIdVal (Ast_c.string2name v)))
 	   !Flag.defined_virtual_env) @ e in
       let not_bound x = not (contains_binding ve x) in
       (match List.filter not_bound mv with

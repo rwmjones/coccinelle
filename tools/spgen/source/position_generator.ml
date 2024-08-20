@@ -94,6 +94,12 @@ let rec ident_pos i snp
   | Ast0.Id mc ->
       let constructor ~mc = Ast0.Id mc in
       mcode ~mc ~constructor snp
+  | Ast0.QualName(tyopt,mc,id) ->
+      let constructor ~mc = Ast0.QualName(tyopt,mc,id) in
+      mcode ~mc ~constructor snp
+  | Ast0.TempName(id,mc,args,rb) ->
+      let constructor ~mc = Ast0.TempName(id,mc,args,rb) in
+      mcode ~mc ~constructor snp
   | Ast0.MetaId(mc, i, s, p) ->
       let constructor ~mc = Ast0.MetaId(mc,i,s,p) in
       mcode ~mc ~constructor snp
@@ -232,15 +238,8 @@ let rec type_pos t snp
       let constructor ~mc = Ast0.TypeOfType(mc, lp, typec, rp) in
       mcode_wrap ~mc:sizeofmc ~constructor snp
   | Ast0.TypeName(nm) ->
-      let constructor ~mc = Ast0.TypeName(mc) in
-      mcode_wrap ~mc:nm ~constructor snp
-  | Ast0.QualifiedType(Some typec,coloncolon,name) ->
-      let _ = type_pos typec snp in
-      let constructor ~id = Ast0.QualifiedType(Some typec, coloncolon, id) in
-      id_wrap ~id:name ~constructor snp
-  | Ast0.QualifiedType(None,coloncolon,name) ->
-      let constructor ~id = Ast0.QualifiedType(None, coloncolon, id) in
-      id_wrap ~id:name ~constructor snp
+      let constructor ~id = Ast0.TypeName(nm) in
+      id_wrap ~id:nm ~constructor snp
   | Ast0.AutoType(auto) ->
       let constructor ~mc = Ast0.AutoType(mc) in
       mcode_wrap ~mc:auto ~constructor snp
@@ -250,9 +249,6 @@ let rec type_pos t snp
   | Ast0.OptType(t) ->
       let constructor ~item = Ast0.OptType(item) in
       item_wrap ~item:t ~item_posfn:type_pos ~constructor snp
-  | Ast0.TemplateType(name, lab, dots, rab) ->
-      let constructor ~mc = Ast0.TemplateType(name, mc, dots, rab) in
-      mcode_wrap ~mc:lab ~constructor snp
 
 (* NB: if implementing disj generation, make sure that the statement dots in
  * the clist are generated in no_gen mode...
@@ -369,13 +365,6 @@ let rec expression_pos exp snp
       let c ~exp ~id = Ast0.RecordPtAccess(exp, arrow, id) in
       let alt() = id_wrap ~id ~constructor:(c ~exp) snp in
       exp_wrap ~exp ~constructor:(c ~id) ~alt snp
-  | Ast0.QualifiedAccess(Some typec, coloncolon, id) ->
-      let _ = type_pos typec snp in
-      let constructor ~id = Ast0.QualifiedAccess(Some typec, coloncolon, id) in
-      id_wrap ~id:id ~constructor snp
-  | Ast0.QualifiedAccess(None, coloncolon, id) ->
-      let constructor ~id = Ast0.QualifiedAccess(None, coloncolon, id) in
-      id_wrap ~id:id ~constructor snp
   | Ast0.Cast(lp, typec, rp, exp) ->
       let _ = type_pos typec snp in (* sanity check for disj *)
       let c ~exp ~mc = Ast0.Cast(lp, typec, mc, exp) in
@@ -397,12 +386,9 @@ let rec expression_pos exp snp
   | Ast0.DeleteArr(deletemc,lb,rb,exp) ->
       let constructor ~mc = Ast0.DeleteArr(mc,lb,rb,exp) in
       mcode_wrap ~mc:deletemc ~constructor snp
-  | Ast0.TemplateInst(name, lab, dots, rab) ->
-      let constructor ~mc = Ast0.TemplateInst(name, mc, dots, rab) in
-      mcode_wrap ~mc:lab ~constructor snp
-  | Ast0.TupleExpr(init) ->
-      let constructor ~item = Ast0.TupleExpr(item) in
-      item_wrap ~item:init ~item_posfn:initialiser_pos ~constructor snp
+  | Ast0.TupleExpr(lb, expdots, rb) ->
+      let constructor ~mc = Ast0.TupleExpr(lb, expdots, rb) in
+      mcode_wrap ~mc:lb ~constructor snp
   | Ast0.TypeExp(typec) ->
       let constructor ~item = Ast0.TypeExp(item) in
       item_wrap ~item:typec ~item_posfn:type_pos ~constructor snp

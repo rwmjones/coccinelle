@@ -55,6 +55,7 @@ val al_inh_string_format : Ast_c.string_format -> Ast_c.string_format
 val al_inh_string_fragments :
   Ast_c.string_fragment list -> Ast_c.string_fragment list
 val al_inh_attr_arg : Ast_c.attr_arg -> Ast_c.attr_arg
+val al_inh_name : Ast_c.name -> Ast_c.name
 val al_inh_info : Ast_c.info -> Ast_c.info
 val semi_strip_info_visitor : Visitor_c.visitor_c_s
 val semi_al_expr : Ast_c.expression -> Ast_c.expression

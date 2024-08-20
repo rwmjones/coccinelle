@@ -350,7 +350,7 @@ and assignOp op =
 
 and simpleAssignOp op = print_string "="
 
-and opAssignOp op = print_string(arithOp_to_string op); print_string "="
+and opAssignOp op = print_string(Ast.string_of_arithOp op); print_string "="
 
 and fixOp = function
     Ast.Dec -> print_string "--"
@@ -362,34 +362,11 @@ and binaryOp op =
   | Ast.Logical(lop) -> mcode logicalOp lop
   | Ast.MetaBinary(metavar,_,_,_) -> mcode print_meta metavar
 
-and arithOp_to_string = function
-      Ast.Plus     -> "+"
-    | Ast.Minus    -> "-"
-    | Ast.Mul      -> "*"
-    | Ast.Div      -> "/"
-    | Ast.Min      -> "<?"
-    | Ast.Max      -> ">?"
-    | Ast.Mod      -> "%"
-    | Ast.DecLeft  -> "<<"
-    | Ast.DecRight -> ">>"
-    | Ast.And s    -> s
-    | Ast.Or s     -> s
-    | Ast.Xor s    -> s
-
 and arithOp op =
-  print_string (arithOp_to_string op)
+  print_string (Ast.string_of_arithOp op)
 
 and logicalOp op =
-  let logicalOp_to_string = function
-      Ast.Inf      -> "<"
-    | Ast.Sup      -> ">"
-    | Ast.InfEq    -> "<="
-    | Ast.SupEq    -> ">="
-    | Ast.Eq       -> "=="
-    | Ast.NotEq s  -> s
-    | Ast.AndLog s -> s
-    | Ast.OrLog s  -> s in
-  print_string (logicalOp_to_string op)
+  print_string (Ast.string_of_logicalOp op)
 
 and constant = function
     Ast.String(s,sz) ->
@@ -600,11 +577,7 @@ and baseType ty =
   print_string (baseType_to_string ty ^ " ")
 
 and structUnion ty =
-  let string_of_structUnion = function
-      Ast.Struct -> "struct"
-    | Ast.Union -> "union"
-    | Ast.Class -> "class" in
-  print_string (string_of_structUnion ty ^ " ")
+  print_string (Ast.string_of_structUnion ty ^ " ")
 
 and sign s =
   let string_of_sign = function
@@ -1492,9 +1465,9 @@ let assignOp_to_string x =
   print_newlines_disj := true;
   Common.format_to_string (function _ -> assignOp x)
 
-let logicalOp_to_string x =
+let binaryOp_to_string x =
   print_newlines_disj := true;
-  Common.format_to_string (function _ -> logicalOp x)
+  Common.format_to_string (function _ -> binaryOp x)
 
 let unparse_to_string x =
   print_newlines_disj := true;

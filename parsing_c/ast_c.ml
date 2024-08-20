@@ -146,6 +146,8 @@ and 'a wrap3 = 'a * il (* * evotype*)
  *)
 and name =
    | RegularName of string wrap
+   | QualName of fullType option * name 
+   | TempName of qualname * argument wrap2 (* , *) list
    | Operator of bool wrap
    | CppConcatenatedName of (string wrap) wrap2 (* the ## separators *) list
    (* normally only used inside list of things, as in parameters or arguments
@@ -153,12 +155,6 @@ and name =
    | CppVariadicName of string wrap (* ## s *)
    | CppIdentBuilder of string wrap (* s ( ) *) *
                        ((string wrap) wrap2 list) (* arguments *)
-
-and qualname = qualnamebis wrap
-and qualnamebis =
-   | Id of name
-   | QualName of fullType option * name 
-   | TempName of qualname * argument wrap2 (* , *) list
 
 (* ------------------------------------------------------------------------- *)
 (* C Type *)
@@ -1045,6 +1041,16 @@ after fake tokens don't move, stay at the end of something. *)
 let fakeBeforeInfo _ = fakeInfo Before
 let fakeAfterInfo _  = fakeInfo After
 let fakeAfterInfoNoPos _  = fakeInfoNoPos After
+
+let unmatched_string_info s =
+  { pinfo = FakeTok (s,no_virt_pos_no_pos(),After);
+    cocci_tag = ref emptyAnnot;
+    annots_tag = Token_annot.empty;
+    comments_tag = ref emptyComments;
+    danger = ref NoDanger;
+  }
+
+let string2name s = RegularName (s, [unmatched_string_info s])
 
 let noii = []
 let noattr = []
