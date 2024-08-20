@@ -1958,10 +1958,11 @@ let string_of_fullType t =
     pp_type_simple t
   )
 
-let string_of_name name =
-  Common.format_to_string (fun () ->
-    pp_name name
-  )
+let string_of_name = function
+    RegularName (s, ii) -> s
+  | name ->
+      Common.format_to_string (fun () ->
+	pp_name name)
 
 let string_of_qualname name =
   Common.format_to_string (fun () ->

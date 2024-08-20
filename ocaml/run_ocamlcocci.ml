@@ -57,7 +57,7 @@ let ast_binding vl = function
       [match vl with
 	Ast_c.MetaIdVal id | Ast_c.MetaFuncVal id
       | Ast_c.MetaLocalFuncVal id ->
-	  Coccilib.Str id
+	  Coccilib.Name id
       | Ast_c.MetaAssignOpVal op -> Coccilib.AssignOp op
       | Ast_c.MetaBinaryOpVal op -> Coccilib.BinaryOp op
       | Ast_c.MetaPragmaInfoVal v -> Coccilib.PragmaInfo v

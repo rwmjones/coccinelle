@@ -14,9 +14,9 @@ let pp = Common.pp
 let pp_meta (_,x) = pp x
 
 let rec pp_binding_kind = function
-  | Ast_c.MetaIdVal        s -> pp ("id " ^ s)
-  | Ast_c.MetaFuncVal      s -> pp ("func " ^ s)
-  | Ast_c.MetaLocalFuncVal s -> pp ("localfunc " ^ s)
+  | Ast_c.MetaIdVal        s -> pp ("id " ^ (Pretty_print_c.string_of_name s))
+  | Ast_c.MetaFuncVal      s -> pp ("func " ^ (Pretty_print_c.string_of_name s))
+  | Ast_c.MetaLocalFuncVal s -> pp ("localfunc " ^ (Pretty_print_c.string_of_name s))
   | Ast_c.MetaExprVal    (_,expr,_,_) -> Pretty_print_c.pp_expression_simple expr
   | Ast_c.MetaAssignOpVal op        ->
       pp "meta assign op ";

@@ -69,18 +69,16 @@ module Ast_c :
       | Decimal of constExpression * constExpression option
       | FunctionType of functionType
       | EnumDef of fullType * fullType option * enumType
-      | StructUnion of structUnion * name option * info option (* C++, final *) *
+      | StructUnion of structUnion * qualname option * info option (* C++, final *) *
 	    base_class wrap2 list (* C++ *) * structType (* new scope *)
       | EnumName of structUnion option * string option
-      | StructUnionName of structUnion * name
-      | TypeName of name * fullType option
-      | QualifiedType of fullType option * name
+      | StructUnionName of structUnion * qualname
+      | TypeName of qualname * fullType option
       | FieldType of fullType * name * constExpression option
       | ParenType of fullType
       | TypeOfExpr of expression
       | TypeOfType of fullType
       | AutoType (* c++ >= 11 *)
-      | TemplateType of fullType * argument wrap2 (* , *) list (* C++ *)
     and baseType =
       Ast_c.baseType =
         Void
@@ -158,7 +156,7 @@ module Ast_c :
     and test = Ast_c.test = Test | NotTest
     and expressionbis =
       Ast_c.expressionbis =
-        Ident of name
+        Ident of qualname
       | Constant of constant
       | StringConstant of string_fragment list * string * isWchar
       | FunCall of expression * argument wrap2 list
@@ -172,7 +170,6 @@ module Ast_c :
       | ArrayAccess of expression * argument wrap2 list
       | RecordAccess of expression * name
       | RecordPtAccess of expression * name
-      | QualifiedAccess of fullType option * name
       | SizeOfExpr of expression
       | SizeOfType of fullType
       | Cast of fullType * expression
@@ -181,7 +178,6 @@ module Ast_c :
       | ParenExpr of expression
       | New of argument wrap2 list option * fullType * argument wrap2 list option
       | Delete of bool * expression
-      | TemplateInst of expression * argument wrap2 list
       | TupleExpr of argument wrap2 list
       | Defined of name
     and argument = (expression, weird_argument) Common.either
@@ -745,7 +741,6 @@ module Parser_c :
       | TPtrOp of Ast_c.info
       | TQualType of Ast_c.info
       | TQualExp of Ast_c.info
-      | TQualId of Ast_c.info
       | TInc of Ast_c.info
       | TDec of Ast_c.info
       | TAssign of Ast_c.assignOp
@@ -964,6 +959,7 @@ module Pretty_print_c :
       attr_arg : Ast_c.attr_arg printer;
       flow : Control_flow_c.node printer;
       name : Ast_c.name printer;
+      qualname : Ast_c.qualname printer;
     }
     val mk_pretty_printers :
       pr_elem:Ast_c.info printer ->
@@ -1224,6 +1220,7 @@ module Visitor_c :
       kcondes :
 	(Ast_c.c_plus_plus_constructor -> unit) * visitor_c -> Ast_c.c_plus_plus_constructor -> unit;
       kname : (Ast_c.name -> unit) * visitor_c -> Ast_c.name -> unit;
+      kqualname : (Ast_c.qualname -> unit) * visitor_c -> Ast_c.qualname -> unit;
       kini :
         (Ast_c.initialiser -> unit) * visitor_c -> Ast_c.initialiser -> unit;
       kfield : (Ast_c.field -> unit) * visitor_c -> Ast_c.field -> unit;
@@ -1327,6 +1324,7 @@ module Visitor_c :
       kdef_s : Ast_c.definition inout * visitor_c_s -> Ast_c.definition inout;
       kcondes_s: Ast_c.c_plus_plus_constructor inout * visitor_c_s -> Ast_c.c_plus_plus_constructor inout;
       kname_s : Ast_c.name inout * visitor_c_s -> Ast_c.name inout;
+      kqualname_s : Ast_c.qualname inout * visitor_c_s -> Ast_c.qualname inout;
       kini_s :
         Ast_c.initialiser inout * visitor_c_s -> Ast_c.initialiser inout;
       kcppdirective_s :
@@ -2661,6 +2659,9 @@ module Ast_cocci :
     and base_ident =
       Ast_cocci.base_ident =
         Id of string mcode
+      | QualName of fullType option * string mcode (* :: *) * ident
+      | TempName of ident (* name *) * string mcode (* < *) * expression dots
+	    * string mcode (* > *)
       | MetaId of meta_name mcode * constraints * keep_binding * inherited
       | MetaFunc of meta_name mcode * constraints * keep_binding * inherited
       | MetaLocalFunc of meta_name mcode * constraints * keep_binding *
@@ -2689,7 +2690,6 @@ module Ast_cocci :
       | ArrayAccess of expression * string mcode * expression dots * string mcode
       | RecordAccess of expression * string mcode * ident
       | RecordPtAccess of expression * string mcode * ident
-      | QualifiedAccess of fullType option * string mcode * ident
       | Cast of string mcode * fullType * string mcode * expression
       | SizeOfExpr of string mcode * expression
       | SizeOfType of string mcode * string mcode * fullType * string mcode
@@ -2697,8 +2697,6 @@ module Ast_cocci :
       | DeleteArr of string mcode * string mcode * string mcode * expression
       | New of string mcode * arguments option * string mcode option * fullType * string mcode option *
 	    arguments option
-      | TemplateInst of expression (* name *) * string mcode (* < *) *
-            expression dots * string mcode (* > *)
       | TupleExpr of string mcode (* { *) * expression dots * string mcode (* } *)
       | TypeExp of fullType
       | Paren of string mcode * expression * string mcode
@@ -2856,10 +2854,7 @@ module Ast_cocci :
       | TypeOfExpr of string mcode * string mcode * expression * string mcode
       | TypeOfType of string mcode * string mcode * fullType * string mcode
       | TypeName of ident
-      | QualifiedType of fullType option * string mcode * ident
       | AutoType of string mcode (* auto *) (* c++ >= 11 *)
-      | TemplateType of fullType (* name *) * string mcode (* < *) *
-            expression dots * string mcode (* > *)
       | MetaType of meta_name mcode * constraints * keep_binding * inherited
     and fullType = base_fullType wrap
     and typeC = base_typeC wrap
@@ -3336,16 +3331,6 @@ module Ast_cocci :
       'a -> meta_name list -> meta_name list -> 'a wrap
     val make_mcode : 'a -> 'a mcode
     val equal_pos : fixpos -> fixpos -> bool
-    val string_of_arithOp : arithOp -> string
-    val string_of_logicalOp : logicalOp -> string
-    val string_of_assignOp : assignOp -> string
-    val string_of_binaryOp : binaryOp -> string
-    val string_of_sign : sign -> string
-    val string_of_baseType : baseType -> string
-    val string_of_const_vol : const_vol -> string
-    val string_of_structUnion : structUnion -> string
-    val string_of_typeC : typeC -> string
-    val string_of_fullType : fullType -> string
     val typeC_of_fullType_opt : fullType -> typeC option
     val ident_of_expression_opt : expression -> ident option
     type 'a transformer =
@@ -3359,7 +3344,7 @@ module Ast_cocci :
         option;
       enumName : (string mcode -> structUnion mcode option -> ident option -> 'a) option;
       structUnionName : (structUnion mcode -> ident option -> 'a) option;
-      typeName : (string mcode -> 'a) option;
+      typeName : (ident -> 'a) option;
       metaType :
         (meta_name mcode -> constraints -> keep_binding -> inherited -> 'a)
         option;
@@ -3368,7 +3353,6 @@ module Ast_cocci :
     val fullType_map : base_typeC transformer -> fullType -> fullType
     val fullType_fold : ('a -> 'a) transformer -> fullType -> 'a -> 'a
     val fullType_iter : unit transformer -> fullType -> unit
-    val meta_names_of_fullType : fullType -> meta_name list
     val string_of_expression : expression -> string option
     type ('a, 'b) cstr_transformer =
       ('a, 'b) Ast_cocci.cstr_transformer = {
@@ -3468,6 +3452,9 @@ module Ast0_cocci :
     and base_ident =
       Ast0_cocci.base_ident =
         Id of string mcode
+      | QualName of typeC option * string mcode (* :: *) * ident
+      | TempName of ident (* name *) * string mcode (* < *) * expression dots
+	    * string mcode (* > *)
       | MetaId of Ast_cocci.meta_name mcode * constraints * Ast_cocci.seed *
           pure
       | MetaFunc of Ast_cocci.meta_name mcode * constraints * pure
@@ -3499,7 +3486,6 @@ module Ast0_cocci :
       | ArrayAccess of expression * string mcode * expression dots * string mcode
       | RecordAccess of expression * string mcode * ident
       | RecordPtAccess of expression * string mcode * ident
-      | QualifiedAccess of typeC option * string mcode * ident
       | Cast of string mcode * typeC * string mcode * expression
       | SizeOfExpr of string mcode * expression
       | SizeOfType of string mcode * string mcode * typeC * string mcode
@@ -3507,8 +3493,6 @@ module Ast0_cocci :
       | DeleteArr of string mcode * string mcode * string mcode * expression
       | New of string mcode * arguments option * string mcode option * typeC * string mcode option *
 	    arguments option
-      | TemplateInst of expression (* name *) * string mcode (* < *) *
-            expression dots * string mcode (* > *)
       | TupleExpr of string mcode (* { *) * expression dots * string mcode (* } *)
       | TypeExp of typeC
       | Constructor of string mcode * typeC * string mcode * initialiser
@@ -3582,10 +3566,7 @@ module Ast0_cocci :
       | TypeOfExpr of string mcode * string mcode * expression * string mcode
       | TypeOfType of string mcode * string mcode * typeC * string mcode
       | TypeName of ident
-      | QualifiedType of typeC option * string mcode * ident
       | AutoType of string mcode (* auto *) (* c++ >= 11 *)
-      | TemplateType of typeC (* name *) * string mcode (* < *) *
-            expression dots * string mcode (* > *)
       | MetaType of Ast_cocci.meta_name mcode * constraints * pure
       | AsType of typeC * typeC
       | DisjType of string mcode * typeC list * string mcode list *
@@ -3999,8 +3980,6 @@ module Ast0_cocci :
     val meta_pos_constraint_names : anything -> Ast_cocci.meta_name list
     val lub_pure : pure -> pure -> pure
     val rule_name : string ref
-    val string_of_assignOp : assignOp -> string
-    val string_of_binaryOp : binaryOp -> string
     val is_unknown_type : typeC -> bool
   end
 module Dumper : sig val dump : 'a -> string end
@@ -4026,6 +4005,7 @@ type param_type =
   | BinaryOp of Ast_c.binaryOp
   | PragmaInfo of Ast_c.info
   | Str of string
+  | Name of Ast_c.name
   | Type of Ast_c.fullType
   | Init of Ast_c.initialiser
   | InitList of Ast_c.initialiser Ast_c.wrap2 list

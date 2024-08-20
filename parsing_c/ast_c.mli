@@ -438,6 +438,7 @@ val fakeInfo : befaft -> info
 val fakeBeforeInfo : unit -> info
 val fakeAfterInfo : unit -> info
 val fakeAfterInfoNoPos : unit -> info
+val string2name : string -> name
 val noii : 'a list
 val noattr : 'a list
 val noi_content : (Common.filename * program) option

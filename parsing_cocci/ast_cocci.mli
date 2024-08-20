@@ -936,6 +936,11 @@ val make_mcode : 'a -> 'a mcode
 
 val equal_pos : fixpos -> fixpos -> bool
 
+val string_of_structUnion : structUnion -> string
+
+val string_of_arithOp : arithOp -> string
+val string_of_logicalOp : logicalOp -> string
+
 val typeC_of_fullType_opt : fullType -> typeC option
 (**
  * [typeC_of_fullType_opt ty] returns [Some ty'] iff [ty] is of the form

@@ -21,7 +21,7 @@ let error x s =
   failwith
     (Printf.sprintf "unparse_hrule: line: %d, %s" (Ast.get_line x) s)
 
-let names = ref ([] : (string * int ref) list)
+let names = ref []
 
 let started_files = ref ([] : (string * bool) list)
 let typedefs = ref ([] : (string * string list ref) list)
@@ -61,7 +61,7 @@ let print_check_rule pr function_name function_name_count header_req =
   else pr (Printf.sprintf "@same_%s@\n" function_name_count));
   pr "position p;\n";
   pr "@@\n\n";
-  pr function_name; pr "@p(...) { ... }\n\n"
+  pr (Pretty_print_c.string_of_name function_name); pr "@p(...) { ... }\n\n"
 
 (* ----------------------------------------------------------------------- *)
 (* get parameters of the matched function *)
@@ -357,8 +357,8 @@ let print_one_type pr env ty =
 	      ~pr_space:(function _ -> pr " ")
 	      ty
         | _ -> failwith "impossible"
-      with Not_found -> pr (Ast_cocci.string_of_fullType ty))
-  | _ -> pr (Ast_cocci.string_of_fullType ty)
+      with Not_found -> pr (Pretty_print_cocci.fullType_to_string ty))
+  | _ -> pr (Pretty_print_cocci.fullType_to_string ty)
 
 let print_types pr env = function
     None -> ()
@@ -536,11 +536,11 @@ let pp_rule local_metas ast env srcfile =
       let cell = List.assoc function_name !names in
       let ct = !cell in
       cell := ct + 1;
-      function_name ^ (string_of_int ct)
+      (Pretty_print_c.string_of_name function_name) ^ (string_of_int ct)
     with Not_found ->
       let cell = ref 1 in
       names := (function_name,cell) :: !names;
-      function_name in
+      Pretty_print_c.string_of_name function_name in
   let outfile = outdir ^ "/" ^
     (if !Flag.hrule_per_file
     then Filename.chop_extension (Filename.basename srcfile)

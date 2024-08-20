@@ -57,6 +57,7 @@ type param_type =
   | BinaryOp of Ast_c.binaryOp
   | PragmaInfo of Ast_c.info
   | Str of string
+  | Name of Ast_c.name
   | Type of Ast_c.fullType
   | Init of Ast_c.initialiser
   | InitList of Ast_c.initialiser Ast_c.wrap2 list
@@ -160,7 +161,8 @@ let parse_failure str s f =
   try f s
   with e -> Printf.eprintf "failed to parse %s %s\n" str s; raise e
 
-let make_ident s = Ast_c.MetaIdVal(s)
+let make_ident s = Ast_c.MetaIdVal(Ast_c.string2name s)
+
 let make_expr s =
   parse_failure "expression" s
     (function s ->

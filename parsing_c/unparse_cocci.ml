@@ -270,43 +270,46 @@ let print_disj_list fn l sep =
 
 let rec ident i =
   match Ast.unwrap i with
-      Ast.Id(name) -> mcode print_string name
-    | Ast.MetaId(name,_,_,_) ->
-	handle_metavar name (function
-			       | (Ast_c.MetaIdVal id) -> print_text id
-			       | _ -> error name i "identifier value expected"
-			    )
-    | Ast.MetaFunc(name,_,_,_) ->
-	handle_metavar name (function
-			       | (Ast_c.MetaFuncVal id) -> print_text id
-			       | _ ->
-				   error name i "function name value expected"
-			    )
-    | Ast.MetaLocalFunc(name,_,_,_) ->
-	handle_metavar name (function
-			       | (Ast_c.MetaLocalFuncVal id) -> print_text id
-			       | _ ->
-				   error name i
-				     "local function name value expected"
-			    )
+    Ast.Id(name) -> mcode print_string name
+  | Ast.QualName(qual,colons,name) ->
+      print_option fullType qual; mcode print_string colons; ident name
+  | Ast.TempName(tn,lb,args,rb) ->
+      ident tn; print_text " ";
+      mcode print_string_box lb;
+      dots (function _ -> ()) expression args;
+      close_box(); mcode print_string rb
+  | Ast.MetaId(name,_,_,_) ->
+      handle_metavar name
+	(function
+	  | (Ast_c.MetaIdVal id) -> pretty_print_c.Pretty_print_c.name id;
+	  | _ -> error name i "identifier value expected")
+  | Ast.MetaFunc(name,_,_,_) ->
+      handle_metavar name
+	(function
+	  | (Ast_c.MetaFuncVal id) -> pretty_print_c.Pretty_print_c.name id;
+	  | _ -> error name i "function name value expected")
+  | Ast.MetaLocalFunc(name,_,_,_) ->
+      handle_metavar name
+	(function
+	  | (Ast_c.MetaLocalFuncVal id) -> pretty_print_c.Pretty_print_c.name id;
+	  | _ -> error name i "local function name value expected")
 
-    | Ast.AsIdent(id,asid) -> ident id
+  | Ast.AsIdent(id,asid) -> ident id
 
-    | Ast.DisjId(id_list) ->
-	if generating
-	then print_disj_list ident id_list "|"
-	else raise CantBeInPlus
-    | Ast.ConjId(id_list) ->
-	if generating
-	then print_disj_list ident id_list "&"
-	else raise CantBeInPlus
-    | Ast.OptIdent(_) -> raise CantBeInPlus in
-
+  | Ast.DisjId(id_list) ->
+      if generating
+      then print_disj_list ident id_list "|"
+      else raise CantBeInPlus
+  | Ast.ConjId(id_list) ->
+      if generating
+      then print_disj_list ident id_list "&"
+      else raise CantBeInPlus
+  | Ast.OptIdent(_) -> raise CantBeInPlus
 
 (* --------------------------------------------------------------------- *)
 (* Expression *)
 
-let rec expression e =
+and expression e =
   let top = 0 in
   let assign = 1 in
   let cond = 2 in
@@ -505,8 +508,6 @@ let rec expression e =
       loop exp postfix; mcode print_string pt; ident field
   | Ast.RecordPtAccess(exp,ar,field) ->
       loop exp postfix; mcode print_string ar; ident field
-  | Ast.QualifiedAccess(ty,coloncolon,field) ->
-     Common.do_option fullType ty; mcode print_string coloncolon; ident field 
   | Ast.Cast(lp,ty,rp,exp) ->
       mcode print_string_box lp; fullType ty; close_box();
       mcode print_string rp; loop exp cast
@@ -527,10 +528,6 @@ let rec expression e =
       fullType ty;
       print_option (function e -> mcode print_string e) rp_opt;
       print_option print_args args_opt;
-  | Ast.TemplateInst(tn,lp,args,rp) ->
-      loop tn postfix; mcode (print_string_with_hint StartBox) lp;
-      dots (function _ -> ()) arg_expression args;
-      mcode (print_string_with_hint EndBox) rp
   | Ast.TupleExpr(lb,args,rb) ->
       mcode print_string lb;
       dots (function _ -> ()) arg_expression args;
@@ -825,14 +822,7 @@ and typeC endattrs ty =
       mcode print_string typeof;
       mcode print_string_box lp; fullType ty; close_box();
       mcode print_string rp
-  | Ast.QualifiedType(ty,coloncolon,name) ->
-      print_option fullType ty; mcode print_string coloncolon;
-      ident name 
-  | Ast.TypeName(name)-> mcode print_string name
-  | Ast.TemplateType(tn,lp,args,rp) ->
-      fullType tn; mcode (print_string_with_hint StartBox) lp;
-      dots (function _ -> ()) arg_expression args;
-      mcode (print_string_with_hint EndBox) rp
+  | Ast.TypeName(name)-> ident name
   | Ast.AutoType(auto) -> mcode print_string auto
   | Ast.MetaType(name,_,_,_) ->
       handle_metavar name  (function
@@ -840,7 +830,7 @@ and typeC endattrs ty =
             pretty_print_c.Pretty_print_c.ty ty
         | _ -> error name ty "type value expected")
 
-and baseType ty = print_string (Ast.string_of_baseType ty ^ " ")
+and baseType ty = print_string (Pretty_print_cocci.baseType_to_string ty ^ " ")
 
 and enum_base (td, ty) =
   mcode print_string td;

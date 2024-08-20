@@ -426,7 +426,7 @@ let retrieve_script_variables mv =
     let mx = !coccinelle_module in
     let v = Py.Module.get mx py in
     if Py.String.check v then
-      Ast_c.MetaIdVal(Py.String.to_string v)
+      Ast_c.MetaIdVal(Ast_c.string2name (Py.String.to_string v))
     else
       !pyunwrap_ast v in
   List.map unwrap mv
