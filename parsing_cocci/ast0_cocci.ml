@@ -5,7 +5,6 @@
  *)
 
 module Ast = Ast_cocci
-module U = Pretty_print_cocci
 
 (* --------------------------------------------------------------------- *)
 (* Modified code *)

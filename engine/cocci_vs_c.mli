@@ -98,6 +98,8 @@ module type PARAM =
 
     val distrf_e :
       (Ast_cocci.meta_name Ast_cocci.mcode, Ast_c.expression) matcher
+    val distrf_name :
+      (Ast_cocci.meta_name Ast_cocci.mcode, Ast_c.name) matcher
     val distrf_assignOp :
       (Ast_cocci.meta_name Ast_cocci.mcode, Ast_c.assignOp) matcher
     val distrf_binaryOp :

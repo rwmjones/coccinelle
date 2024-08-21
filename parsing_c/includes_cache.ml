@@ -103,7 +103,7 @@ let print_dependency_graph _ =
 (*****************************************************************************)
 
 type cache_exp =
-  | CacheField of Ast_c.qualname (* Name of the struct/union it is defined in *)
+  | CacheField of Ast_c.name (* Name of the struct/union it is defined in *)
   | CacheEnumConst
   | CacheVarFunc
   | CacheTypedef
@@ -113,7 +113,7 @@ type cache_return =
   | RetVarOrFunc of string * Ast_c.exp_type
   | RetEnumConstant of string * Ast_c.fullType
   | RetTypeDef   of string * Ast_c.fullType
-  | RetStructUnionNameDef of Ast_c.qualname * (Ast_c.structUnion * Ast_c.structType)
+  | RetStructUnionNameDef of Ast_c.name * (Ast_c.structUnion * Ast_c.structType)
                           Ast_c.wrap
 
 (* Map name to list of files it is defined in *)
@@ -137,7 +137,7 @@ let cache_name_visitor file =
           do_option
             (fun (n,_) ->
               add_to_name_cache (Ast_c.str_of_name n)
-                (file, CacheField(Lib_parsing_c.al_qualname sname)))
+                (file, CacheField(Lib_parsing_c.al_name sname)))
       | Ast_c.BitField (name, _, _, _) ->
           name +>
           do_option
@@ -229,7 +229,7 @@ let get_type_visitor file l =
                            let ii = Ast_c.get_ii_typeC_take_care typ in
                            let ii' = Lib.al_ii ii in
                            add_to_ret
-                             (RetStructUnionNameDef (Lib_parsing_c.al_qualname s, ((su, def'),ii')))
+                             (RetStructUnionNameDef (Lib_parsing_c.al_name s, ((su, def'),ii')))
                        | None -> k p)
                    | Ast_c.EnumDef(sopt, base, def) ->
                        get_enum_constants sopt base def

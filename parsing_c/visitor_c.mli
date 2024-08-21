@@ -13,7 +13,6 @@ type visitor_c = {
   kdef       : (definition  -> unit)  * visitor_c -> definition  -> unit;
   kcondes    : (c_plus_plus_constructor -> unit) * visitor_c -> c_plus_plus_constructor -> unit;
   kname      : (name  -> unit)        * visitor_c -> name        -> unit;
-  kqualname  : (qualname  -> unit)    * visitor_c -> qualname    -> unit;
 
   kini       : (initialiser -> unit)  * visitor_c -> initialiser -> unit;
   kfield     : (field -> unit)        * visitor_c -> field       -> unit;
@@ -52,7 +51,6 @@ val vk_ini_list  : visitor_c -> initialiser wrap2 list -> unit
 val vk_inis_splitted :
     visitor_c -> (initialiser, il) Common.either list -> unit
 val vk_name      : visitor_c -> name -> unit
-val vk_qualname  : visitor_c -> qualname -> unit
 val vk_def       : visitor_c -> definition  -> unit
 val vk_node      : visitor_c -> Control_flow_c.node -> unit
 val vk_string_fragment : visitor_c -> string_fragment -> unit
@@ -111,7 +109,6 @@ type visitor_c_s = {
   kdef_s       : definition     inout * visitor_c_s -> definition     inout;
   kcondes_s    : c_plus_plus_constructor inout * visitor_c_s -> c_plus_plus_constructor inout;
   kname_s      : name           inout * visitor_c_s -> name           inout;
-  kqualname_s  : qualname       inout * visitor_c_s -> qualname       inout;
 
   kini_s       : initialiser    inout * visitor_c_s -> initialiser    inout;
 
@@ -156,7 +153,6 @@ val vk_inis_splitted_s :
 
 val vk_def_s : visitor_c_s -> definition -> definition
 val vk_name_s : visitor_c_s -> name -> name
-val vk_qualname_s : visitor_c_s -> qualname -> qualname
 val vk_toplevel_s : visitor_c_s -> toplevel -> toplevel
 val vk_string_fragment_s : visitor_c_s -> string_fragment -> string_fragment
 val vk_string_fragments_s :
