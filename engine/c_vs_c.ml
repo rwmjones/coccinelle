@@ -117,8 +117,8 @@ and typeC tya tyb =
         return (StructUnionName (sua, sa), iix)
 
   | TypeName (namea, opta), TypeName (nameb, optb) ->
-      let sa = Lib_parsing_c.al_qualname namea in
-      let sb = Lib_parsing_c.al_qualname nameb in
+      let sa = Lib_parsing_c.al_name namea in
+      let sb = Lib_parsing_c.al_name nameb in
 
       (* assert compatible opta optb ? *)
       (*option fullType opta optb*)

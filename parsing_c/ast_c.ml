@@ -146,8 +146,8 @@ and 'a wrap3 = 'a * il (* * evotype*)
  *)
 and name =
    | RegularName of string wrap
-   | QualName of fullType option * name 
-   | TempName of qualname * argument wrap2 (* , *) list
+   | QualName of (fullType option * name) wrap
+   | TempName of (name * argument wrap2 (* , *) list) wrap
    | Operator of bool wrap
    | CppConcatenatedName of (string wrap) wrap2 (* the ## separators *) list
    (* normally only used inside list of things, as in parameters or arguments
@@ -194,13 +194,13 @@ and fullType = typeQualifier * attribute list * typeC
   | FunctionType    of functionType
 
   | EnumDef         of fullType * fullType (*enum_base*) option * enumType
-  | StructUnion     of structUnion * qualname option * info option (* C++, final *) *
+  | StructUnion     of structUnion * name option * info option (* C++, final *) *
 	base_class wrap2 list (* C++ *) * structType (* new scope *)
 
   | EnumName        of structUnion option * string option
-  | StructUnionName of structUnion * qualname
+  | StructUnionName of structUnion * name
 
-  | TypeName   of qualname * fullType option (* semantic: filled later *)
+  | TypeName   of name * fullType option (* semantic: filled later *)
 
   | FieldType of fullType * name * constExpression option
 
@@ -338,7 +338,7 @@ and expression = (expressionbis * exp_info ref (* semantic: *)) wrap3
   (* Ident can be a enumeration constant, a simple variable, a name of a func.
    * With cppext, Ident can also be the name of a macro. Sparse says
    * "an identifier with a meaning is a symbol" *)
-  | Ident          of qualname (* todo? more semantic info such as LocalFunc *)
+  | Ident          of name (* todo? more semantic info such as LocalFunc *)
 
   | Constant       of constant
   | StringConstant of string_fragment list * string (*src string*) * isWchar
@@ -1459,6 +1459,8 @@ let s_of_attr attr =
 (* ------------------------------------------------------------------------- *)
 let rec str_of_name = function
     RegularName (s,ii) -> s
+  | QualName((ty,name),ii) -> "...::"^(str_of_name name)
+  | TempName((qualname,args),ii) -> str_of_name qualname ^ "<...>"
   | Operator(space_needed,ii) ->
       "operator" ^ (if space_needed then " " else "") ^
       (String.concat "" (List.map str_of_info (List.tl ii)))
@@ -1469,12 +1471,6 @@ let rec str_of_name = function
       s ^ "(" ^
         (xs +> List.map (fun ((x,iix), iicomma) -> x) +> String.concat ",") ^
         ")"
-
-let rec shortstr_of_qualname qualname =
-  match unwrap qualname with
-    Id(name) -> str_of_name name
-  | QualName(ty,name) -> "...::"^(str_of_name name)
-  | TempName(qualname,args) -> shortstr_of_qualname qualname ^ "<...>"
 
 let rec get_s_and_ii_of_name name =
   match name with
@@ -1491,10 +1487,6 @@ let rec get_s_and_ii_of_name name =
           s, iis
       )
 
-let get_s_and_info_of_name name =
-  let (s,ii) = get_s_and_ii_of_name name in
-  s, List.hd ii
-
 let info_of_name name =
   let (s,ii) = get_s_and_ii_of_name name in
   List.hd ii
@@ -1503,19 +1495,9 @@ let ii_of_name name =
   let (s,ii) = get_s_and_ii_of_name name in
   ii
 
-let ii_of_qualname (name,ii) =
-  match name with
-    Id name -> ii_of_name name
-  | _ -> ii
-
-let file_of_qualname (name,ii) =
-  match name with
-    Id name -> file_of_info (List.hd (ii_of_name name))
-  | _ -> file_of_info (List.hd ii)
-
 let get_local_ii_of_tybis_inlining_ii_of_name ty =
   match ty with
-  | TypeName (name, _typ), [] -> ii_of_qualname name
+  | TypeName (name, _typ), [] -> ii_of_name name
   | _, ii -> ii
 
 (* the following is used to obtain the argument to LocalVar *)

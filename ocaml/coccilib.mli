@@ -48,16 +48,12 @@ module Ast_c :
     and name =
       Ast_c.name =
         RegularName of string wrap
+      | QualName of (fullType option * name) wrap
+      | TempName of (name * argument wrap2 (* , *) list) wrap
       | Operator of bool wrap
       | CppConcatenatedName of string wrap wrap2 list
       | CppVariadicName of string wrap
       | CppIdentBuilder of string wrap * string wrap wrap2 list
-    and qualname = qualnamebis wrap
-    and qualnamebis =
-	Ast_c.qualnamebis =
-      | Id of name
-      | QualName of fullType option * name 
-      | TempName of qualname * argument wrap2 (* , *) list
     and fullType = typeQualifier * attribute list * typeC
     and typeC = typeCbis wrap
     and typeCbis =
@@ -69,11 +65,11 @@ module Ast_c :
       | Decimal of constExpression * constExpression option
       | FunctionType of functionType
       | EnumDef of fullType * fullType option * enumType
-      | StructUnion of structUnion * qualname option * info option (* C++, final *) *
+      | StructUnion of structUnion * name option * info option (* C++, final *) *
 	    base_class wrap2 list (* C++ *) * structType (* new scope *)
       | EnumName of structUnion option * string option
-      | StructUnionName of structUnion * qualname
-      | TypeName of qualname * fullType option
+      | StructUnionName of structUnion * name
+      | TypeName of name * fullType option
       | FieldType of fullType * name * constExpression option
       | ParenType of fullType
       | TypeOfExpr of expression
@@ -156,7 +152,7 @@ module Ast_c :
     and test = Ast_c.test = Test | NotTest
     and expressionbis =
       Ast_c.expressionbis =
-        Ident of qualname
+        Ident of name
       | Constant of constant
       | StringConstant of string_fragment list * string * isWchar
       | FunCall of expression * argument wrap2 list
@@ -631,10 +627,7 @@ module Ast_c :
     val fieldname_of_fieldkind : fieldkind -> name option
     val s_of_attr : (attributebis * info list) list -> string
     val str_of_name : name -> string
-    val get_s_and_ii_of_name : name -> string * il
-    val get_s_and_info_of_name : name -> string * info
     val info_of_name : name -> info
-    val ii_of_name : name -> il
     val info_of_type : 'a * attribute list * (typeCbis * il) -> parse_info option
     val name_of_parameter : parameterType -> string option
     val put_annot_info :
@@ -959,7 +952,6 @@ module Pretty_print_c :
       attr_arg : Ast_c.attr_arg printer;
       flow : Control_flow_c.node printer;
       name : Ast_c.name printer;
-      qualname : Ast_c.qualname printer;
     }
     val mk_pretty_printers :
       pr_elem:Ast_c.info printer ->
@@ -1220,7 +1212,6 @@ module Visitor_c :
       kcondes :
 	(Ast_c.c_plus_plus_constructor -> unit) * visitor_c -> Ast_c.c_plus_plus_constructor -> unit;
       kname : (Ast_c.name -> unit) * visitor_c -> Ast_c.name -> unit;
-      kqualname : (Ast_c.qualname -> unit) * visitor_c -> Ast_c.qualname -> unit;
       kini :
         (Ast_c.initialiser -> unit) * visitor_c -> Ast_c.initialiser -> unit;
       kfield : (Ast_c.field -> unit) * visitor_c -> Ast_c.field -> unit;
@@ -1324,7 +1315,6 @@ module Visitor_c :
       kdef_s : Ast_c.definition inout * visitor_c_s -> Ast_c.definition inout;
       kcondes_s: Ast_c.c_plus_plus_constructor inout * visitor_c_s -> Ast_c.c_plus_plus_constructor inout;
       kname_s : Ast_c.name inout * visitor_c_s -> Ast_c.name inout;
-      kqualname_s : Ast_c.qualname inout * visitor_c_s -> Ast_c.qualname inout;
       kini_s :
         Ast_c.initialiser inout * visitor_c_s -> Ast_c.initialiser inout;
       kcppdirective_s :

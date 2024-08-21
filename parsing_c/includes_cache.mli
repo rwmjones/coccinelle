@@ -17,7 +17,7 @@ val print_dependency_graph : unit -> unit
 (*****************************************************************************)
 
 type cache_exp =
-  | CacheField of Ast_c.qualname (* Name of the struct/union it is defined in *)
+  | CacheField of Ast_c.name (* Name of the struct/union it is defined in *)
   | CacheEnumConst
   | CacheVarFunc
   | CacheTypedef
@@ -26,7 +26,7 @@ type cache_return =
   | RetVarOrFunc of string * Ast_c.exp_type
   | RetEnumConstant of string * Ast_c.fullType
   | RetTypeDef   of string * Ast_c.fullType
-  | RetStructUnionNameDef of Ast_c.qualname * (Ast_c.structUnion * Ast_c.structType)
+  | RetStructUnionNameDef of Ast_c.name * (Ast_c.structUnion * Ast_c.structType)
                           Ast_c.wrap
 
 val extract_names : Common.filename -> Ast_c.program -> unit

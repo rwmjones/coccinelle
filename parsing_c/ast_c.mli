@@ -20,15 +20,12 @@ and 'a wrap2 = 'a * il
 and 'a wrap3 = 'a * il
 and name =
     RegularName of string wrap
+  | QualName of (fullType option * name) wrap
+  | TempName of (name * argument wrap2 (* , *) list) wrap
   | Operator of bool wrap
   | CppConcatenatedName of string wrap wrap2 list
   | CppVariadicName of string wrap
   | CppIdentBuilder of string wrap * string wrap wrap2 list
-and qualname = qualnamebis wrap
-and qualnamebis =
-   | Id of name
-   | QualName of fullType option * name 
-   | TempName of qualname * argument wrap2 (* , *) list
 and fullType = typeQualifier * attribute list * typeC
 and typeC = typeCbis wrap
 and typeCbis =
@@ -39,11 +36,11 @@ and typeCbis =
   | Decimal of constExpression * constExpression option
   | FunctionType of functionType
   | EnumDef of fullType * fullType option * enumType
-  | StructUnion of structUnion * qualname option * info option (* C++, final *) *
+  | StructUnion of structUnion * name option * info option (* C++, final *) *
 	base_class wrap2 list (* C++ *) * structType (* new scope *)
   | EnumName of structUnion option * string option
-  | StructUnionName of structUnion * qualname
-  | TypeName of qualname * fullType option
+  | StructUnionName of structUnion * name
+  | TypeName of name * fullType option
   | FieldType of fullType * name * constExpression option
   | ParenType of fullType
   | TypeOfExpr of expression
@@ -110,7 +107,7 @@ and local =
   | NotLocalVar
 and test = Test | NotTest
 and expressionbis =
-    Ident of qualname
+    Ident of name
   | Constant of constant
   | StringConstant of string_fragment list * string * isWchar
   | FunCall of expression * argument wrap2 list
@@ -509,13 +506,7 @@ val s_of_inc_file_bis : inc_file -> string
 val fieldname_of_fieldkind : fieldkind -> name option
 val s_of_attr : (attributebis * info list) list -> string
 val str_of_name : name -> string
-val shortstr_of_qualname : qualname -> string
-val get_s_and_ii_of_name : name -> string * il
-val get_s_and_info_of_name : name -> string * info
 val info_of_name : name -> info
-val ii_of_name : name -> il
-val ii_of_qualname : qualname -> il
-val file_of_qualname : qualname -> string
 val info_of_type : 'a * attribute list * (typeCbis * il) -> parse_info option
 val name_of_parameter : parameterType -> string option
 val put_annot_info :

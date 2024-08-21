@@ -245,7 +245,6 @@ type visitor_c =
    kdef:       (definition  -> unit) * visitor_c -> definition  -> unit;
    kcondes:    (c_plus_plus_constructor -> unit) * visitor_c -> c_plus_plus_constructor -> unit;
    kname     : (name -> unit)        * visitor_c -> name       -> unit;
-   kqualname : (qualname -> unit)    * visitor_c -> qualname   -> unit;
 
    kini:       (initialiser  -> unit) * visitor_c -> initialiser  -> unit;
    kfield: (field -> unit) * visitor_c -> field -> unit;
@@ -279,7 +278,6 @@ let default_visitor_c =
     kcondes         = (fun (k,_) d  -> k d);
     kini            = (fun (k,_) ie  -> k ie);
     kname           = (fun (k,_) x -> k x);
-    kqualname       = (fun (k,_) x -> k x);
     kfragment       = (fun (k,_) f  -> k f);
     kformat         = (fun (k,_) f  -> k f);
     kinfo           = (fun (k,_) ii  -> k ii);
@@ -304,7 +302,7 @@ let rec vk_expr = fun bigf expr ->
   and k ((e,_typ), ii) =
     iif ii;
     match e with
-    | Ident (name) -> vk_qualname bigf name
+    | Ident (name) -> vk_name bigf name
     | Constant (c) -> ()
     | StringConstant(s,os,w) -> vk_string_fragments bigf s
     | FunCall  (e, es)         ->
@@ -369,6 +367,14 @@ and vk_name = fun bigf ident ->
   and k id =
     match id with
     | RegularName (s, ii) -> iif ii
+    | QualName((ty,name),ii) ->
+        do_option (vk_type bigf) ty;
+        vk_name bigf name;
+	iif ii
+    | TempName((name,args),ii) ->
+	vk_name bigf name;
+	vk_argument_list bigf args;
+	iif ii
     | Operator(space_needed,ii) -> iif ii
     | CppConcatenatedName xs ->
         xs +> List.iter (fun ((x,ii1), ii2) ->
@@ -384,23 +390,6 @@ and vk_name = fun bigf ident ->
         )
   in
   namef ident
-
-and vk_qualname = fun bigf ident ->
-  let iif ii = vk_ii bigf ii in
-
-  let rec qualnamef x = bigf.kqualname (k,bigf) x
-  and k id =
-    let (unwrap_id, ii) = id in
-    iif ii;
-    match unwrap_id with
-      Id(name) -> vk_name bigf name
-    | QualName(ty,name) ->
-        do_option (vk_type bigf) ty;
-        vk_name bigf name
-    | TempName(qualname,args) ->
-	vk_qualname bigf qualname;
-	vk_argument_list bigf args in
-  qualnamef ident
 
 (* ------------------------------------------------------------------------ *)
 
@@ -539,17 +528,17 @@ and vk_type = fun bigf t ->
 	vk_enum_fields bigf enumt
 
     | StructUnion (sopt, su, optfinal, base_classes, fields) ->
-	do_option (vk_qualname bigf) su;
+	do_option (vk_name bigf) su;
 	do_option (vk_info bigf) optfinal;
 	vk_base_class_list bigf base_classes;
         vk_struct_fields bigf fields
 
-    | StructUnionName (s, name) -> vk_qualname bigf name
+    | StructUnionName (s, name) -> vk_name bigf name
     | EnumName  (s,structUnion) -> ()
 
     (* don't go in _typ *)
     | TypeName (name,_typ) ->
-        vk_qualname bigf name
+        vk_name bigf name
     | FieldType (t, _, _) -> typef t
 
     | ParenType t -> typef t
@@ -1302,7 +1291,6 @@ type visitor_c_s = {
   kdef_s:  (definition   inout * visitor_c_s) -> definition  inout;
   kcondes_s: (c_plus_plus_constructor inout * visitor_c_s) -> c_plus_plus_constructor inout;
   kname_s: (name         inout * visitor_c_s) -> name        inout;
-  kqualname_s: (qualname inout * visitor_c_s) -> qualname    inout;
 
   kini_s:  (initialiser  inout * visitor_c_s) -> initialiser inout;
 
@@ -1331,7 +1319,6 @@ let default_visitor_c_s =
     kdef_s       = (fun (k,_) d  -> k d);
     kcondes_s    = (fun (k,_) d  -> k d);
     kname_s      = (fun (k,_) x ->  k x);
-    kqualname_s  = (fun (k,_) x ->  k x);
     kini_s       = (fun (k,_) d  -> k d);
     ktoplevel_s  = (fun (k,_) p  -> k p);
     knode_s      = (fun (k,_) n  -> k n);
@@ -1356,7 +1343,7 @@ let rec vk_expr_s = fun bigf expr ->
     let typ' = typ in
     let e' =
       match unwrap_e with
-      | Ident (name) -> Ident (vk_qualname_s bigf name)
+      | Ident (name) -> Ident (vk_name_s bigf name)
       | Constant (c) -> Constant (c)
       |	StringConstant(s,os,w) ->
 	  StringConstant(s +> (List.map (vk_string_fragment_s bigf)),os,w)
@@ -1446,6 +1433,16 @@ and vk_name_s = fun bigf ident ->
   and k id =
     (match id with
     | RegularName (s,ii) -> RegularName (s, iif ii)
+    | QualName((ty,name),ii) ->
+        let ty = map_option (vk_type_s bigf) ty in
+        let name = vk_name_s bigf name in
+	QualName((ty,name),iif ii)
+    | TempName((name,args),ii) ->
+	let name = vk_name_s bigf name in
+	TempName((name,
+		 args +> List.map (fun (e,argii) ->
+                   vk_argument_s bigf e, iif argii)),
+		 iif ii)
     | Operator(space_needed,ii) -> Operator(space_needed,iif ii)
     | CppConcatenatedName xs ->
         CppConcatenatedName (xs +> List.map (fun ((x,ii1), ii2) ->
@@ -1459,25 +1456,6 @@ and vk_name_s = fun bigf ident ->
     )
   in
   namef ident
-
-and vk_qualname_s = fun bigf ident ->
-  let iif ii = vk_ii_s bigf ii in
-  let rec qualnamef x = bigf.kqualname_s (k,bigf) x
-  and k id =
-    let (unwrap_id, ii) = id in
-    (match unwrap_id with
-      Id(name) -> Id(vk_name_s bigf name)
-    | QualName(ty,name) ->
-        let ty = map_option (vk_type_s bigf) ty in
-        let name = vk_name_s bigf name in
-	QualName(ty,name)
-    | TempName(qualname,args) ->
-	let qualname = vk_qualname_s bigf qualname in
-	TempName(qualname,
-		 args +> List.map (fun (e,ii) ->
-                   vk_argument_s bigf e, iif ii))),
-    iif ii in
-  qualnamef ident
 
 (* ------------------------------------------------------------------------ *)
 
@@ -1665,16 +1643,16 @@ and vk_type_s = fun bigf t ->
 		   fmap (function baset -> baset) baset,
 		   vk_enum_fields_s bigf enumt)
       | StructUnion (sopt, su, optfinal, base_classes, fields) ->
-          StructUnion (sopt, map_option (vk_qualname_s bigf) su,
+          StructUnion (sopt, map_option (vk_name_s bigf) su,
 		       map_option (vk_info_s bigf) optfinal,
 		       vk_base_class_list_s bigf base_classes,
 		       vk_struct_fields_s bigf fields)
 
 
       | StructUnionName (s, name) ->
-	  StructUnionName (s, vk_qualname_s bigf name)
+	  StructUnionName (s, vk_name_s bigf name)
       | EnumName  (s, key) -> EnumName  (s, key)
-      | TypeName (name, typ) -> TypeName (vk_qualname_s bigf name, typ)
+      | TypeName (name, typ) -> TypeName (vk_name_s bigf name, typ)
       | FieldType (t, a, b) -> FieldType (typef t, a, b)
       | ParenType t -> ParenType (typef t)
       | TypeOfExpr e -> TypeOfExpr (vk_expr_s bigf e)

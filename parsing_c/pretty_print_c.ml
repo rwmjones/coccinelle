@@ -61,8 +61,7 @@ type pretty_printers = {
   attribute       : Ast_c.attribute printer;
   attr_arg        : Ast_c.attr_arg printer;
   flow            : Control_flow_c.node printer;
-  name            : Ast_c.name printer;
-  qualname        : Ast_c.qualname printer
+  name            : Ast_c.name printer
 }
 
 
@@ -115,7 +114,7 @@ let mk_pretty_printers
 
   let rec pp_expression = fun ((exp, typ), ii) ->
     (match exp, ii with
-    | Ident (ident),         []     -> pp_qualname ident
+    | Ident (ident),         []     -> pp_name ident
     (* only a MultiString can have multiple ii *)
     | Constant (MultiString _), is     ->
 	is +> Common.print_between pr_space pr_elem
@@ -275,6 +274,14 @@ let mk_pretty_printers
     | RegularName (s, ii) ->
         let (i1) = Common.tuple_of_list1 ii in
         pr_elem i1
+    | QualName((ty,name),ii) ->
+	let i1 = Common.tuple_of_list1 ii in
+	Common.do_option pp_type ty; pr_elem i1; pp_name name
+    | TempName((name,args),ii) ->
+	let (i1,i2) = Common.tuple_of_list2 ii in
+	pp_name name; pr_elem i1;
+	pp_arg_list args;
+	pr_elem i2
 
     | Operator(space_needed,op::ii) ->
 	pr_elem op;
@@ -299,18 +306,6 @@ let mk_pretty_printers
           iix +> List.iter pr_elem;
         );
         pr_elem icp
-
-and pp_qualname (qualname,ii) =
-  match qualname with
-    Id(name) -> pp_name name
-  | QualName(ty,name) ->
-      let i1 = Common.tuple_of_list1 ii in
-      Common.do_option pp_type ty; pr_elem i1; pp_name name
-  | TempName(qualname,args) ->
-      let (i1,i2) = Common.tuple_of_list2 ii in
-      pp_qualname qualname; pr_elem i1;
-      pp_arg_list args;
-      pr_elem i2
 
 and pp_string_fragment (e,ii) =
   match (e,ii) with
@@ -750,7 +745,7 @@ and pp_string_format (e,ii) =
           assert (noii = []);
           print_sto_qu
 	    (fun _ ->
-	      pp_qualname name;
+	      pp_name name;
               if !Flag_parsing_c.pretty_print_typedef_value
               then begin
 		pr_text "{*";
@@ -1788,7 +1783,6 @@ and pp_init (init, iinit) =
     format     = pp_string_format;
     flow       = pp_flow;
     name       = pp_name;
-    qualname   = pp_qualname;
   } in
   redo pr_elem
 
@@ -1850,7 +1844,6 @@ let pp_attribute_simple  = ppc.attribute
 let pp_attr_arg_simple   = ppc.attr_arg
 let pp_flow_simple       = ppc.flow
 let pp_name              = ppc.name
-let pp_qualname          = ppc.qualname
 
 
 let pp_elem_sp ~pr_elem ~pr_space =
@@ -1963,11 +1956,6 @@ let string_of_name = function
   | name ->
       Common.format_to_string (fun () ->
 	pp_name name)
-
-let string_of_qualname name =
-  Common.format_to_string (fun () ->
-    pp_qualname name
-  )
 
 let (debug_info_of_node:
        Control_flow_c.G.key -> Control_flow_c.cflow -> string) =
