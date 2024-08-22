@@ -173,3 +173,6 @@ val names_of_parameters_in_def : Ast_c.definitionbis -> string list
 val names_of_parameters_in_macro : (('a * 'b) * 'c) list -> 'a list
 val stmt_elems_of_sequencable :
   Ast_c.statement_sequencable list -> Ast_c.statement list
+val info_of_type : 'a * Ast_c.attribute list * (Ast_c.typeCbis * Ast_c.info list) ->
+  Ast_c.parse_info option
+val file_of_name : Ast_c.name -> Common.filename

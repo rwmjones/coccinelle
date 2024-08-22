@@ -439,7 +439,7 @@ let rec type_unfold_one_step ty env =
 	  then type_unfold_one_step t' env'
           else loop (s::seen) t' env
        with Not_found ->
-          let f = Ast_c.file_of_info (Ast_c.info_of_name name) in
+          let f = Lib_parsing_c.file_of_name name in
           get_type_from_includes_cache
             f s [IC.CacheTypedef]
             (fun () ->
@@ -544,7 +544,7 @@ let rec typedef_fix ty env =
 	      TypeName (name, Some fixed) +>
 	      Ast_c.rewrap_typeC ty
             with Not_found ->
-              let f = Ast_c.file_of_info (Ast_c.info_of_name name) in
+              let f = Lib_parsing_c.file_of_name name in
               get_type_from_includes_cache
                 f s [IC.CacheTypedef]
                 (fun () ->
@@ -882,7 +882,7 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
                     Type_c.noTypeHere
                 )
             | None ->
-                let f = Ast_c.file_of_info (Ast_c.info_of_name ident) in
+                let f = Lib_parsing_c.file_of_name ident in
                 get_type_from_includes_cache
                   f s [IC.CacheVarFunc]
                   (fun () ->
@@ -934,7 +934,7 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
                 | Some _ ->
                     make_info_def (type_of_s "int")
                 | None ->
-                    let f = Ast_c.file_of_info (Ast_c.info_of_name ident) in
+                    let f = Lib_parsing_c.file_of_name ident in
                     let failure_fn =
                       (fun () ->
                          if not (s =~ "[A-Z_]+") (* if macro then no warning *)
@@ -1071,7 +1071,7 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
                   )
               | _ ->
                 let s = Ast_c.str_of_name namefld in
-                let f = Ast_c.file_of_info (Ast_c.info_of_name namefld) in
+                let f = Lib_parsing_c.file_of_name namefld in
                 let ret_typ =
                   (match Ast_c.unwrap_typeC t with
                     Ast_c.StructUnionName(su, sname) ->
@@ -1331,13 +1331,13 @@ let rec visit_toplevel ~just_add_in_env ~depth elem =
 	      match (sto,local) with
 	      | (_,Ast_c.NotLocalDecl) -> Ast_c.NotLocalVar
 	      |	((Ast_c.Sto Ast_c.Static, _, _), Ast_c.LocalDecl) ->
-		  (match Ast_c.info_of_type t with
+		  (match Lib_parsing_c.info_of_type t with
 		    (* if there is no info about the type it must not be
 		       present, so we don't know what the variable is *)
 		    None -> Ast_c.NotLocalVar
 		  | Some ii -> Ast_c.StaticLocalVar ii)
 	      |	(_,Ast_c.LocalDecl) ->
-		  (match Ast_c.info_of_type t with
+		  (match Lib_parsing_c.info_of_type t with
 		    (* if there is no info about the type it must not be
 		       present, so we don't know what the variable is *)
 		    None -> Ast_c.NotLocalVar
@@ -1467,7 +1467,7 @@ let rec visit_toplevel ~just_add_in_env ~depth elem =
                     | Some name ->
                         let s = Ast_c.str_of_name name in
 		        let local =
-			  (match Ast_c.info_of_type t with
+			  (match Lib_parsing_c.info_of_type t with
 			    (* if there is no info about the type it must
 			       not be present, so we don't know what the
 			       variable is *)

@@ -580,7 +580,7 @@ let one_initialisation_to_affectation x =
 	    match local with
 	      Ast_c.NotLocalDecl -> Ast_c.NotLocalVar
 	    | Ast_c.LocalDecl ->
-		(match Ast_c.info_of_type returnType with
+		(match Lib_parsing_c.info_of_type returnType with
 		  None -> failwith "no returnType info"
 		| Some ii -> Ast_c.LocalVar ii) in
           let typexp =

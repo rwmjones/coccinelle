@@ -627,8 +627,6 @@ module Ast_c :
     val fieldname_of_fieldkind : fieldkind -> name option
     val s_of_attr : (attributebis * info list) list -> string
     val str_of_name : name -> string
-    val info_of_name : name -> info
-    val info_of_type : 'a * attribute list * (typeCbis * il) -> parse_info option
     val name_of_parameter : parameterType -> string option
     val put_annot_info :
       info -> Token_annot.annot_key -> Token_annot.annot_val -> unit
