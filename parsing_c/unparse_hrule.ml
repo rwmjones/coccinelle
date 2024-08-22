@@ -277,7 +277,7 @@ let rename argids env =
 
           (* pad: assert is_regular_ident ? *)
           let s = Ast_c.str_of_name name in
-          let ii = Ast_c.info_of_name name in
+          let ii = List.hd(Lib_parsing_c.ii_of_name name) in
 	  let new_name = lookup s in
           let new_id = Ast_c.RegularName (new_name, [rewrap_str new_name ii]) in
 	  ((Ast_c.Ident new_id, info), Ast_c.noii)

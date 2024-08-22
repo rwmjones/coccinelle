@@ -415,7 +415,7 @@ let fixFunc (typ, compound, old_style_opt) =
       (match Ast_c.unwrap_typeC fullt with
       | FunctionType _ ->
           let s = Ast_c.str_of_name name in
-          let iis = Ast_c.info_of_name name in
+          let iis = List.hd(Lib_parsing_c.ii_of_name name) in
           pr2 (spf "WEIRD: %s declared as function returning a function." s);
           pr2 (spf "This is probably because of a macro. Extend standard.h");
           raise (Semantic (spf "error: %s " s, Ast_c.parse_info_of_info iis))

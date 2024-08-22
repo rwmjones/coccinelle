@@ -1461,43 +1461,6 @@ let rec str_of_name = function
         (xs +> List.map (fun ((x,iix), iicomma) -> x) +> String.concat ",") ^
         ")"
 
-let rec get_s_and_ii_of_name name =
-  match name with
-  | RegularName (s, iis) -> s, iis
-  | Operator (space_needed,iis) -> str_of_name name, iis
-  | CppIdentBuilder ((s, iis), xs) -> s, iis
-  | CppVariadicName (s,iis)  ->
-      let (iop, iis) = Common.tuple_of_list2 iis in
-      s, [iis]
-  | CppConcatenatedName xs ->
-      (match xs with
-      | [] -> raise (Impossible 60)
-      | ((s,iis),noiiop)::xs ->
-          s, iis
-      )
-
-let info_of_name name =
-  let (s,ii) = get_s_and_ii_of_name name in
-  List.hd ii
-
-let ii_of_name name =
-  let (s,ii) = get_s_and_ii_of_name name in
-  ii
-
-let get_local_ii_of_tybis_inlining_ii_of_name ty =
-  match ty with
-  | TypeName (name, _typ), [] -> ii_of_name name
-  | _, ii -> ii
-
-(* the following is used to obtain the argument to LocalVar *)
-let info_of_type ft =
-  let (qu, attr, ty) = ft in
-  (* bugfix: because of string->name, the ii can be deeper *)
-  let ii = get_local_ii_of_tybis_inlining_ii_of_name ty in
-  match ii with
-  | ii::_ -> Some ii.pinfo
-  | [] -> None
-
 (* ------------------------------------------------------------------------- *)
 let name_of_parameter param =
   param.p_namei +> Common.map_option (str_of_name)

@@ -446,7 +446,7 @@ let show_or_not_celem2 prelude celem start_end =
   then
     match trying with
       Some(str,name) ->
-	let info = Ast_c.info_of_name name in
+	let info = List.hd(Lib_parsing_c.ii_of_name name) in
 	let file = Filename.basename(Ast_c.file_of_info info) in
 	let line = Ast_c.line_of_info info in
 	pr2 (Printf.sprintf "%s%s%s: %s:%d" prelude tag str file line)
