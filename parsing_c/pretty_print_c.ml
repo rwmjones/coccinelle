@@ -573,7 +573,7 @@ and pp_string_format (e,ii) =
   and pp_exec_code = function
     ExecEval name, [colon] -> pr_elem colon; pp_expression name
   | ExecToken, [tok] -> pr_elem tok
-  | _ -> raise (Impossible 101)
+  | _ -> raise (Impossible 150)
 
 
 (* ---------------------- *)
