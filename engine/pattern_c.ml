@@ -416,6 +416,10 @@ module XMATCH = struct
 	    Some (tin.binding +> Common.insert_assoc (k, valu')) in
           (match valu with
             Ast_c.MetaIdVal (a)    ->
+	      let a =
+		if strip
+		then Lib_parsing_c.al_name a
+		else Lib_parsing_c.semi_al_name a in
 	      success(Ast_c.MetaIdVal(a))
           | Ast_c.MetaAssignOpVal op      ->
 	      let op =
@@ -436,8 +440,16 @@ module XMATCH = struct
 		else Lib_parsing_c.semi_al_info pi in
 	      success(Ast_c.MetaPragmaInfoVal stripped)
           | Ast_c.MetaFuncVal a      ->
+	      let a =
+		if strip
+		then Lib_parsing_c.al_name a
+		else Lib_parsing_c.semi_al_name a in
 	      success(Ast_c.MetaFuncVal a)
           | Ast_c.MetaLocalFuncVal a ->
+	      let a =
+		if strip
+		then Lib_parsing_c.al_name a
+		else Lib_parsing_c.semi_al_name a in
 	      success(Ast_c.MetaLocalFuncVal a) (*more?*)
           | Ast_c.MetaExprVal (a,original,c,ty) ->
 	      (* c in the value is only to prepare for the future in which
