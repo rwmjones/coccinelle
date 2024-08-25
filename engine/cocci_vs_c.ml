@@ -2067,9 +2067,7 @@ and (ident: info_ident -> (A.ident, B.name) matcher) =
       check_constraints constraints mida (B.MetaIdVal idb)
       (fun () ->
       let max_min _ = Lib_parsing_c.ii_of_name idb in
-      (* use drop_pos for ids so that the pos is not added a second time in
-	 the call to tokenf *)
-      X.envf keep inherited (A.drop_pos mida, Ast_c.MetaIdVal idb, max_min)
+      X.envf keep inherited (mida, Ast_c.MetaIdVal idb, max_min)
 	(fun () ->
         X.distrf_name mida idb >>= (fun mida idb ->
           return (
@@ -2082,7 +2080,7 @@ and (ident: info_ident -> (A.ident, B.name) matcher) =
 	check_constraints constraints mida (B.MetaIdVal idb)
 	(fun () ->
           let max_min _ = Lib_parsing_c.ii_of_name idb in
-          X.envf keep inherited (A.drop_pos mida,Ast_c.MetaFuncVal idb,max_min)
+          X.envf keep inherited (mida,Ast_c.MetaFuncVal idb,max_min)
 	    (fun () ->
               X.distrf_name mida idb >>= (fun mida idb ->
               return (
@@ -2106,8 +2104,7 @@ and (ident: info_ident -> (A.ident, B.name) matcher) =
 	  check_constraints constraints mida (B.MetaIdVal idb)
 	  (fun () ->
           let max_min _ = Lib_parsing_c.ii_of_name idb in
-          X.envf keep inherited
-	    (A.drop_pos mida,Ast_c.MetaLocalFuncVal idb, max_min)
+          X.envf keep inherited (mida,Ast_c.MetaLocalFuncVal idb, max_min)
 	    (fun () ->
               X.distrf_name mida idb >>= (fun mida idb ->
               return (
