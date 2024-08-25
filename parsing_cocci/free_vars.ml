@@ -40,24 +40,7 @@ let collect_unitary_nonunitary free_usage =
 	  (x::unitary,non_unitary) in
   loop2 free_usage
 
-let meta_names_of_fullType ty metaid bind =
-  let ident r k i =
-    match Ast.unwrap i with
-  | Ast.MetaId(i,_,_,_) | Ast.MetaFunc(i,_,_,_)
-  | Ast.MetaLocalFunc(i,_,_,_) -> [metaid i]
-  | _ -> k i in
-
-  let mcode r e = [] in
-  let donothing recursor k e = k e in (* just combine in the normal way *)
-  let donothing_a recursor k e = (* anything is not wrapped *)
-    k e in (* just combine in the normal way *)
-  
-  let v =
-    V.combiner bind [] {V.cmcode=mcode} {V.cdonothing=donothing}
-      ~ident:ident donothing_a in
-  v.V.combiner_fullType ty
-
-let collect_refs include_constraints =
+let rec collect_refs include_constraints =
   let bind x y = x @ y in
 
   let option_default = [] in
@@ -97,7 +80,7 @@ let collect_refs include_constraints =
       | Ast.DisjId(ids) -> bind_disj (List.map k ids)
       | _ -> option_default) in
 
-  let type_collect res ty = bind res (meta_names_of_fullType ty metaid bind) in
+  let type_collect res ty = bind ((collect_refs true).V.combiner_fullType ty) res in
 
   let constraints cstr =
     if include_constraints then Ast.cstr_pos_meta_names cstr
@@ -354,7 +337,7 @@ let collect_saved =
       | _ -> option_default) in
 
   let type_collect res ty =
-    bind res (Common.set (meta_names_of_fullType ty metaid bind)) in
+    bind (Common.set ((collect_refs true).V.combiner_fullType ty)) res in
 
   let fvbitfield bitfield =
     match bitfield with
