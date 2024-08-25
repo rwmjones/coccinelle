@@ -4768,6 +4768,10 @@ and compatible_base_type_meta a signa qua attr b ii local =
   | _, (B.Void|B.FloatType _|B.IntType _
         |B.SizeType|B.SSizeType|B.PtrDiffType) -> fail
 
+(* used for comparing expression metavariable types to C types *)
+(* now ultimately bails for idents and uses the above matching code,
+to accomodate the possibility of expressions in idents, avoiding
+massive code duplication *)
 and compatible_type a (b,local) =
   match A.unwrap a, b with
     A.Type (false, [], a', []), _ ->
@@ -4846,7 +4850,12 @@ and compatible_typeC a (b,local) =
     | A.StructUnionName (sua, name),
 	(qub, attrb, (B.StructUnionName (sub, sb),ii)) ->
 	  if equal_structUnion_type_cocci sua sub
-	  then option (ident DontKnow) name (Some sb) >>= (fun name sb -> ok)
+	  then
+	    (* SmPL name can be absent for metavariable type, see test strid2 *)
+	    (match name with
+	      None -> ok
+	    | Some name ->
+		ident DontKnow name sb >>= (fun name sb -> ok))
 	  else fail
     | A.EnumName (_, sta, name),
 	(qub, attrb, (B.EnumName (stb, sb),ii)) ->
@@ -4858,11 +4867,13 @@ and compatible_typeC a (b,local) =
             | _ -> false) in
           if tmp
 	  then
-	    let sb =
+	    let sb = (* can this really be empty? *)
 	      match sb with
 		Some sb -> Some(sb,List.hd (List.rev ii))
 	      | None -> None in
-	    option ident_str_info name sb >>= (fun name sb -> ok)
+	    (match sta with
+	      None -> ok (* as for structs *)
+	    | _ -> option ident_str_info name sb >>= (fun name sb -> ok))
 	  else fail
 
     | A.TypeName sa, (qub, attrb, (B.TypeName (namesb, _typb),noii)) ->
