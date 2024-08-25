@@ -693,10 +693,10 @@ and pp_string_format (e,ii) =
 	      pr_nl();
 
               (match sopt,iis with
-              | Some s , [i1;i2;i3;i4;i5] -> pr_elem i5
-              | Some s , [i1;i2;i3;i4] ->    pr_elem i4
-              | None, [i1;i2;i3;i4] ->       pr_elem i4
-              | None, [i1;i2;i3] ->          pr_elem i3
+              | Some s, [i1;i2;i3;i4;i5] -> pr_elem i5
+              | Some s, [i1;i2;i3;i4] ->    pr_elem i4
+              | None, [i1;i2;i3;i4] ->      pr_elem i4
+              | None, [i1;i2;i3] ->         pr_elem i3
               | x -> raise (Impossible 102)))
 
       | (EnumDef  ((_qu,_attr,enident), base, enumt), iis) ->
