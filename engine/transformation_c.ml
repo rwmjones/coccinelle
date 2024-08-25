@@ -765,10 +765,16 @@ module XTRANS = struct
 
   let distrf (ii_of_x_f, distribute_mck_x_f) =
     fun ia x -> fun tin ->
-    let mck = Ast_cocci.get_mcodekind ia in
-    let (max, min) = Lib_parsing_c.max_min_by_pos (ii_of_x_f x)
-    in
-    if
+      let iis = ii_of_x_f x in
+      let all_abstract =
+	(* this occurs when matching a metavar's type, eg test strid *)
+	List.for_all is_abstract iis in
+      if all_abstract
+      then return (ia,x) tin
+      else
+	let mck = Ast_cocci.get_mcodekind ia in
+	let (max, min) = Lib_parsing_c.max_min_by_pos (ii_of_x_f x) in
+	if
       (* bug: check_pos mck max && check_pos mck min
        *
        * if do that then if have - f(...); and in C f(1,2); then we
@@ -776,20 +782,18 @@ module XTRANS = struct
        * transformaing both '1' and '1,2'. So being in the range is not
        * enough. We must be equal exactly to the range!
        *)
-      (match get_pos mck with
-      | Ast_cocci.DontCarePos -> true
-      | Ast_cocci.FixPos (i1, i2) ->
-          i1 = min && i2 = max
-      | _ -> raise (Impossible 55)
-      )
+	  (match get_pos mck with
+	  | Ast_cocci.DontCarePos -> true
+	  | Ast_cocci.FixPos (i1, i2) ->
+              i1 = min && i2 = max
+	  | _ -> raise (Impossible 55))
 
-    then
-      return (
-        ia,
-        distribute_mck mck (distribute_mck_x_f (max,min))  x tin
-      ) tin
-    else fail tin
-
+	then
+	  return
+	    (ia,
+             distribute_mck mck (distribute_mck_x_f (max,min))  x tin)
+	    tin
+	else fail tin
 
   let distrf_e    = distrf (Lib_parsing_c.ii_of_expr,  distribute_mck_expr)
   let distrf_name = distrf (Lib_parsing_c.ii_of_name,  distribute_mck_name)
