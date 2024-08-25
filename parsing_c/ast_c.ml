@@ -1236,7 +1236,8 @@ let info_to_fixpos ii =
       Ast_cocci.Virt (pi.Common.charpos,offset)
   | FakeTok (_,(pi,offset),_) ->
       Ast_cocci.Virt (pi.Common.charpos,offset)
-  | AbstractLineTok pi -> failwith "unexpected abstract"
+  | AbstractLineTok pi ->
+      failwith "info_to_fixpos: unexpected abstract"
 
 (* cocci: *)
 let is_test (e : expression) =
