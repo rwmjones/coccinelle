@@ -612,12 +612,16 @@ let strip env =
     (function (v,vl) ->
       let vl =
 	match vl with
-	  Ast_c.MetaExprVal (a,original,c,ty) ->
+	  Ast_c.MetaIdVal (a) ->
+	    Ast_c.MetaIdVal(Lib_parsing_c.al_inh_name a)
+	| Ast_c.MetaExprVal (a,original,c,ty) ->
 	    Ast_c.MetaExprVal(Lib_parsing_c.al_inh_expr a,original,c,ty)
 	| Ast_c.MetaExprListVal(a,original) ->
 	    Ast_c.MetaExprListVal(Lib_parsing_c.al_inh_arguments a,original)
 	| Ast_c.MetaStmtVal(a,orig,ty) ->
 	    Ast_c.MetaStmtVal(Lib_parsing_c.al_inh_statement a,orig,ty)
+	| Ast_c.MetaDeclVal(a,orig) ->
+	    Ast_c.MetaDeclVal(Lib_parsing_c.al_inh_declaration a,orig)
 	| Ast_c.MetaInitVal(a,original) ->
 	    Ast_c.MetaInitVal(Lib_parsing_c.al_inh_init a,original)
 	| Ast_c.MetaInitListVal (newlines,a,original) ->
