@@ -286,7 +286,10 @@ let rename argids env =
     (function (x,vl) ->
       (x,
        match vl with
-	 Ast_c.MetaIdVal(_) | Ast_c.MetaFuncVal(_)
+	 Ast_c.MetaIdVal(name) ->
+	   Ast_c.MetaIdVal(Visitor_c.vk_name_s bigf name)
+       | Ast_c.MetaFuncVal(name) ->
+	   Ast_c.MetaFuncVal(Visitor_c.vk_name_s bigf name)
        | Ast_c.MetaAssignOpVal(_) | Ast_c.MetaBinaryOpVal(_)
        | Ast_c.MetaPragmaInfoVal(_) | Ast_c.MetaLocalFuncVal(_) -> vl
        | Ast_c.MetaExprVal(exp,original,c,ty) ->
