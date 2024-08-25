@@ -466,7 +466,7 @@ let info_of_type ft =
   (* bugfix: because of string->name, the ii can be deeper *)
   let ii = get_local_ii_of_tybis_inlining_ii_of_name ty in
   match ii with
-  | ii::_ -> Some ii.pinfo
+  | ii::_ -> Some ii.Ast_c.pinfo
   | [] -> None
 
 let file_of_name nm =
