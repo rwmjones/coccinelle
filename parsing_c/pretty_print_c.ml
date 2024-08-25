@@ -674,13 +674,13 @@ and pp_string_format (e,ii) =
           print_sto_qu
 	    (fun _ ->
               (match sopt,iis with
-              | Some s, [su;id;dotdot;lb;rb] ->
-		  pr_elem su; pr_space(); pr_elem id; pr_space();
+              | Some s, [su;dotdot;lb;rb] ->
+		  pr_elem su; pr_space(); pp_name s; pr_space();
 		  do_option pr_elem optfinal; pr_elem dotdot;
 		  pp_list pp_base_class base_classes; pr_space();
 		  pr_elem lb
-              | Some s, [su;id;lb;rb] ->
-		  pr_elem su; pr_space(); pr_elem id; pr_space();
+              | Some s, [su;lb;rb] ->
+		  pr_elem su; pr_space(); pp_name s; pr_space();
 		  do_option pr_elem optfinal; pr_elem lb;
               | None, [su;dotdot;lb;rb] ->
 		  pr_elem su; pr_space(); pr_elem dotdot; pr_space();
@@ -693,10 +693,10 @@ and pp_string_format (e,ii) =
 	      pr_nl();
 
               (match sopt,iis with
-              | Some s, [i1;i2;i3;i4;i5] -> pr_elem i5
-              | Some s, [i1;i2;i3;i4] ->    pr_elem i4
-              | None, [i1;i2;i3;i4] ->      pr_elem i4
-              | None, [i1;i2;i3] ->         pr_elem i3
+              | Some s, [i1;i2;i3;i4] -> pr_elem i4
+              | Some s, [i1;i2;i3] ->    pr_elem i3
+              | None, [i1;i2;i3;i4] ->   pr_elem i4
+              | None, [i1;i2;i3] ->      pr_elem i3
               | x -> raise (Impossible 102)))
 
       | (EnumDef  ((_qu,_attr,enident), base, enumt), iis) ->
