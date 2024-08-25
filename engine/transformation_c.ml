@@ -130,6 +130,8 @@ module XTRANS = struct
     List.map
       (function (v,vl) ->
 	match vl with
+	  Ast_c.MetaIdVal(name) ->
+	    (v,Ast_c.MetaIdVal(Visitor_c.vk_name_s drop_exp_types name))
 	| Ast_c.MetaExprVal(e,original,ml,ty) ->
 	    (v,Ast_c.MetaExprVal(Visitor_c.vk_expr_s drop_exp_types e,
 				 Visitor_c.vk_expr_s drop_exp_types original,ml,ty))
