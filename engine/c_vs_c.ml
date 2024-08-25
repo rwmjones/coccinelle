@@ -113,8 +113,11 @@ and typeC tya tyb =
       fullType a b >>= (fun x -> return (Pointer x, iix))
 
   | StructUnionName (sua, sa), StructUnionName (sub, sb) ->
-      (sua = sub && sa = sb) >&&>
-        return (StructUnionName (sua, sa), iix)
+      (sua = sub &&
+      let sa = Lib_parsing_c.al_name sa in
+      let sb = Lib_parsing_c.al_name sb in
+      sa = sb) >&&>
+      return (StructUnionName (sua, sa), iix)
 
   | TypeName (namea, opta), TypeName (nameb, optb) ->
       let sa = Lib_parsing_c.al_name namea in
