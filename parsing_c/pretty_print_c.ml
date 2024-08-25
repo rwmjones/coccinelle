@@ -677,15 +677,15 @@ and pp_string_format (e,ii) =
           print_sto_qu
 	    (fun _ ->
               (match sopt,iis with
-              | Some s , [su;id;dotdot;lb;rb] ->
+              | Some s, [su;id;dotdot;lb;rb] ->
 		  pr_elem su; pr_space(); pr_elem id; pr_space();
 		  do_option pr_elem optfinal; pr_elem dotdot;
 		  pp_list pp_base_class base_classes; pr_space();
 		  pr_elem lb
-              | Some s , [su;id;lb;rb] ->
+              | Some s, [su;id;lb;rb] ->
 		  pr_elem su; pr_space(); pr_elem id; pr_space();
 		  do_option pr_elem optfinal; pr_elem lb;
-              | None , [su;dotdot;lb;rb] ->
+              | None, [su;dotdot;lb;rb] ->
 		  pr_elem su; pr_space(); pr_elem dotdot; pr_space();
 		  do_option pr_elem optfinal; pr_elem lb;
               | None, [su;lb;rb] ->
