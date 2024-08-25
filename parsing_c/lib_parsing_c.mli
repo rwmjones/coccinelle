@@ -66,6 +66,7 @@ val semi_al_binaryOp : Ast_c.binaryOp -> Ast_c.binaryOp
 val semi_al_declaration : Ast_c.declaration -> Ast_c.declaration
 val semi_al_field : Ast_c.field -> Ast_c.field
 val semi_al_fields : Ast_c.field list -> Ast_c.field list
+val semi_al_name : Ast_c.name -> Ast_c.name
 val semi_al_statement : Ast_c.statement -> Ast_c.statement
 val semi_al_statement_seq_list :
   Ast_c.statement_sequencable list -> Ast_c.statement_sequencable list

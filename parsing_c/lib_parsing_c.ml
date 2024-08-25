@@ -177,6 +177,7 @@ let semi_al_binaryOp  = Visitor_c.vk_binaryOp_s  semi_strip_info_visitor
 let semi_al_declaration = Visitor_c.vk_decl_s    semi_strip_info_visitor
 let semi_al_field = Visitor_c.vk_struct_field_s  semi_strip_info_visitor
 let semi_al_fields = Visitor_c.vk_struct_fields_s semi_strip_info_visitor
+let semi_al_name      = Visitor_c.vk_name_s semi_strip_info_visitor
 let semi_al_statement = Visitor_c.vk_statement_s semi_strip_info_visitor
 let semi_al_statement_seq_list =
   Visitor_c.vk_statement_sequencable_list_s semi_strip_info_visitor
