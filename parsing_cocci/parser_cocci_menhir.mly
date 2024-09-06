@@ -913,7 +913,7 @@ delimited_list_len:
 
 
 %inline metakindnosym:
-  TTypedef ids=comma_list(pure_ident_or_meta_ident_nosym2(TTypeId))
+  TTypedef ids=comma_list(pure_ident_or_meta_ident_nosym)
     { (ids,fun arity (_,name) pure check_meta ->
       if arity = Ast_cocci.NONE && pure = Ast0_cocci.Impure
       then (!Data.add_type_name name; [])
@@ -1152,7 +1152,7 @@ all_basic_types_without_braces:
 | ty=signable_types { ty }
 | ty=non_signable_types_without_braces { ty }
 
-// must include TTypeId to allow bitfield on u8, etc
+// must include TIdent to allow bitfield on u8, etc
 all_basic_types_signable:
   ty=signed_basic_types_tyempty { ty }
 | ty=signable_types { ty }
@@ -1302,12 +1302,11 @@ struct_decl_one:
     | t=ctype_only_non_signable d=direct_decl_option(type_ident) pv=TPtVirg
 	 { let (id,fn,endar) = d in
 	 Ast0_cocci.wrap(Ast0_cocci.Field(fn t,id,None,endar,Parse_aux.clt2mcode ";" (snd pv))) }
-    | cv=const_vol_attr_list i=pure_ident_or_symbol
+    | cv=const_vol_attr_list tid=fullident
       d=direct_decl_option(type_ident)
 	 bf=struct_bitfield?
 	 pv=TPtVirg
 	 { let (id,fn,endar) = d in
-	 let tid = Ast0_cocci.wrap(Ast0_cocci.Id(Parse_aux.id2mcode i)) in
 	 let idtype = Parse_aux.make_cv cv (Ast0_cocci.wrap (Ast0_cocci.TypeName tid)) [] in
 	 Ast0_cocci.wrap(Ast0_cocci.Field(fn idtype,id,bf,endar,Parse_aux.clt2mcode ";" (snd pv))) }
 
@@ -1811,13 +1810,16 @@ storage:
 decl: t=ctype d=direct_declarator(type_ident) endar=attr_list
 	{ let (i,fn) = d in
 	Ast0_cocci.wrap(Ast0_cocci.Param(fn t, Some i, endar)) }
-    | t=pure_ident cv2=const_vol_attr_list m=list(mul) d=direct_declarator(type_ident) endar=attr_list
-	{ let id = Ast0_cocci.wrap(Ast0_cocci.Id(Parse_aux.id2mcode t)) in
-	let ty = Ast0_cocci.wrap(Ast0_cocci.TypeName id) in
+    | t=fullident cv2=const_vol_attr_list m=list(mul) d=direct_declarator(type_ident) endar=attr_list
+	{ let ty = Ast0_cocci.wrap(Ast0_cocci.TypeName t) in
 	let ty = Parse_aux.make_ctype_and_ptr ([],ty,cv2,m) in
         let (i,fn) = d in
-	!Data.add_type_name (fst t);
-	Data.add_special_name (fst t) Data.Type;
+	(match Ast0.unwrap t with
+	  Ast0.Id t ->
+	    let t = Ast0.unwrap_mcode t in
+	    !Data.add_type_name t;
+	    Data.add_special_name t Data.Type
+	| _ -> ());
 	Ast0_cocci.wrap(Ast0_cocci.Param(fn ty, Some i, endar)) }
     | t=ctype
         { (*verify in FunDecl*)
@@ -1988,22 +1990,22 @@ decl_var:
 	      Parse_aux.clt2mcode ";" (snd pv)))]}
   /* type is a typedef name */
   | al=ioption(alignas) s=ioption(storage) cv=const_vol
-      i=ident_or_template_type
+      i=fullident
       midattrs=const_vol_attr_list d=comma_list(d_ident) pv=TPtVirg
       { let cv = List.map (fun x -> Ast0.CV x) cv in
         List.map
 	  (function (id,fn) ->
-	    let idtype = Parse_aux.make_cv cv i midattrs in
+	    let idtype = Parse_aux.make_cv cv (Ast0_cocci.wrap (Ast0_cocci.TypeName i)) midattrs in
 	    Ast0_cocci.wrap
 	      (Ast0_cocci.UnInit
 		 (al,s,fn idtype,id,[],Parse_aux.clt2mcode ";" (snd pv))))
 	  d }
-  | al=ioption(alignas) s=ioption(storage) cv=const_vol i=ident_or_template_type
+  | al=ioption(alignas) s=ioption(storage) cv=const_vol i=fullident
       midattrs=const_vol_attr_list d=d_ident endattrs=attr_list q=TEq e=initialize
       pv=TPtVirg
       { let cv = List.map (fun x -> Ast0.CV x) cv in
         let (id,fn) = d in
-	let idtype = Parse_aux.make_cv cv i midattrs in
+	let idtype = Parse_aux.make_cv cv (Ast0_cocci.wrap (Ast0_cocci.TypeName i)) midattrs in
 	[Ast0_cocci.wrap
 	    (Ast0_cocci.Init
 	       (al,s,fn idtype,id,endattrs,Parse_aux.clt2mcode "=" q,e,
@@ -2056,18 +2058,18 @@ one_decl_noender:
       Ast0_cocci.wrap
 	(Ast0_cocci.Init(al,s,fn t,id,endattrs,Parse_aux.clt2mcode "=" q,e,Parse_aux.clt2mcode str pv)) }
   /* type is a typedef name */
-  | al=ioption(alignas) s=ioption(storage) cv=const_vol i=ident_or_template_type midattrs=const_vol_attr_list
+  | al=ioption(alignas) s=ioption(storage) cv=const_vol i=fullident midattrs=const_vol_attr_list
       d=d_ident endattrs=attr_list
       { let cv = List.map (fun x -> Ast0.CV x) cv in
 	let (id,fn) = d in
-        let idtype = Parse_aux.make_cv cv i midattrs in
+        let idtype = Parse_aux.make_cv cv (Ast0_cocci.wrap (Ast0_cocci.TypeName i)) midattrs in
         fun (str,pv) ->
 	Ast0_cocci.wrap(Ast0_cocci.UnInit(al,s,fn idtype,id,endattrs,Parse_aux.clt2mcode str pv)) }
-  | al=ioption(alignas) s=ioption(storage) cv=const_vol i=ident_or_template_type midattrs=const_vol_attr_list
+  | al=ioption(alignas) s=ioption(storage) cv=const_vol i=fullident midattrs=const_vol_attr_list
       d=d_ident a=attr_list q=TEq e=initialize
       { let cv = List.map (fun x -> Ast0.CV x) cv in
 	let (id,fn) = d in
-	let idtype = Parse_aux.make_cv cv i midattrs in
+	let idtype = Parse_aux.make_cv cv (Ast0_cocci.wrap (Ast0_cocci.TypeName i)) midattrs in
         fun (str,pv) ->
 	Ast0_cocci.wrap(Ast0_cocci.Init(al,s,fn idtype,id,a,Parse_aux.clt2mcode "=" q,e,
 					Parse_aux.clt2mcode str pv)) }
@@ -2761,7 +2763,6 @@ pure_ident_kwd:
 
 meta_ident_sym: /* these can only be redefined as metavars, not other syms */
      TSymId { Parse_aux.id2name $1 }
-   | TTypeId { Parse_aux.id2name $1 }
    | TIteratorId { Parse_aux.id2name $1 }
    | TDeclarerId { Parse_aux.id2name $1 }
 
@@ -3052,7 +3053,8 @@ ident: pure_ident
          { let (nm,constraints,seed,pure,clt) = $1 in
          Ast0_cocci.wrap(Ast0_cocci.MetaId(Parse_aux.clt2mcode nm clt,constraints,seed,pure)) }
 
-fullident: pure_ident
+fullident:
+       pure_ident
          { Ast0_cocci.wrap(Ast0_cocci.Id(Parse_aux.id2mcode $1)) }
      | fullident TColonColon type_ident
 	 { Ast0_cocci.wrap(Ast0_cocci.QualName (Some (Ast0_cocci.wrap (Ast0_cocci.TypeName($1))), Parse_aux.clt2mcode "::" $2, $3)) }
@@ -3112,12 +3114,6 @@ type_ident_or_template:
 	 { let id = Ast0_cocci.wrap(Ast0_cocci.Id(Parse_aux.id2mcode p)) in
 	   Ast0_cocci.wrap(Ast0_cocci.TypeName id) }
 
-ident_or_template_type:
-     | p=pure_ident_or_symbol
-	 { !Data.add_type_name (Parse_aux.id2name p);
-	   let id = Ast0_cocci.wrap(Ast0_cocci.Id(Parse_aux.id2mcode p)) in
-	   Ast0_cocci.wrap(Ast0_cocci.TypeName id) }
-
 decl_ident:
        TDeclarerId
          { Ast0_cocci.wrap(Ast0_cocci.Id(Parse_aux.id2mcode $1)) }
@@ -3134,9 +3130,8 @@ iter_ident:
          Ast0_cocci.wrap(Ast0_cocci.MetaId(Parse_aux.clt2mcode nm clt,constraints,Ast_cocci.NoVal,pure)) }
 
 typedef_ident:
-       pure_ident_or_symbol
-         { let id = Ast0_cocci.wrap(Ast0_cocci.Id(Parse_aux.id2mcode $1)) in
-	   Ast0_cocci.wrap(Ast0_cocci.TypeName id) }
+       ident
+         { Ast0_cocci.wrap(Ast0_cocci.TypeName $1) }
      | TMeta { tmeta_to_type $1 }
      | TMetaType
          { let (nm,cstr,pure,clt) = $1 in
@@ -3838,7 +3833,7 @@ anything: /* used for script code */
  | Tdecimal { "decimal" }
  | Texec { "EXEC" }
  | TIdent { fst $1 }
- | TTypeId { fst $1 }
+(* | TTypeId { fst $1 }*)
  | TDeclarerId { fst $1 }
  | TIteratorId { fst $1 }
  | TSymId { fst $1 }

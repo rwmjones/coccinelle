@@ -2063,7 +2063,7 @@ let do_convert_templates_cocci toks =
     cr := i3;
     match xs, repl with
       ((PC.TOPar _,_),cell)::_, _ -> ()
-    | _, Some (PC.TIdent(s,i1)) -> ar := (PC.TTypeId(s,i1),snd at)
+    | _, Some (PC.TIdent(s,i1)) -> ar := (PC.TIdent(s,i1),snd at)
     | _, Some (PC.TMetaId(name,cstr,_,pure,clt)) ->
 	ar := (PC.TMetaType(name,cstr,pure,clt),snd at)
     | _ -> () in

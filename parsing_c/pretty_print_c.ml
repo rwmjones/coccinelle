@@ -678,7 +678,7 @@ and pp_string_format (e,ii) =
 		  pr_elem su; pr_space(); pp_name s; pr_space();
 		  do_option pr_elem optfinal; pr_elem dotdot;
 		  pp_list pp_base_class base_classes; pr_space();
-		  pr_elem lb
+		  pr_elem lb; Printf.eprintf "after elem\n"
               | Some s, [su;lb;rb] ->
 		  pr_elem su; pr_space(); pp_name s; pr_space();
 		  do_option pr_elem optfinal; pr_elem lb;
