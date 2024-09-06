@@ -549,15 +549,15 @@ and unsplit_initialiser_bis comma_before = function
 
 (*---------------------------------------------------------------------------*)
 (* coupling: same in type_annotater_c.ml *)
-let structdef_to_struct_name ty =
+let structdef_to_struct_name ty = Printf.eprintf "trying structdef_to_struct_name\n";
   match ty with
   | qu, attr, (B.StructUnion (su, sopt, optfinal, base_classes, fields), iis) ->
       (match sopt,iis with
-      | Some s , [i1;i2;i3;i4;i5] ->
+      | Some s , [i1;i2;i3;i4] -> Printf.eprintf "four case\n";
           qu, attr, (B.StructUnionName (su, s), [i1;i2])
-      | Some s , [i1;i2;i3;i4] ->
+      | Some s , [i1;i2;i3] -> Printf.eprintf "three case\n";
           qu, attr, (B.StructUnionName (su, s), [i1;i2])
-      | None, _ ->
+      | None, _ -> Printf.eprintf "none case\n";
           ty
 
       | x -> raise (Impossible 19)
@@ -2489,30 +2489,16 @@ and (declaration: (A.mcodekind * bool * A.declaration,B.declaration) matcher) =
 	  (A.AsDecl(dec,asdec)) +> A.rewrap decla),
 	 decb))))
 
-  | _, (B.DeclList (([var], true), iiptvirgb::iifakestart::iisto)) ->
-      onedecl allminus decla (var,Some iiptvirgb,iisto) >>=
-      (function decla ->
-	function
-	    (var,Some iiptvirgb,iisto)->
-              X.tokenf_mck mckstart iifakestart >>= (fun mckstart iifakestart ->
-		return (
-		(mckstart, allminus, decla),
-		(B.DeclList (([var], true), iiptvirgb::iifakestart::iisto))))
-	  | (_,None,_) -> failwith "not possible")
+  | _, (B.DeclList ([var], iiptvirgb::iifakestart::iisto)) -> Printf.eprintf "decl1\n";
+      onedecl allminus decla (var,iiptvirgb,iisto) >>=
+      (fun decla (var,iiptvirgb,iisto)-> Printf.eprintf "decl1 step1\n";
+        X.tokenf_mck mckstart iifakestart >>= (fun mckstart iifakestart -> Printf.eprintf "decl1 step2\n";
+          return (
+            (mckstart, allminus, decla),
+            (B.DeclList ([var], iiptvirgb::iifakestart::iisto))
+          )))
 
-  | _, (B.DeclList (([var], false), iifakestart::iisto)) ->
-      onedecl allminus decla (var,None,iisto) >>=
-      (function decla ->
-	function
-	    (var,None,iisto)->
-              X.tokenf_mck mckstart iifakestart >>= (fun mckstart iifakestart ->
-		return (
-		(mckstart, allminus, decla),
-		(B.DeclList (([var], false), iifakestart::iisto))))
-	  | (_,Some _,_) -> failwith "not possible")
-
-  | _, (B.DeclList ((xs, has_ender), (iiptvirgb::iifakestart::iisto))) ->
-      assert has_ender;
+  | _, (B.DeclList (xs, (iiptvirgb::iifakestart::iisto))) -> Printf.eprintf "decl2\n";
       let indexify l =
 	let rec loop n = function
 	    [] -> []
@@ -2674,14 +2660,19 @@ and (declaration: (A.mcodekind * bool * A.declaration,B.declaration) matcher) =
 
 and annotated_decl decla declb =
   match A.unwrap decla with
-    A.DElem(mckstart, allminus, decl) ->
+    A.DElem(mckstart, allminus, decl) -> Printf.eprintf "delem\n";
       declaration (mckstart, allminus, decl) declb >>=
-      fun (mckstart, allminus, decl) declb ->
+      fun (mckstart, allminus, decl) declb -> Printf.eprintf "decl succeeded\n";
 	return
 	  (A.DElem(mckstart, allminus, decl) +> A.rewrap decla,
 	   declb)
 
+<<<<<<< HEAD
 and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
+=======
+and onedecl = fun allminus decla (declb, iiptvirgb, iistob) -> Printf.eprintf "in onedecl\n";
+ X.all_bound (A.get_inherited decla) >&&>
+>>>>>>> 1721622b (temporary, not working on td1)
  match A.unwrap decla, declb with
  (* kind of typedef iso, we must unfold, it's for the case
   * T { }; that we want to match against typedef struct { } xx_t;
@@ -2695,31 +2686,31 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
      B.v_attr = []; (* no var, so attrs in type *)
      B.v_endattr = [];
      B.v_type_bis = typb0bis;
-   }, iivirg) ->
+   }, iivirg) -> Printf.eprintf "tydecl!!\n";
 
    (match A.unwrap tya0, typb0 with
-   | A.Type(allminus,cvbefore,tya1,cvafter), ((qu,il),attrb,typb1) ->
+   | A.Type(allminus,cvbefore,tya1,cvafter), ((qu,il),attrb,typb1) -> Printf.eprintf "one\n";
        (* allminus doesn't seem useful here - nothing done with
 	  cvbefore, cvafter *)
 
      (match A.unwrap tya1, typb1 with
      | A.StructUnionDef(tya2, lba, declsa, rba),
-      (B.StructUnion (sub, sbopt, optfinal, base_classes, declsb), ii) ->
+      (B.StructUnion (sub, sbopt, optfinal, base_classes, declsb), ii) -> Printf.eprintf "two\n";
 
-       let (iisub, iisbopt, lbb, rbb) =
-         match sbopt with
-         | None ->
-             let (iisub, lbb, rbb) = tuple_of_list3 ii in
-             (iisub, [], lbb, rbb)
-         | Some s ->
-             pr2 (Printf.sprintf
-              "warning: both a typedef (%s) and struct name introduction (%s)"
-              (Pretty_print_c.string_of_name nameidb) (Pretty_print_c.string_of_name s)
-             );
-             pr2 "warning: I will consider only the typedef";
-             let (iisub, iisb, lbb, rbb) = tuple_of_list4 ii in
-             (iisub, [iisb], lbb, rbb)
-       in
+        (match sbopt with
+        | None -> ()
+        | Some s ->
+            pr2 (Printf.sprintf
+		   "warning: both a typedef (%s) and struct name introduction (%s)"
+		   (Pretty_print_c.string_of_name nameidb) (Pretty_print_c.string_of_name s));
+            pr2 "warning: I will consider only the typedef");
+
+       let (iisub, iidots, lbb, rbb) =
+	 match ii with
+	   [iisub; lbb; rbb] -> (iisub, [], lbb, rbb)
+	 | [iisub; iidots; lbb; rbb] -> (iisub, [iidots], lbb, rbb)
+	 | _ -> failwith "unexpected number of tokens in struct union" in
+
        let structnameb =
          structdef_to_struct_name
            (Ast_c.nQ, [], (B.StructUnion (sub, sbopt, optfinal, base_classes, declsb), ii))
@@ -2729,16 +2720,16 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
            (Lib_parsing_c.al_type structnameb))), [])
        in
 
-       struct_fields (A.unwrap declsa) declsb >>= (fun undeclsa declsb ->
-         tokenf ptvirga iiptvirgb >>= (fun ptvirga iiptvirgb ->
-         tokenf lba lbb >>= (fun lba lbb ->
-         tokenf rba rbb >>= (fun rba rbb ->
+       struct_fields (A.unwrap declsa) declsb >>= (fun undeclsa declsb -> Printf.eprintf "xxx1\n";
+         tokenf ptvirga iiptvirgb >>= (fun ptvirga iiptvirgb -> Printf.eprintf "xxx2\n";
+         tokenf lba lbb >>= (fun lba lbb -> Printf.eprintf "xxx3\n";
+         tokenf rba rbb >>= (fun rba rbb -> Printf.eprintf "xxx4\n";
          let declsa = A.rewrap declsa undeclsa in
 
          (match A.unwrap tya2 with
          | A.Type(allminus, cvbefore3, tya3, cvafter3) -> (* again allminus not used *)
            (match A.unwrap tya3 with
-           | A.MetaType(ida, cstr, keep, inherited) ->
+           | A.MetaType(ida, cstr, keep, inherited) -> Printf.eprintf "meta type case 1\n";
 
                fullType tya2 fake_typeb >>= (fun tya2 fake_typeb ->
 		 let tya1 =
@@ -2747,7 +2738,7 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
 
 
 		 let typb1 = B.StructUnion (sub,sbopt,optfinal,base_classes,declsb),
-                   [iisub] @ iisbopt @ [lbb;rbb] in
+                   [iisub] @ iidots @ [lbb;rbb] in
 		 let typb0 = ((qu, il), attrb, typb1) in
 
 		 match fake_typeb with
@@ -2770,13 +2761,13 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
 				},
 				 iivirg),iiptvirgb,iistob)
 			      ))
-		       | None -> fail
+		       | None -> Printf.eprintf "fail4\n"; fail
 		     end
 		 | _ -> raise (Impossible 29)
              )
 
 	   (* do we need EnumName here too? *)
-           | A.StructUnionName(sua, sa) ->
+           | A.StructUnionName(sua, sa) -> Printf.eprintf "su\n";
              fullType tya2 structnameb >>= (fun tya2 structnameb ->
 
                let tya1 = A.StructUnionDef(tya2,lba,declsa,rba)+> A.rewrap tya1
@@ -2806,17 +2797,26 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
              )
            | _ -> raise (Impossible 31)
            )
-         | _ -> fail
+         | _ -> Printf.eprintf "fail3\n"; fail
        )))))
-     | _ -> fail
+     | _ -> Printf.eprintf "fail2\n"; fail
      )
-   | _ -> fail
+   | _ -> Printf.eprintf "fail1\n"; fail
    )
 
    | A.UnInit (align, stoa, typa, ida, endattra, ptvirga),
      ({B.v_namei= Some (nameidb, _);B.v_storage= (B.StoTypedef,_,_);}, iivirg)
-     -> fail
+     -> Printf.eprintf "uninit\n"; fail
 
+<<<<<<< HEAD
+=======
+   | A.Init (align, stoa, typa, ida, endattra, eqa, inia, ptvirga),
+     ({B.v_namei=Some(nameidb, _);B.v_storage=(B.StoTypedef,_,_);}, iivirg)
+       -> Printf.eprintf "init\n"; fail
+
+
+
+>>>>>>> 1721622b (temporary, not working on td1)
     (* could handle iso here but handled in standard.iso *)
    | A.UnInit (align, stoa, typa, ida, endattrsa, ptvirga),
      ({B.v_namei = Some (nameidb, B.NoInit);
@@ -2826,7 +2826,7 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
        B.v_attr = attrs;
        B.v_endattr = endattrs;
        B.v_type_bis = typbbis;
-     }, iivirg) ->
+     }, iivirg) -> Printf.eprintf "uninit1\n";
        ident DontKnow ida nameidb >>= (fun ida nameidb ->
        tokenf ptvirga iiptvirgb >>= (fun ptvirga iiptvirgb ->
        fullType typa typb >>= (fun typa typb ->
@@ -2854,7 +2854,7 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
        B.v_attr = attrs;
        B.v_endattr = endattrs;
        B.v_type_bis = typbbis;
-     },iivirg) ->
+     },iivirg) -> Printf.eprintf "init1\n";
        ident DontKnow ida nameidb >>= (fun ida nameidb ->
        tokenf ptvirga iiptvirgb >>= (fun ptvirga iiptvirgb ->
        tokenf eqa iieqb >>= (fun eqa iieqb ->
@@ -2885,7 +2885,7 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
        B.v_endattr = endattrs;
        B.v_type_bis = typbbis;
      },iivirg)
-       -> fail (* C++ constructor declaration not supported in SmPL *)
+       -> Printf.eprintf "init2\n"; fail (* C++ constructor declaration not supported in SmPL *)
 
    | A.FunProto(fninfoa,ida,lpa,paramsa,va,rpa,sema),
      ({B.v_namei = Some (idb, B.NoInit);
@@ -2897,7 +2897,7 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
        B.v_attr = attrs; (* should be []? *)
        B.v_endattr = endattrs;
        B.v_type_bis = typbbis;
-     }, iivirg) ->
+     }, iivirg) -> Printf.eprintf "fnproto\n";
        (match (va,isvaargs) with
         | (None,false) -> return (va,(isvaargs, iidotsb))
         | (Some (commaa, dotsa), true) ->
@@ -2945,12 +2945,12 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
        B.v_attr = attrs;
        B.v_endattr = endattrs;
        B.v_type_bis = typbbis;
-     }, iivirg)  ->
+     }, iivirg)  -> Printf.eprintf "tydecl2 %b\n" (stob = (B.NoSto, false, B.NoAlign));
 
        if stob = (B.NoSto, false, B.NoAlign)
        then
-         fullType typa typb >>= (fun typa typb ->
-         tokenf ptvirga iiptvirgb >>= (fun ptvirga iiptvirgb ->
+         fullType typa typb >>= (fun typa typb -> Printf.eprintf "tydecl2 case1\n";
+         tokenf ptvirga iiptvirgb >>= (fun ptvirga iiptvirgb -> Printf.eprintf "tydecl2 case2\n";
            return (
              (A.TyDecl (typa, ptvirga)) +> A.rewrap decla,
              (({B.v_namei = None;
@@ -3006,7 +3006,7 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
        B.v_attr = attrs;
        B.v_endattr = endattrs;
        B.v_type_bis = typbbis;
-     },iivirg) ->
+     },iivirg) -> Printf.eprintf "typedef\n";
 
        fullType typa typb >>= (fun typa typb ->
        tokenf ptvirga iiptvirgb >>= (fun ptvirga iiptvirgb ->
@@ -3018,7 +3018,7 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
        | _ -> error iistob "weird, have both typedef and inline or nothing";
        ) >>= (fun stoa iistob ->
        (match A.unwrap ida with
-       | A.MetaType(_,_,_,_) ->
+       | A.MetaType(_,_,_,_) -> Printf.eprintf "meta type case 2\n";
 
            let fake_typeb =
              Ast_c.nQ, [], ((B.TypeName (nameidb, Ast_c.noTypedefDef())), [])
@@ -3126,12 +3126,17 @@ and onedecl = fun allminus decla (declb, iiptvirgb, iistob) ->
    | A.OptDecl _,    _ ->
        failwith "not handling Opt Decl"
 
+<<<<<<< HEAD
    | _ ->
        (* cases with required semicolon *)
        let iiptvirgb = Common.opt_get iiptvirgb in
        onedecl_has_ender allminus decla (declb, iiptvirgb, iistob) >>=
        (fun decla (var,iiptvirgb,iisto) ->
 	 return (decla, (var,Some iiptvirgb,iisto)))
+=======
+   | _, ({B.v_namei=Some _}, _) -> Printf.eprintf "final fail\n";
+       fail
+>>>>>>> 1721622b (temporary, not working on td1)
 
 and onefield = fun allminus decla (declb, iiptvirgb) ->
   let match_option f a b =
@@ -3769,12 +3774,12 @@ and (fullType: (A.fullType, Ast_c.fullType) matcher) =
  fun typa typb ->
    X.all_bound (A.get_inherited typa) >&&>
    match A.unwrap typa, typb with
-   | A.Type(allminus,cvbefore,ty1,cvafter), ((qu,il),attrb,ty2) ->
+   | A.Type(allminus,cvbefore,ty1,cvafter), ((qu,il),attrb,ty2) -> Printf.eprintf "fullType case 1\n";
         (* todo: can be __const__ ? can be const & volatile so
          * should filter instead ?
          *)
-       X.optional_qualifier_flag (fun optional_qualifier ->
-       X.optional_attributes_flag (fun optional_attributes ->
+       X.optional_qualifier_flag (fun optional_qualifier -> Printf.eprintf "optqual\n";
+       X.optional_attributes_flag (fun optional_attributes -> Printf.eprintf "optattr\n";
        let metatype =
 	 match A.unwrap ty1 with
 	   A.MetaType _ -> true
@@ -3834,8 +3839,8 @@ and (fullType: (A.fullType, Ast_c.fullType) matcher) =
 		       loop (attrb :: acc) attrbs in
 	     loop [] attrb in
        cvattr_align (cvbefore@cvafter) (qu,il) attrb >>=
-       (fun cvattrs (il,attrb,restii,restattrb) ->
-         fullTypebis ty1 ((qu,restii),restattrb,ty2) >>= (fun ty1 ((qu,restii),restattrb,ty2) ->
+       (fun cvattrs (il,attrb,restii,restattrb) -> Printf.eprintf "optcv\n";
+         fullTypebis ty1 ((qu,restii),restattrb,ty2) >>= (fun ty1 ((qu,restii),restattrb,ty2) -> Printf.eprintf "fullTypebis\n";
            return (
            (A.Type(allminus, cvattrs, ty1, [])) +> A.rewrap typa,
            ((qu, il@restii), attrb@restattrb, ty2)
@@ -3870,12 +3875,12 @@ and (fullType: (A.fullType, Ast_c.fullType) matcher) =
 *)
 
 and (fullTypebis: (A.typeC, Ast_c.fullType) matcher) =
-  fun ta tb ->
+  fun ta tb -> Printf.eprintf "in fullTypebis\n";
   X.all_bound (A.get_inherited ta) >&&>
   match A.unwrap ta, tb with
 
   (* cas general *)
-  | A.MetaType(ida,cstr,keep, inherited),  typb ->
+  | A.MetaType(ida,cstr,keep, inherited),  typb -> Printf.eprintf "meta type case 3\n";
       let type_present =
 	let (tyq, attr, (ty, tyii)) = typb in
 	match ty with
@@ -3905,7 +3910,28 @@ and (fullTypebis: (A.typeC, Ast_c.fullType) matcher) =
 		typb)))
 	      )
       else fail (* K&R, or macro, or C++? *)
-  | unwrap, (qub, attrb, typb) ->
+  | unwrap, (qub, attrb, typb) -> Printf.eprintf "something else: %s\n" (Dumper.dump unwrap);
+
+(match unwrap with
+  A.BaseType(ty,strings) -> Printf.eprintf "BaseType\n"
+| A.SignedT(sgn,ty) -> Printf.eprintf "SignedT\n"
+| A.Pointer(ty,star) -> Printf.eprintf "Pointer\n"
+| A.ParenType(lp,ty,rp) -> Printf.eprintf "ParenType\n"
+| A.FunctionType(ty,lp,params,rp) -> Printf.eprintf "FunctionType\n"
+| A.Array(ty,lb,size,rb) -> Printf.eprintf "Array\n"
+| A.Decimal(dec,lp,length,comma,precision_opt,rp) -> Printf.eprintf "Decimal\n"
+| A.EnumName(kind,key,name) -> Printf.eprintf "EnumName\n"
+| A.EnumDef(ty,base,lb,ids,rb) -> Printf.eprintf "EnumDef\n"
+| A.StructUnionName(kind,name) -> Printf.eprintf "StructUnionName\n"
+| A.StructUnionDef(ty,lb,decls,rb) -> Printf.eprintf "StructUnionDef\n"
+| A.TypeOfExpr(typeof,lp,exp,rp) -> Printf.eprintf "TypeOfExpr\n"
+| A.TypeOfType(typeof,lp,ty,rp) -> Printf.eprintf "TypeOfType\n"
+| A.TypeName(name) -> Printf.eprintf "TypeName\n"
+| A.AutoType(auto) -> Printf.eprintf "AutoType\n"
+| A.MetaType(name,_,_,_) -> Printf.eprintf "MetaType\n"
+);
+
+
       typeC ta typb >>= (fun ta typb ->
         return (ta, (qub, attrb, typb))
       )
@@ -4112,7 +4138,7 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
 		  (signaopt,
 		   Some (A.rewrap basea (A.BaseType (basea1,strings1))))
 		| _ -> failwith "typeC: signed: base: not possible")
-	| A.MetaType(ida, cstr, keep, inherited) ->
+	| A.MetaType(ida, cstr, keep, inherited) -> Printf.eprintf "meta type case 4\n";
 	    let ft = (Ast_c.nQ, [], tb) in
 	    check_constraints cstr ida (B.MetaTypeVal(ft,ft))
 	      (fun () ->
@@ -4801,7 +4827,7 @@ and compatible_base_type_meta a signa qua attr b ii local =
   let fullType_of_baseType b = Ast_c.mk_ty (Ast_c.BaseType b) [] in
   match A.unwrap a, b with
     A.MetaType(ida, cstr, keep, inherited),
-    B.IntType (B.Si (signb, B.CChar2)) ->
+    B.IntType (B.Si (signb, B.CChar2)) -> Printf.eprintf "meta type case 5\n";
       let ft = fullType_of_baseType b in
       check_constraints cstr ida (B.MetaTypeVal(ft,ft))
 	(fun () ->
@@ -4809,7 +4835,7 @@ and compatible_base_type_meta a signa qua attr b ii local =
 	    let newb = ((qua, attr, (B.BaseType (B.IntType B.CChar),ii)),local) in
 	    compatible_typeC a newb
 	    )
-  | A.MetaType(ida, cstr, keep, inherited), B.IntType (B.Si (signb, ty)) ->
+  | A.MetaType(ida, cstr, keep, inherited), B.IntType (B.Si (signb, ty)) -> Printf.eprintf "meta type case 6\n";
       let ft = fullType_of_baseType b in
       check_constraints cstr ida (B.MetaTypeVal(ft,ft))
 	(fun () ->
@@ -4870,7 +4896,7 @@ and compatible_typeC a (b,local) =
         (match A.unwrap ty with
           A.BaseType (ty, _) ->
 	    compatible_base_type ty (Some signa) b
-        | A.MetaType(ida, cstr, keep, inherited) ->
+        | A.MetaType(ida, cstr, keep, inherited) -> Printf.eprintf "meta type case 7\n";
 	    check_constraints cstr ida (B.MetaTypeVal(tyb,tyb))
 	      (fun () ->
 		compatible_base_type_meta ty (Some signa) qua attra b ii local
@@ -4937,7 +4963,7 @@ and compatible_typeC a (b,local) =
     | A.TypeName sa, (qub, attrb, (B.TypeName (namesb, _typb),noii)) ->
 	ident DontKnow sa namesb >>= (fun sa namesb -> ok)
 
-    | A.MetaType (ida, cstr, keep, inherited), typb ->
+    | A.MetaType (ida, cstr, keep, inherited), typb -> Printf.eprintf "meta type case 8\n";
 	let max_min _ = Lib_parsing_c.ii_of_type typb in
         let ida' = A.make_mcode (A.unwrap_mcode ida) in
       check_constraints cstr ida (B.MetaTypeVal(typb,typb))
@@ -5357,7 +5383,7 @@ and directive = fun dira dirb ->
     | A.CstrType ty ->
 	begin
 	  match idb with
-	    B.MetaTypeVal(ty',_) ->
+	    B.MetaTypeVal(ty',_) -> Printf.eprintf "meta type case 9\n";
 	      fullType ty ty' >>= (fun _ _ -> return ((), ()))
 	  | _ -> fail
 	end in
@@ -5374,6 +5400,7 @@ we want a MetaStmtVal, and for the others, it's not clear what we want *)
 let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
  fun re node ->
 *)
+Printf.eprintf "starting on a node\n";
   let rewrap x =
     x >>= (fun a b -> return (A.rewrap re a, F.rewrap node b))
   in
@@ -5384,17 +5411,17 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
 
   (* note: the order of the clauses is important. *)
 
-  | A.MetaRuleElem(mcode,A.CstrExit,keep,inherited), F.PreExit i1 ->
+  | A.MetaRuleElem(mcode,A.CstrExit,keep,inherited), F.PreExit i1 -> Printf.eprintf "node1\n";
       tokenf mcode i1 >>= (fun mcode i1 ->
         return (
         A.MetaRuleElem (mcode,A.CstrExit,keep,inherited),
         F.PreExit i1
         ))
 
-  | A.MetaRuleElem(mcode,A.CstrExit,keep,inherited), _ -> fail2()
+  | A.MetaRuleElem(mcode,A.CstrExit,keep,inherited), _ -> Printf.eprintf "node2\n"; fail2()
 
   | _, F.Enter | _, F.PreExit _ | _, F.Exit | _, F.ErrorExit
-  | _, F.CatchExit -> fail2()
+  | _, F.CatchExit -> Printf.eprintf "node3\n"; fail2()
 
   (* the metaRuleElem contains just '-' information. We don't need to add
    * stuff in the environment. If we need stuff in environment, because
@@ -5403,13 +5430,13 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
    * Can match TrueNode/FalseNode/... so must be placed before those cases.
    *)
 
-  | A.MetaRuleElem(mcode,cstr,keep,inherited), unwrap_node ->
+  | A.MetaRuleElem(mcode,cstr,keep,inherited), unwrap_node -> Printf.eprintf "node4\n";
       let default = A.MetaRuleElem(mcode,cstr,keep,inherited), unwrap_node in
       (match unwrap_node with
       | F.CaseNode _
       | F.TrueNode _ | F.FalseNode | F.AfterNode _ | F.EndNode
       | F.LoopFallThroughNode  | F.FallThroughNode
-      | F.InLoopNode ->
+      | F.InLoopNode -> Printf.eprintf "node5\n";
           if X.mode = PatternMode
           then return default
           else
@@ -5418,7 +5445,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
               (* minusize or contextize a fake node is ok *)
             else return default
 
-      | F.EndStatement None ->
+      | F.EndStatement None -> Printf.eprintf "node6\n";
           if X.mode = PatternMode then return default
           else
               (* DEAD CODE NOW ? only useful in -no_cocci_vs_c_3 ?
@@ -5431,17 +5458,17 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
               *)
             raise Todo
 
-      | F.EndStatement (Some i1) ->
+      | F.EndStatement (Some i1) -> Printf.eprintf "node7\n";
           tokenf mcode i1 >>= (fun mcode i1 ->
             return (
               A.MetaRuleElem (mcode,cstr,keep, inherited),
               F.EndStatement (Some i1)
             ))
 
-      | F.FunHeader _ ->
+      | F.FunHeader _ -> Printf.eprintf "node8\n";
           if X.mode = PatternMode then return default
           else failwith "a MetaRuleElem can't transform a headfunc"
-      | _n ->
+      | _n -> Printf.eprintf "node9\n";
           if X.mode = PatternMode then return default
           else
           X.distrf_node (generalize_mcode mcode) node >>= (fun mcode node ->
@@ -5459,19 +5486,19 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
   | _, F.EndStatement _ | _, F.CaseNode _
   | _, F.TrueNode _ | _, F.FalseNode | _, F.AfterNode _
   | _, F.FallThroughNode | _, F.LoopFallThroughNode
-  | _, F.InLoopNode -> fail2()
+  | _, F.InLoopNode -> Printf.eprintf "node10\n"; fail2()
 
   (* really ? diff between pattern.ml and transformation.ml *)
-  | _, F.Fake -> fail2()
+  | _, F.Fake -> Printf.eprintf "node11\n"; fail2()
 
 
   (* cas general: a Meta can match everything. It matches only
    * "header"-statement. We transform only MetaRuleElem, not MetaStmt.
    * So can't have been called in transform.
    *)
-  | A.MetaStmt (ida,cstr,keep,metainfoMaybeTodo,inherited),  F.Decl(_) -> fail
+  | A.MetaStmt (ida,cstr,keep,metainfoMaybeTodo,inherited),  F.Decl(_) -> Printf.eprintf "node12\n"; fail
 
-  | A.MetaStmt (ida,cstr,keep,metainfoMaybeTodo,inherited),  unwrap_node ->
+  | A.MetaStmt (ida,cstr,keep,metainfoMaybeTodo,inherited),  unwrap_node -> Printf.eprintf "node13\n";
       (* todo: should not happen in transform mode *)
 
       (match F.extract_fullstatement node with
@@ -5492,7 +5519,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
       | None -> fail
       )
 
-  | A.MetaStmtList (ida,leninfo,cstr,keep,inherited),  unwrap_node ->
+  | A.MetaStmtList (ida,leninfo,cstr,keep,inherited),  unwrap_node -> Printf.eprintf "node14\n";
       (* todo: should not happen in transform mode *)
 
       (match F.extract_fullstatement node with
@@ -5514,23 +5541,23 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
       | _ -> fail
       )
 
-  | A.TopExp ea, F.DefineExpr eb  ->
+  | A.TopExp ea, F.DefineExpr eb  -> Printf.eprintf "node15\n";
       expression ea eb >>= (fun ea eb ->
         return (
           A.TopExp ea,
           F.DefineExpr eb
         ))
 
-  | A.TopExp ea, F.DefineType eb  ->
+  | A.TopExp ea, F.DefineType eb  -> Printf.eprintf "node16\n";
       (match A.unwrap ea with
-	A.TypeExp(ft) ->
+	A.TypeExp(ft) -> Printf.eprintf "type exp\n";
 	  fullType ft eb >>= (fun ft eb ->
             return (
               A.TopExp (A.rewrap ea (A.TypeExp(ft))),
               F.DefineType eb
             ))
       |	_ -> fail)
-  | A.TopInit ea, F.DefineInit eb  ->
+  | A.TopInit ea, F.DefineInit eb  -> Printf.eprintf "node17\n";
       initialiser ea eb >>= (fun ea eb ->
         return (
           A.TopInit ea,
@@ -5577,7 +5604,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
 
       (* kind of iso, initialisation vs affectation *)
       (match A.unwrap exp, nodeb with
-      | A.Assignment (ea, op, eb, true), F.Decl decl ->
+      | A.Assignment (ea, op, eb, true), F.Decl decl -> Printf.eprintf "node18\n";
 	  let n =
             initialisation_to_affectation decl +> F.rewrap node in
 	  X.cocciExp expfn exp n >>= (fun exp n ->
@@ -5591,7 +5618,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
             A.Exp exp,
             F.unwrap node)))
 
-  | A.Ty ty, nodeb ->
+  | A.Ty ty, nodeb -> Printf.eprintf "ty node\n";
       X.cocciTy fullType ty node >>= (fun ty node ->
         return (
           A.Ty ty,
@@ -5599,7 +5626,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
         )
       )
 
-  | A.TopId id, nodeb ->
+  | A.TopId id, nodeb -> Printf.eprintf "node19\n";
       X.cocciId (ident DontKnow) id node >>= (fun id node ->
         return (
           A.TopId id,
@@ -5624,7 +5651,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
                   f_endattr = endattrs;
                   f_body = body;
                   f_old_c_style = oldstyle;
-                  }, ii) ->
+                  }, ii) -> Printf.eprintf "node20\n";
       assert (body = []);
 
       if oldstyle <> None
@@ -5692,7 +5719,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
       | _ -> raise (Impossible 49)
       )
 
-  | A.Decl decla, F.Decl declb ->
+  | A.Decl decla, F.Decl declb -> Printf.eprintf "node21\n";
       annotated_decl decla declb >>=
        (fun decla declb ->
         return (
@@ -5701,21 +5728,21 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
         ))
 
 
-  | A.SeqStart mcode, F.SeqStart (st, level, i1) ->
+  | A.SeqStart mcode, F.SeqStart (st, level, i1) -> Printf.eprintf "node22\n";
       tokenf mcode i1 >>= (fun mcode i1 ->
         return (
           A.SeqStart mcode,
           F.SeqStart (st, level, i1)
         ))
 
-  | A.SeqEnd mcode, F.SeqEnd (level, i1) ->
+  | A.SeqEnd mcode, F.SeqEnd (level, i1) -> Printf.eprintf "node23\n";
       tokenf mcode i1 >>= (fun mcode i1 ->
         return (
           A.SeqEnd mcode,
           F.SeqEnd (level, i1)
           ))
 
-  | A.ExprStatement (Some ea, ia1), F.ExprStatement (st, (Some eb, ii)) ->
+  | A.ExprStatement (Some ea, ia1), F.ExprStatement (st, (Some eb, ii)) -> Printf.eprintf "node24\n";
       let ib1 = tuple_of_list1 ii in
       expression ea eb >>= (fun ea eb ->
       tokenf ia1 ib1 >>= (fun ia1 ib1 ->
@@ -5725,7 +5752,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
         )
       ))
 
-  | A.ExprStatement (None, ia1), F.ExprStatement (st, (None, [ib1])) ->
+  | A.ExprStatement (None, ia1), F.ExprStatement (st, (None, [ib1])) -> Printf.eprintf "node25\n";
       (* ia1/ib1 represents a ; *)
       tokenf ia1 ib1 >>= (fun ia1 ib1 ->
         return (
@@ -5734,13 +5761,13 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
         )
       )
 
-  | _, F.ExprStatement (st, (None, [])) ->
+  | _, F.ExprStatement (st, (None, [])) -> Printf.eprintf "node26\n";
       (* This case occurs when we have eg nothing after a switch label
 	 and so there is no semicolon.  Indeed, there is no match, so any
 	 match against this fails. *)
       fail
 
-  | A.IfHeader (ia1,ia2, ea, ia3), F.IfHeader (st, (eb,ii)) ->
+  | A.IfHeader (ia1,ia2, ea, ia3), F.IfHeader (st, (eb,ii)) -> Printf.eprintf "node27\n";
       let (ib1, ib2, ib3) = tuple_of_list3 ii in
       expression ea eb >>= (fun ea eb ->
       tokenf ia1 ib1 >>= (fun ia1 ib1 ->
@@ -5751,12 +5778,16 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
           F.IfHeader (st, (eb,[ib1;ib2;ib3]))
         )))))
 
-  | A.Else ia, F.Else ib ->
+  | A.Else ia, F.Else ib -> Printf.eprintf "node28\n";
       tokenf ia ib >>= (fun ia ib ->
         return (A.Else ia, F.Else ib)
       )
 
+<<<<<<< HEAD
   | A.WhileHeader (ia1, ia2, conda, ia3), F.WhileHeader (st, (condb, ii)) ->
+=======
+  | A.WhileHeader (ia1, ia2, ea, ia3), F.WhileHeader (st, (eb, ii)) -> Printf.eprintf "node29\n";
+>>>>>>> 1721622b (temporary, not working on td1)
       let (ib1, ib2, ib3) = tuple_of_list3 ii in
       (match (conda,condb) with
         (A.WhileExp ea,B.WhileExp  eb) ->
@@ -5775,13 +5806,13 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
           F.WhileHeader (st, (condb, [ib1;ib2;ib3]))
         )))))
 
-  | A.DoHeader ia, F.DoHeader (st, ib) ->
+  | A.DoHeader ia, F.DoHeader (st, ib) -> Printf.eprintf "node30\n";
       tokenf ia ib >>= (fun ia ib ->
         return (
           A.DoHeader ia,
           F.DoHeader (st, ib)
         ))
-  | A.WhileTail (ia1,ia2,ea,ia3,ia4), F.DoWhileTail (eb, ii) ->
+  | A.WhileTail (ia1,ia2,ea,ia3,ia4), F.DoWhileTail (eb, ii) -> Printf.eprintf "node31\n";
       let (ib1, ib2, ib3, ib4) = tuple_of_list4 ii in
       expression ea eb >>= (fun ea eb ->
       tokenf ia1 ib1 >>= (fun ia1 ib1 ->
@@ -5793,7 +5824,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
           F.DoWhileTail (eb, [ib1;ib2;ib3;ib4])
         ))))))
   | A.IteratorHeader (ia1, ia2, eas, ia3), F.MacroIterHeader (st, ((s,ebs),ii))
-      ->
+      -> Printf.eprintf "node32\n";
       let (ib1, ib2, ib3) = tuple_of_list3 ii in
 
       ident_str_info ia1 (s, ib1) >>= (fun ia1 (s, ib1) ->
@@ -5810,7 +5841,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
 
   | A.ForHeader (ia1, ia2, firsta, ia5),
     F.ForHeader (st, ((firstb), ii))
-    ->
+    -> Printf.eprintf "node33\n";
       let (ib1, ib2, ib5) = tuple_of_list3 ii in
       (match (firsta,firstb) with
 	(A.ForExp(ea1opt, ia3, ea2opt, ia4, ea3opt),
@@ -5872,7 +5903,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
         )))))
 
 
-  | A.SwitchHeader(ia1,ia2,ea,ia3), F.SwitchHeader (st, (eb,ii)) ->
+  | A.SwitchHeader(ia1,ia2,ea,ia3), F.SwitchHeader (st, (eb,ii)) -> Printf.eprintf "node34\n";
       let (ib1, ib2, ib3) = tuple_of_list3 ii in
       tokenf ia1 ib1 >>= (fun ia1 ib1 ->
       tokenf ia2 ib2 >>= (fun ia2 ib2 ->
@@ -5883,7 +5914,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
           F.SwitchHeader (st, (eb,[ib1;ib2;ib3]))
         )))))
 
-  | A.Break (ia1, ia2), F.Break (st, ((),ii),fromswitch) ->
+  | A.Break (ia1, ia2), F.Break (st, ((),ii),fromswitch) -> Printf.eprintf "node35\n";
       let (ib1, ib2) = tuple_of_list2 ii in
       tokenf ia1 ib1 >>= (fun ia1 ib1 ->
       tokenf ia2 ib2 >>= (fun ia2 ib2 ->
@@ -5892,7 +5923,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
           F.Break (st, ((),[ib1;ib2]), fromswitch)
         )))
 
-  | A.Continue (ia1, ia2), F.Continue (st, ((),ii)) ->
+  | A.Continue (ia1, ia2), F.Continue (st, ((),ii)) -> Printf.eprintf "node36\n";
       let (ib1, ib2) = tuple_of_list2 ii in
       tokenf ia1 ib1 >>= (fun ia1 ib1 ->
       tokenf ia2 ib2 >>= (fun ia2 ib2 ->
@@ -5901,7 +5932,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
           F.Continue (st, ((),[ib1;ib2]))
         )))
 
-  | A.Return (ia1, ia2), F.Return (st, ((),ii)) ->
+  | A.Return (ia1, ia2), F.Return (st, ((),ii)) -> Printf.eprintf "node37\n";
       let (ib1, ib2) = tuple_of_list2 ii in
       tokenf ia1 ib1 >>= (fun ia1 ib1 ->
       tokenf ia2 ib2 >>= (fun ia2 ib2 ->
@@ -5910,7 +5941,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
           F.Return (st, ((),[ib1;ib2]))
         )))
 
-  | A.ReturnExpr (ia1, ea, ia2), F.ReturnExpr (st, (eb, ii)) ->
+  | A.ReturnExpr (ia1, ea, ia2), F.ReturnExpr (st, (eb, ii)) -> Printf.eprintf "node38\n";
       let (ib1, ib2) = tuple_of_list2 ii in
       tokenf ia1 ib1 >>= (fun ia1 ib1 ->
       tokenf ia2 ib2 >>= (fun ia2 ib2 ->
@@ -5920,7 +5951,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
           F.ReturnExpr (st, (eb, [ib1;ib2]))
         ))))
 
-  | A.Undef(undefa,ida), F.DefineHeader ((idb, ii), B.Undef) ->
+  | A.Undef(undefa,ida), F.DefineHeader ((idb, ii), B.Undef) -> Printf.eprintf "node39\n";
       let (defineb, iidb, ieol) = tuple_of_list3 ii in
       ident_str_info ida (idb, iidb) >>= (fun ida (idb, iidb) ->
       tokenf undefa defineb >>= (fun undefa defineb ->
@@ -5931,7 +5962,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
       )
 
 
-  | A.DefineHeader(definea,ida,params), F.DefineHeader ((idb, ii), defkind) ->
+  | A.DefineHeader(definea,ida,params), F.DefineHeader ((idb, ii), defkind) -> Printf.eprintf "node40\n";
       let (defineb, iidb, ieol) = tuple_of_list3 ii in
       ident_str_info ida (idb, iidb) >>= (fun ida (idb, iidb) ->
       tokenf definea defineb >>= (fun definea defineb ->
@@ -5963,7 +5994,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
       ))
 
   | A.TemplateDefinitionHeader(tmpkwa,laba,paramsa,raba),
-      F.TemplateHeader(paramsb,ii) ->
+      F.TemplateHeader(paramsb,ii) -> Printf.eprintf "node41\n";
 	let (tmpkwb,labb,rabb) = tuple_of_list3 ii in
 	tokenf tmpkwa tmpkwb >>= (fun tmpkwa tmpkwb ->
 	tokenf laba labb >>= (fun laba labb ->
@@ -5975,14 +6006,14 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
 	    A.TemplateDefinitionHeader(tmpkwa,laba,paramsa,raba),
 	    F.TemplateHeader(paramsb,[tmpkwb;labb;rabb]))))))
 
-  | A.CppTop(dia), F.CppTop(dib) ->
+  | A.CppTop(dia), F.CppTop(dib) -> Printf.eprintf "node42\n";
       directive dia dib >>= (fun diaunwrap dib ->
 	let dia = A.rewrap dia diaunwrap in
 	return(
 	A.CppTop(dia),
 	F.CppTop(dib)))
 
-  | A.Default(def,colon), F.Default (st, ((),ii)) ->
+  | A.Default(def,colon), F.Default (st, ((),ii)) -> Printf.eprintf "node44\n";
       let (ib1, ib2) = tuple_of_list2 ii in
       tokenf def ib1 >>= (fun def ib1 ->
       tokenf colon ib2 >>= (fun colon ib2 ->
@@ -5991,7 +6022,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
           F.Default (st, ((),[ib1;ib2]))
         )))
 
-  | A.Case(case,ea,colon), F.Case (st, (eb,ii)) ->
+  | A.Case(case,ea,colon), F.Case (st, (eb,ii)) -> Printf.eprintf "node45\n";
       let (ib1, ib2) = tuple_of_list2 ii in
       tokenf case ib1 >>= (fun case ib1 ->
       expression ea eb >>= (fun ea eb ->
@@ -6002,14 +6033,14 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
         ))))
 
   (* only occurs in the predicates generated by asttomember *)
-  | A.DisjRuleElem eas, _ ->
+  | A.DisjRuleElem eas, _ -> Printf.eprintf "node46\n";
       (eas +>
       List.fold_left (fun acc ea -> acc >|+|> (rule_elem_node ea node)) fail)
 	>>= (fun ea eb -> return (A.unwrap ea,F.unwrap eb))
 
-  | _, F.ExprStatement (_, (None, ii)) -> fail (* happen ? *)
+  | _, F.ExprStatement (_, (None, ii)) -> Printf.eprintf "node47\n"; fail (* happen ? *)
 
-  | A.Label(id,dd), F.Label (st, nameb, ((),ii)) ->
+  | A.Label(id,dd), F.Label (st, nameb, ((),ii)) -> Printf.eprintf "node48\n";
       let (ib2) = tuple_of_list1 ii in
       ident DontKnow id nameb >>= (fun ida nameb ->
       tokenf dd ib2 >>= (fun dd ib2 ->
@@ -6018,7 +6049,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
 	F.Label (st,nameb, ((),[ib2]))
       )))
 
-  | A.Goto(goto,id,sem),          F.Goto (st,nameb, ((),ii))       ->
+  | A.Goto(goto,id,sem),          F.Goto (st,nameb, ((),ii))       -> Printf.eprintf "node49\n";
       let (ib1,ib3) = tuple_of_list2 ii in
       tokenf goto ib1 >>= (fun goto ib1 ->
       ident DontKnow id nameb >>= (fun id nameb ->
@@ -6028,7 +6059,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
             F.Goto (st,nameb, ((),[ib1;ib3]))
           ))))
 
-  | A.Exec(exec,lang,code,sem), F.Exec(st,(code2,ii)) ->
+  | A.Exec(exec,lang,code,sem), F.Exec(st,(code2,ii)) -> Printf.eprintf "node50\n";
       let (exec2,lang2,sem2) = tuple_of_list3 ii in
       tokenf exec exec2 >>= (fun exec exec2 ->
       tokenf lang lang2 >>= (fun lang lang2 ->
@@ -6041,7 +6072,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
 	    A.Exec(exec,lang,code,sem),
 	    F.Exec(st,(code2,[exec2;lang2;sem2])))))))
 
-  | (A.AsRe(re,asre), b) ->
+  | (A.AsRe(re,asre), b) -> Printf.eprintf "node51\n";
       rule_elem_node re node >>= (fun re _node ->
       rule_elem_node asre node >>= (fun asre _node ->
 	return(

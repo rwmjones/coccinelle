@@ -637,7 +637,7 @@ and base_typeC allminus t =
 		  mcode lb, enum_decl_dots ids, mcode rb)
   | Ast0.StructUnionName(kind,name) ->
       Ast.StructUnionName(mcode kind,get_option ident name)
-  | Ast0.StructUnionDef(ty,lb,decls,rb) ->
+  | Ast0.StructUnionDef(ty,lb,decls,rb) -> Printf.eprintf "have a struct union def\n";
       Ast.StructUnionDef(typeC allminus ty,mcode lb,
 			 field_dots decls, mcode rb)
   | Ast0.TypeOfExpr(tf,lp,exp,rp) ->
@@ -647,7 +647,7 @@ and base_typeC allminus t =
       Ast.TypeOfType(mcode tf, mcode lp,typeC allminus ty,mcode rp)
   | Ast0.TypeName(name) -> Ast.TypeName(ident name)
   | Ast0.AutoType(auto) -> Ast.AutoType(mcode auto)
-  | Ast0.MetaType(name,cstr,_) ->
+  | Ast0.MetaType(name,cstr,_) -> Printf.eprintf "have a metatype\n";
       let cstr' = constraints cstr in
       Ast.MetaType(mcode name,cstr',unitary,false)
   | _ -> failwith "ast0toast: unexpected type"
