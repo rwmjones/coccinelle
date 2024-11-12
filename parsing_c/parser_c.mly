@@ -2181,20 +2181,19 @@ gcc_comma_opt_struct:
 
 s_or_u_spec2:
  | cpp_struct_or_union qualname optfinal TDotDot base_classes tobrace_struct cpp_struct_decl_list_gcc tcbrace_struct
-     { StructUnion (fst $1, Some $2, $3, $5, $7),  [snd $1;$4;$6;$8]  }
+     { StructUnion (fst $1, Some $2, $3, $5, $7),  [snd $1;$4;$6;$8] (* 4: su, :, {, } *) }
  | cpp_struct_or_union qualname optfinal tobrace_struct cpp_struct_decl_list_gcc tcbrace_struct
-     { StructUnion (fst $1, Some $2, $3, [], $5),  [snd $1;$4;$6]  }
+     { StructUnion (fst $1, Some $2, $3, [], $5),  [snd $1;$4;$6] (* 3: su, {, } *) }
  | struct_or_union ident tobrace_struct struct_decl_list_gcc tcbrace_struct
-     { StructUnion (fst $1, Some (RegularName (mk_string_wrap $2)), None, [], $4),  [snd $1;$3;$5]  }
- | cpp_struct_or_union TDotDot base_classes tobrace_struct
-     cpp_struct_decl_list_gcc tcbrace_struct
-     { StructUnion (fst $1, None, None, $3, $5), [snd $1;$2;$4;$6] }
+     { StructUnion (fst $1, Some (RegularName (mk_string_wrap $2)), None, [], $4),  [snd $1;$3;$5] (* 3: su, {, } *) }
+ | cpp_struct_or_union TDotDot base_classes tobrace_struct cpp_struct_decl_list_gcc tcbrace_struct
+     { StructUnion (fst $1, None, None, $3, $5), [snd $1;$2;$4;$6] (* 4: su, :, {, } *) }
  | cpp_struct_or_union tobrace_struct cpp_struct_decl_list_gcc tcbrace_struct
-     { StructUnion (fst $1, None, None, [], $3), [snd $1;$2;$4] }
+     { StructUnion (fst $1, None, None, [], $3), [snd $1;$2;$4] (* 3: su, {, } *) }
  | struct_or_union tobrace_struct struct_decl_list_gcc tcbrace_struct
-     { StructUnion (fst $1, None, None, [], $3), [snd $1;$2;$4] }
+     { StructUnion (fst $1, None, None, [], $3), [snd $1;$2;$4] (* 3: su, {, } *) }
  | struct_or_union ident
-     { StructUnionName (fst $1, (RegularName (mk_string_wrap $2))), [snd $1;snd $2] }
+     { StructUnionName (fst $1, (RegularName (mk_string_wrap $2))), [snd $1] }
  | cpp_struct_or_union qualname
      { StructUnionName (fst $1, $2), [snd $1] }
 
