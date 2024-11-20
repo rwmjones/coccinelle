@@ -914,7 +914,7 @@ delimited_list_len:
 
 
 %inline metakindnosym:
-  TTypedef ids=comma_list(pure_ident_or_meta_ident_nosym)
+  TTypedef ids=comma_list(pure_ident_or_meta_ident_nosym_typeid)
     { (ids,fun arity (_,name) pure check_meta ->
       if arity = Ast_cocci.NONE && pure = Ast0_cocci.Impure
       then (!Data.add_type_name name; [])
@@ -2800,6 +2800,12 @@ pure_ident_or_meta_ident_nosym:
        pure_ident                { (None,Parse_aux.id2name $1) }
      | pure_ident_kwd            { (None,$1) }
      | meta_ident                { $1 }
+
+pure_ident_or_meta_ident_nosym_typeid:
+       pure_ident                { (None,Parse_aux.id2name $1) }
+     | pure_ident_kwd            { (None,$1) }
+     | meta_ident                { $1 }
+     | TTypeId                   { (None,Parse_aux.id2name $1) } // for typedef b/c handled in lexer
 
 pure_ident_or_meta_ident_nosym2(extra):
        pure_ident_or_meta_ident_nosym { $1 }
