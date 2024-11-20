@@ -2766,10 +2766,10 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
                let tya0 = A.Type(allminus, cvbefore, tya1, cvafter) +> A.rewrap tya0 in
 
                match structnameb with
-               | _nQ, [], (B.StructUnionName (sub, s), [iisub;iisbopt]) ->
+               | _nQ, [], (B.StructUnionName (sub, s), [iisub]) ->
 
-                   let typb1 = B.StructUnion (sub,sbopt,optfinal,base_classes,declsb),
-                     [iisub;iisbopt;lbb;rbb] in
+                   let typb1 = B.StructUnion (sub,Some s,optfinal,base_classes,declsb),
+                     [iisub;lbb;rbb] in
                    let typb0 = ((qu, il), attrb, typb1) in
 
                    return (
