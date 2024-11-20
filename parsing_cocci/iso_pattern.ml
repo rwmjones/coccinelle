@@ -798,11 +798,8 @@ let match_maker checks_needed context_required whencode_allowed =
 		   match_option check_mcode lp1_opt lp2_opt;
 		  match_typeC ty1 ty2; match_option check_mcode rp1_opt rp2_opt;
 		   match_option check_args args1_opt args2_opt]
-	  | (Ast0.TupleExpr(lba,argsa,rba),Ast0.TupleExpr(lbb,argsb,rbb)) ->
-              conjunct_many_bindings
-		[check_mcode lba lbb; check_mcode rba rbb;
-		  match_dots match_expr is_elist_matcher do_elist_match argsa
-		    argsb]
+	  | (Ast0.TupleExpr(inita),Ast0.TupleExpr(initb)) ->
+	      match_init inita initb
 	  | (Ast0.Constructor(lp1,tya,rp1,inita),
 	     Ast0.Constructor(lp,tyb,rp,initb)) ->
 	       conjunct_many_bindings

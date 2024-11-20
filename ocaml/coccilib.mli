@@ -172,7 +172,7 @@ module Ast_c :
       | ParenExpr of expression
       | New of argument wrap2 list option * fullType * argument wrap2 list option
       | Delete of bool * expression
-      | TupleExpr of argument wrap2 list
+      | TupleExpr of initialiser
       | Defined of name
     and argument = (expression, weird_argument) Common.either
     and weird_argument =
@@ -2474,13 +2474,7 @@ module Ast_cocci :
       | DeleteArr of string mcode * string mcode * string mcode * expression
       | New of string mcode * arguments option * string mcode option * fullType * string mcode option *
 	    arguments option
-<<<<<<< HEAD
-      | TemplateInst of expression (* name *) * string mcode (* < *) *
-            expression dots * string mcode (* > *)
       | TupleExpr of initialiser
-=======
-      | TupleExpr of string mcode (* { *) * expression dots * string mcode (* } *)
->>>>>>> 3b98b273 (temporary commit before we undo all the qualname stuff)
       | TypeExp of fullType
       | Paren of string mcode * expression * string mcode
       | Constructor of string mcode * fullType * string mcode * initialiser
@@ -3273,13 +3267,7 @@ module Ast0_cocci :
       | DeleteArr of string mcode * string mcode * string mcode * expression
       | New of string mcode * arguments option * string mcode option * typeC * string mcode option *
 	    arguments option
-<<<<<<< HEAD
-      | TemplateInst of expression (* name *) * string mcode (* < *) *
-            expression dots * string mcode (* > *)
       | TupleExpr of initialiser
-=======
-      | TupleExpr of string mcode (* { *) * expression dots * string mcode (* } *)
->>>>>>> 3b98b273 (temporary commit before we undo all the qualname stuff)
       | TypeExp of typeC
       | Constructor of string mcode * typeC * string mcode * initialiser
       | MetaErr of Ast_cocci.meta_name mcode * constraints * pure

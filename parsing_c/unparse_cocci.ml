@@ -528,10 +528,8 @@ and expression e =
       fullType ty;
       print_option (function e -> mcode print_string e) rp_opt;
       print_option print_args args_opt;
-  | Ast.TupleExpr(lb,args,rb) ->
-      mcode print_string lb;
-      dots (function _ -> ()) arg_expression args;
-      mcode print_string rb
+  | Ast.TupleExpr(init) ->
+      initialiser true init
   | Ast.TypeExp(ty) -> fullType ty
   | Ast.Constructor(lp,ty,rp,init) ->
       mcode print_string_box lp; fullType ty; close_box();

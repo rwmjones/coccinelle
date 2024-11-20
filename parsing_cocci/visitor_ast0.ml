@@ -231,11 +231,9 @@ let visitor mode bind option_default
 	    let (args_n, args) = get_option argslist args_opt in
 	    (multibind [nw_n;pp_opt_n;lp2_n;ty_n;rp2_n;args_n],
 	     Ast0.New(nw,pp_opt,lp2,ty,rp2,args_opt))
-	| Ast0.TupleExpr(lb,args,rb) ->
-            let (lb_n,lb) = string_mcode lb in
-            let (args_n,args) = expression_dots args in
-            let (rb_n,rb) = string_mcode rb in
-            (multibind [lb_n;args_n;rb_n], Ast0.TupleExpr(lb,args,rb))
+        | Ast0.TupleExpr(init) ->
+            let (init_n,init) = initialiser init in
+            (init_n, Ast0.TupleExpr(init))
 	| Ast0.TypeExp(ty) ->
 	    let (ty_n,ty) = typeC ty in
 	    (ty_n,Ast0.TypeExp(ty))

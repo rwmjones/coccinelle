@@ -481,11 +481,9 @@ and expression e =
       | (None,None) -> mkres e tmp (promote_mcode nw) ty
       | (None,Some x) -> mkres e tmp (promote_mcode nw) (promote_mcode x)
       | (Some (lp,args,rp),_) -> mkres e tmp (promote_mcode nw) (promote_mcode rp))
-  | Ast0.TupleExpr(lb,args,rb) ->
-      let lb = normal_mcode lb in
-      let args = dots is_exp_dots (Some(promote_mcode lb)) expression args in
-      let rb = normal_mcode rb in
-      mkres e (Ast0.TupleExpr(lb,args,rb)) args (promote_mcode rb)
+  | Ast0.TupleExpr(init) ->
+      let init = initialiser init in
+      mkres e (Ast0.TupleExpr(init)) init init
   | Ast0.TypeExp(ty) ->
       let ty = typeC ty in mkres e (Ast0.TypeExp(ty)) ty ty
   | Ast0.Constructor(lp,ty,rp,init) ->

@@ -126,7 +126,7 @@ and base_expression =
   | New            of string mcode (* new *) * arguments option *
 	           string mcode (* ( *) option * typeC *
 	           string mcode (* ) *) option * arguments option
-  | TupleExpr      of string mcode (* { *) * expression dots * string mcode (* } *)
+  | TupleExpr      of initialiser
   | TypeExp        of typeC
   | Constructor    of string mcode (* ( *) * typeC * string mcode (* ) *) *
  	              initialiser

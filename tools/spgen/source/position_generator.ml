@@ -386,9 +386,9 @@ let rec expression_pos exp snp
   | Ast0.DeleteArr(deletemc,lb,rb,exp) ->
       let constructor ~mc = Ast0.DeleteArr(mc,lb,rb,exp) in
       mcode_wrap ~mc:deletemc ~constructor snp
-  | Ast0.TupleExpr(lb, expdots, rb) ->
-      let constructor ~mc = Ast0.TupleExpr(lb, expdots, rb) in
-      mcode_wrap ~mc:lb ~constructor snp
+  | Ast0.TupleExpr(init) ->
+      let constructor ~item = Ast0.TupleExpr(item) in
+      item_wrap ~item:init ~item_posfn:initialiser_pos ~constructor snp
   | Ast0.TypeExp(typec) ->
       let constructor ~item = Ast0.TypeExp(item) in
       item_wrap ~item:typec ~item_posfn:type_pos ~constructor snp

@@ -210,8 +210,10 @@ let structdef_to_struct_name ty =
       let iis = Ast_c.get_ii_typeC_take_care tybis in
       (match sopt, iis with
       (* todo? but what if correspond to a nested struct def ? *)
-      | Some s , [i1;i2;i3;i4] ->
-          qu, attr, Ast_c.mk_tybis (StructUnionName (su, s)) [i1;i2]
+      | Some s, [i1;i2;i3;i4] ->
+          qu, attr, Ast_c.mk_tybis (StructUnionName (su, s)) [i1]
+      | Some s, [i1;i2;i3] ->
+          qu, attr, Ast_c.mk_tybis (StructUnionName (su, s)) [i1]
       | None, _ ->
           ty
       | x -> raise (Impossible 126)

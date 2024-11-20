@@ -464,11 +464,8 @@ and expression e =
 	let rp2 = get_option mcode rp_opt in
 	let args_opt = get_option argslist args_opt in
 	Ast.New(nw,pp_opt,lp2,ty,rp2,args_opt)
-    | Ast0.TupleExpr(lb,args,rb) ->
-	let lb = mcode lb in
-	let args = dots expression args in
-	let rb = mcode rb in
-	Ast.TupleExpr(lb,args,rb)
+    | Ast0.TupleExpr(init) ->
+	Ast.TupleExpr(initialiser init)
     | Ast0.TypeExp(ty) ->
 	let allminus = check_allminus.VT0.combiner_rec_expression e in
 	Ast.TypeExp(typeC allminus ty)

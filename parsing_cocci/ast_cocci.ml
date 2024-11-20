@@ -211,7 +211,7 @@ and base_expression =
   | New            of string mcode (* new *) * arguments option *
 	           string mcode (* ( *) option * fullType *
 	           string mcode (* ) *) option * arguments option
-  | TupleExpr      of string mcode (* { *) * expression dots * string mcode (* } *)
+  | TupleExpr      of initialiser
   | TypeExp        of fullType (*type name used as an expression, only in
 				  arg or #define*)
 

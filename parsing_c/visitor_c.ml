@@ -344,8 +344,7 @@ let rec vk_expr = fun bigf expr ->
 	vk_type bigf t;
 	do_option (vk_argument_list bigf) init
     | Delete (_,e) -> vk_expr bigf e
-    | TupleExpr(args) ->
-	vk_argument_list bigf args
+    | TupleExpr(args) -> vk_ini bigf args
     | Defined name -> vk_name bigf name
 
 
@@ -1408,10 +1407,7 @@ let rec vk_expr_s = fun bigf expr ->
 	    fmap (function init -> init +> List.map (fun (e,ii) ->
               vk_argument_s bigf e, iif ii)) init)
       | Delete (box,e) -> Delete (box,vk_expr_s bigf e)
-      | TupleExpr(args) ->
-	  TupleExpr(List.map
-		      (fun (e,ii) -> vk_argument_s bigf e, iif ii)
-                      args)
+      | TupleExpr(init) -> TupleExpr(vk_ini_s bigf init)
       | Defined name  -> Defined (vk_name_s bigf name) in
     (e', typ'), (iif ii)
   in exprf expr

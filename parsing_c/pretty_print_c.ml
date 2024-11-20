@@ -207,8 +207,8 @@ let mk_pretty_printers
     | Delete(true,t), [i1;i2;i3] ->
 	pr_elem i1; pr_space(); pr_elem i2; pr_elem i3; pr_space();
 	pp_expression t
-    | TupleExpr(arg), [i1] ->
-        pp_arg_list arg; pr_elem i1;
+    | TupleExpr(init), [] ->
+	pp_init init
     | Defined name, [i1] ->
         pr_elem i1; (* defined *) pr_space();
         pp_name name;

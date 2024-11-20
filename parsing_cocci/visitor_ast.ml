@@ -315,11 +315,8 @@ let combiner bind option_default mcode donothing
 	  let lrp = get_option string_mcode rp_opt in
 	  let largs_opt = get_option argslist args_opt in
           multibind [lnw; lpp_opt; llp; lty; lrp; largs_opt]
-      | Ast.TupleExpr(lb,args,rb) ->
-	  let llb = string_mcode lb in
-	  let largs = expression_dots args in
-	  let lrb = string_mcode rb in
-	  multibind [llb; largs; lrb]
+      | Ast.TupleExpr(init) ->
+	  initialiser init
       | Ast.TypeExp(ty) -> fullType ty
       | Ast.Constructor(lp,ty,rp,init) ->
 	  let llp = string_mcode lp in
@@ -1556,11 +1553,8 @@ let rebuilder mcode donothing
 	    let lrp_opt = get_option string_mcode rp_opt in
 	    let largs_opt = get_option argslist args_opt in
 	    Ast.New(lnw,lpp_opt,llp_opt,lty,lrp_opt,largs_opt)
-	| Ast.TupleExpr(lb,args,rb) ->
-            let llb = string_mcode lb in
-            let largs = expression_dots args in
-            let lrb = string_mcode rb in
-            Ast.TupleExpr(llb, largs, lrb)
+	| Ast.TupleExpr(init) ->
+	    Ast.TupleExpr(initialiser init)
 	| Ast.TypeExp(ty) -> Ast.TypeExp(fullType ty)
 	| Ast.Constructor(lp,ty,rp,init) ->
 	    let llp = string_mcode lp in

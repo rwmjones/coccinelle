@@ -2075,31 +2075,33 @@ one_decl_noender:
       { let cv = List.map (fun x -> Ast0.CV x) cv in
 	let (id,fn) = d in
         let idtype = Parse_aux.make_cv cv (Ast0_cocci.wrap (Ast0_cocci.TypeName i)) midattrs in
-        fun (str,pv) ->
-	Ast0_cocci.wrap(Ast0_cocci.UnInit(al,s,fn idtype,id,endattrs,Parse_aux.clt2mcode str pv)) }
+        fun optpv ->
+          let (str,pv) = Common.opt_get optpv in
+	  Ast0_cocci.wrap(Ast0_cocci.UnInit(al,s,fn idtype,id,endattrs,Parse_aux.clt2mcode str pv)) }
   | al=ioption(alignas) s=ioption(storage) cv=const_vol i=fullident midattrs=const_vol_attr_list
       d=d_ident a=attr_list q=TEq e=initialize
       { let cv = List.map (fun x -> Ast0.CV x) cv in
 	let (id,fn) = d in
 	let idtype = Parse_aux.make_cv cv (Ast0_cocci.wrap (Ast0_cocci.TypeName i)) midattrs in
-        fun (str,pv) ->
-	Ast0_cocci.wrap(Ast0_cocci.Init(al,s,fn idtype,id,a,Parse_aux.clt2mcode "=" q,e,
-					Parse_aux.clt2mcode str pv)) }
+        fun optpv ->
+          let opv = Common.fmap (fun (str,pv) -> Parse_aux.clt2mcode str pv) optpv in
+	  Ast0_cocci.wrap(Ast0_cocci.Init(al,s,fn idtype,id,a,Parse_aux.clt2mcode "=" q,e,
+					  opv)) }
   | s=ioption(storage) par=attr_list d=decl_ident o=TOPar e=eexpr_list_option c=TCPar
       ar=attr_list
       { fun optpv ->
-          let (str,pv) = Common.opt_get optpv in
-	  Ast0_cocci.wrap(Ast0_cocci.MacroDecl(s,par,d,Parse_aux.clt2mcode "(" o,e,
+        let (str,pv) = Common.opt_get optpv in
+	Ast0_cocci.wrap(Ast0_cocci.MacroDecl(s,par,d,Parse_aux.clt2mcode "(" o,e,
 				  Parse_aux.clt2mcode ")" c,ar,Parse_aux.clt2mcode str pv)) }
   | s=ioption(storage) par=attr_list
       d=decl_ident o=TOPar e=eexpr_list_option c=TCPar ar=attr_list q=TEq i=initialize
       { fun optpv ->
-          let (str,pv) = Common.opt_get optpv in
+        let (str,pv) = Common.opt_get optpv in
 	Ast0_cocci.wrap
-            (Ast0_cocci.MacroDeclInit
-               (s,par,d,Parse_aux.clt2mcode "(" o,e,
-                Parse_aux.clt2mcode ")" c,ar,Parse_aux.clt2mcode "=" q,i,
-                Parse_aux.clt2mcode str pv)) }
+          (Ast0_cocci.MacroDeclInit
+             (s,par,d,Parse_aux.clt2mcode "(" o,e,
+              Parse_aux.clt2mcode ")" c,ar,Parse_aux.clt2mcode "=" q,i,
+              Parse_aux.clt2mcode str pv)) }
 
 
 direct_declarator(ident_type):

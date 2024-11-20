@@ -265,10 +265,11 @@ and disjexp e =
       disjmult3 (disjoption disjargs pp_opt) (disjty ty) (disjoption disjargs args_opt)
 	(fun pp_opt ty args_opt ->
 	  Ast.rewrap e (Ast.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt)))
-  | Ast.TupleExpr(lb,args,rb) ->
-      let args = disjdots disjexp args in
-      List.map (function args ->
-	   Ast.rewrap e (Ast.TupleExpr(lb,args,rb))) args
+  | Ast.TupleExpr(init) ->
+      let init = disjini init in
+      List.map
+	(function init -> Ast.rewrap e (Ast.TupleExpr(init)))
+	init
   | Ast.TypeExp(ty) ->
       let ty = disjty ty in
       List.map (function ty -> Ast.rewrap e (Ast.TypeExp(ty))) ty

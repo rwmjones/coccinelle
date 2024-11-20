@@ -1711,15 +1711,11 @@ let rec (expression: (A.expression, Ast_c.expression) matcher) =
           ((B.Delete (true, expb),typ),[dltb;lbb;rbb])
       )))))
 
-    | A.TupleExpr(lba,argsa,rba), ((B.TupleExpr(argsb),typ),ii) ->
-      let (lbb, rbb) = tuple_of_list2 ii in
-      tokenf rba rbb >>= (fun rba rbb ->
-      tokenf lba lbb >>= (fun lba lbb ->
-      arguments (seqstyle argsa) (A.unwrap argsa) argsb >>= (fun argsunwrap argsb ->
-        let argsa = A.rewrap argsa argsunwrap in
-            return (
-              ((A.TupleExpr (lba, argsa, rba)) +> wa,
-              ((B.TupleExpr (argsb), typ), [lbb;rbb]))))))
+  | A.TupleExpr(inita), ((B.TupleExpr(initb),typ),ii) ->
+      initialiser inita initb >>= (fun inita initb ->
+        return (
+        ((A.TupleExpr(inita))) +> wa,
+        ((B.TupleExpr(initb),typ),[])))
 
   (* todo? iso ? allow all the combinations ? *)
   | A.Paren (ia1, ea, ia2), ((B.ParenExpr (eb), typ),ii) ->
@@ -2488,16 +2484,17 @@ and (declaration: (A.mcodekind * bool * A.declaration,B.declaration) matcher) =
 	  (A.AsDecl(dec,asdec)) +> A.rewrap decla),
 	 decb))))
 
-  | _, (B.DeclList ([var], iiptvirgb::iifakestart::iisto)) ->
-      onedecl allminus decla (var,iiptvirgb,iisto) >>=
-      (fun decla (var,iiptvirgb,iisto) ->
+  | _, (B.DeclList (([var], has_ender), iiptvirgb::iifakestart::iisto)) ->
+      onedecl allminus decla (var,Some iiptvirgb,iisto) >>=
+      (function decla ->
+	function (var,Some iiptvirgb,iisto) ->
         X.tokenf_mck mckstart iifakestart >>= (fun mckstart iifakestart ->
           return (
             (mckstart, allminus, decla),
-            (B.DeclList ([var], iiptvirgb::iifakestart::iisto))
-          )))
+            (B.DeclList (([var], has_ender), iiptvirgb::iifakestart::iisto))))
+	  | (_,None,_) -> failwith "not possible")
 
-  | _, (B.DeclList (xs, (iiptvirgb::iifakestart::iisto))) ->
+  | _, (B.DeclList ((xs, has_ender), (iiptvirgb::iifakestart::iisto))) ->
       let indexify l =
 	let rec loop n = function
 	    [] -> []
@@ -2666,8 +2663,7 @@ and annotated_decl decla declb =
 	  (A.DElem(mckstart, allminus, decl) +> A.rewrap decla,
 	   declb)
 
-and onedecl = fun allminus decla (declb, iiptvirgb, iistob) ->
- X.all_bound (A.get_inherited decla) >&&>
+and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
  match A.unwrap decla, declb with
  (* kind of typedef iso, we must unfold, it's for the case
   * T { }; that we want to match against typedef struct { } xx_t;
@@ -2696,15 +2692,15 @@ and onedecl = fun allminus decla (declb, iiptvirgb, iistob) ->
         | None -> ()
         | Some s ->
             pr2 (Printf.sprintf
-		   "warning: both a typedef (%s) and struct name introduction (%s)"
-		   (Pretty_print_c.string_of_name nameidb) (Pretty_print_c.string_of_name s));
+                   "warning: both a typedef (%s) and struct name introduction (%s)"
+                   (Pretty_print_c.string_of_name nameidb) (Pretty_print_c.string_of_name s));
             pr2 "warning: I will consider only the typedef");
 
        let (iisub, iidots, lbb, rbb) =
-	 match ii with
-	   [iisub; lbb; rbb] -> (iisub, [], lbb, rbb)
-	 | [iisub; iidots; lbb; rbb] -> (iisub, [iidots], lbb, rbb)
-	 | _ -> failwith "unexpected number of tokens in struct union" in
+         match ii with
+           [iisub; lbb; rbb] -> (iisub, [], lbb, rbb)
+         | [iisub; iidots; lbb; rbb] -> (iisub, [iidots], lbb, rbb)
+         | _ -> failwith "unexpected number of tokens in struct union" in
 
        let structnameb =
          structdef_to_struct_name
@@ -2770,10 +2766,10 @@ and onedecl = fun allminus decla (declb, iiptvirgb, iistob) ->
                let tya0 = A.Type(allminus, cvbefore, tya1, cvafter) +> A.rewrap tya0 in
 
                match structnameb with
-               | _nQ, [], (B.StructUnionName (sub, s), [iisub]) ->
+               | _nQ, [], (B.StructUnionName (sub, s), [iisub;iisbopt]) ->
 
-                   let typb1 =
-		     B.StructUnion (sub,sbopt,optfinal,base_classes,declsb),[iisub;lbb;rbb] in
+                   let typb1 = B.StructUnion (sub,sbopt,optfinal,base_classes,declsb),
+                     [iisub;iisbopt;lbb;rbb] in
                    let typb0 = ((qu, il), attrb, typb1) in
 
                    return (
@@ -2803,10 +2799,6 @@ and onedecl = fun allminus decla (declb, iiptvirgb, iistob) ->
      ({B.v_namei= Some (nameidb, _);B.v_storage= (B.StoTypedef,_,_);}, iivirg)
      -> fail
 
-   | A.Init (align, stoa, typa, ida, endattra, eqa, inia, ptvirga),
-     ({B.v_namei=Some(nameidb, _);B.v_storage=(B.StoTypedef,_,_);}, iivirg)
-       -> fail
-
     (* could handle iso here but handled in standard.iso *)
    | A.UnInit (align, stoa, typa, ida, endattrsa, ptvirga),
      ({B.v_namei = Some (nameidb, B.NoInit);
@@ -2835,47 +2827,6 @@ and onedecl = fun allminus decla (declb, iiptvirgb, iistob) ->
            },iivirg),
 	    iiptvirgb,iistob)
          ))))))
-
-   | A.Init (align, stoa, typa, ida, endattrsa, eqa, inia, ptvirga),
-     ({B.v_namei = Some(nameidb, B.ValInit (inib, [iieqb]));
-       B.v_type = typb;
-       B.v_storage = stob;
-       B.v_local = local;
-       B.v_attr = attrs;
-       B.v_endattr = endattrs;
-       B.v_type_bis = typbbis;
-     },iivirg) ->
-       ident DontKnow ida nameidb >>= (fun ida nameidb ->
-       tokenf ptvirga iiptvirgb >>= (fun ptvirga iiptvirgb ->
-       tokenf eqa iieqb >>= (fun eqa iieqb ->
-       fullType typa typb >>= (fun typa typb ->
-       attribute_list allminus endattrsa endattrs >>= (fun endattrsa endattrs ->
-       storage_optional_allminus allminus align stoa (stob, iistob) >>=
-       (fun (align, stoa) (stob, iistob) ->
-       initialiser inia inib >>= (fun inia inib ->
-         return (
-           (A.Init (align,stoa,typa,ida,endattrsa,eqa,inia,ptvirga)) +> A.rewrap decla,
-           (({B.v_namei = Some(nameidb, B.ValInit (inib, [iieqb]));
-              B.v_type = typb;
-              B.v_storage = stob;
-              B.v_local = local;
-              B.v_attr = attrs;
-              B.v_endattr = endattrs;
-              B.v_type_bis = typbbis;
-           },iivirg),
-           iiptvirgb,iistob)
-         ))))))))
-
-   | A.Init (align, stoa, typa, ida, endattrsa, eqa, inia, ptvirga),
-     ({B.v_namei = Some(nameidb, B.ValInit (inib, []));
-       B.v_type = typb;
-       B.v_storage = stob;
-       B.v_local = local;
-       B.v_attr = attrs;
-       B.v_endattr = endattrs;
-       B.v_type_bis = typbbis;
-     },iivirg)
-       -> fail (* C++ constructor declaration not supported in SmPL *)
 
    | A.FunProto(fninfoa,ida,lpa,paramsa,va,rpa,sema),
      ({B.v_namei = Some (idb, B.NoInit);
@@ -3022,7 +2973,7 @@ and onedecl = fun allminus decla (declb, iiptvirgb, iistob) ->
 
        | A.TypeName sa ->
 	   ident DontKnow sa nameidb >>= (fun sa nameidb ->
-	     return ((A.TypeName sa) +> A.rewrap ida, nameidb))
+             return ((A.TypeName sa) +> A.rewrap ida, nameidb))
 
        | _ -> raise (Impossible 33)
 
@@ -3070,7 +3021,7 @@ and onedecl = fun allminus decla (declb, iiptvirgb, iistob) ->
        B.v_type_bis = typbbis;
      },iivirg) ->
        X.list_and_aggregate_initialization_flag (fun list_and_aggregate_initialization ->
-       ident_cpp DontKnow ida nameidb >>= (fun ida nameidb ->
+       ident DontKnow ida nameidb >>= (fun ida nameidb ->
        option tokenf ptvirga iiptvirgb >>= (fun ptvirga iiptvirgb ->
        (match iieqb with
 	 [iieqb] -> tokenf eqa iieqb >>= (fun eqa iieqb -> return (eqa, [iieqb]))
@@ -5257,7 +5208,7 @@ and directive = fun dira dirb ->
 	| B.MetaAssignOpVal op ->
 	    Some (U.assignOp_to_string (A.make_term (get_assignOp op)))
 	| B.MetaBinaryOpVal op ->
-	    Some (A.string_of_binaryOp (A.make_term (get_binaryOp op)))
+	    Some (U.binaryOp_to_string (A.make_term (get_binaryOp op)))
 	| B.MetaPragmaInfoVal s -> Some (B.str_of_info s)
 	| _ -> None in
       match s with
