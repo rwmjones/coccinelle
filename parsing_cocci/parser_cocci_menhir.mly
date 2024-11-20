@@ -3866,7 +3866,7 @@ anything: /* used for script code */
  | Tdecimal { "decimal" }
  | Texec { "EXEC" }
  | TIdent { fst $1 }
-(* | TTypeId { fst $1 }*)
+ | TTypeId { fst $1 }
  | TDeclarerId { fst $1 }
  | TIteratorId { fst $1 }
  | TSymId { fst $1 }
