@@ -187,7 +187,7 @@ and disjident e =
 and disjexp e =
   match Ast.unwrap e with
     Ast.Ident(i)->
-      List.map (fun i -> Ast.rewrap i (Ast.Ident(i))) (disjident i)
+      List.map (fun i -> Ast.rewrap e (Ast.Ident(i))) (disjident i)
   | Ast.Constant _ | Ast.StringConstant _ ->
       [e] (* even Ident can't contain disj, nor StringConstant *)
   | Ast.FunCall(fn,lp,args,rp) ->
