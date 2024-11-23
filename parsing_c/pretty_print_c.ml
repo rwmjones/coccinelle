@@ -733,8 +733,7 @@ and pp_string_format (e,ii) =
           print_sto_qu (fun _ -> print_order_ty iis)
 
       | (StructUnionName (s, structunion), iis) ->
-          print_sto_qu (fun _ -> print_order_ty iis);
-	  pp_name structunion
+          print_sto_qu (fun _ -> print_order_ty iis; pp_name structunion);
 
       | (EnumName  (key, s), iis) ->
           print_sto_qu (fun _ -> print_order_ty iis)
