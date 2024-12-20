@@ -813,6 +813,7 @@ rule token = parse
   | ">>="          { start_line true; mkassign Ast.DecRight lexbuf }
 
   | ":"            { start_line true; TDotDot (":",get_current_line_type lexbuf) }
+  | "::"           { start_line true; TColonColon (get_current_line_type lexbuf) }
 
   | "=="           { start_line true; TEqEq    (get_current_line_type lexbuf) }
   | "!=" | "not_eq"{ start_line true; TNotEq   (tok lexbuf,get_current_line_type lexbuf) }
