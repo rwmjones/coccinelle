@@ -193,6 +193,13 @@ let general_constraint = function
 let rec ident i =
   match Ast.unwrap i with
     Ast.Id(name) -> mcode print_string name
+  | Ast.QualName(qual,colons,name) ->
+      print_option fullType qual; mcode print_string colons; ident name
+  | Ast.TempName(tn,lb,args,rb) ->
+      ident tn; print_string " ";
+      mcode print_string_box lb;
+      dots (function _ -> ()) expression args;
+      close_box(); mcode print_string rb
   | Ast.MetaId(name,_,keep,inherited) -> mcode print_meta name
   | Ast.MetaFunc(name,_,_,_) -> mcode print_meta name
   | Ast.MetaLocalFunc(name,_,_,_) -> mcode print_meta name
@@ -209,7 +216,7 @@ and print_unitary = function
 (* --------------------------------------------------------------------- *)
 (* Expression *)
 
-let rec expression e =
+and expression e =
   match Ast.unwrap e with
     Ast.Ident(id) -> ident id
   | Ast.Constant(const) -> mcode constant const
@@ -251,8 +258,6 @@ let rec expression e =
       expression exp; mcode print_string pt; ident field
   | Ast.RecordPtAccess(exp,ar,field) ->
       expression exp; mcode print_string ar; ident field
-  | Ast.QualifiedAccess(ty,coloncolon,field) ->
-      print_option fullType ty; mcode print_string coloncolon; ident field
   | Ast.Cast(lp,ty,rp,exp) ->
       mcode print_string_box lp; fullType ty; close_box();
       mcode print_string rp; expression exp
@@ -276,11 +281,6 @@ let rec expression e =
       print_option (function e -> mcode print_string e) rp_opt;
       print_string " ";
       print_option print_args args_opt;
-  | Ast.TemplateInst(name,lp,args,rp) ->
-      expression name; print_string " ";
-      mcode print_string_box lp;
-      dots (function _ -> ()) expression args;
-      close_box(); mcode print_string rp
   | Ast.TupleExpr(init) ->
       initialiser init
   | Ast.TypeExp(ty) -> fullType ty
@@ -1467,6 +1467,18 @@ let ident_to_string x =
 let expression_to_string x =
   print_newlines_disj := true;
   Common.format_to_string (function _ -> expression x)
+
+let fullType_to_string x =
+  print_newlines_disj := true;
+  Common.format_to_string (function _ -> fullType x)
+
+let assignOp_to_string x =
+  print_newlines_disj := true;
+  Common.format_to_string (function _ -> assignOp x)
+
+let binaryOp_to_string x =
+  print_newlines_disj := true;
+  Common.format_to_string (function _ -> binaryOp x)
 
 let unparse_to_string x =
   print_newlines_disj := true;

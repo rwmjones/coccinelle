@@ -17,6 +17,7 @@ module Token_c :
       | TComment
       | TCommentCpp of cppcommentkind
     type comment_like_token = token
+    val info_of_token : 'a * 'b -> 'b
     val str_of_token : 'a * Common.parse_info -> string
   end
 module Ast_c :
@@ -47,8 +48,9 @@ module Ast_c :
     and name =
       Ast_c.name =
         RegularName of string wrap
+      | QualName of (fullType option * name) wrap
+      | TempName of (name * argument wrap2 (* , *) list) wrap
       | Operator of bool wrap
-      | QualName of name wrap2 (* the :: separators *) list
       | CppConcatenatedName of string wrap wrap2 list
       | CppVariadicName of string wrap
       | CppIdentBuilder of string wrap * string wrap wrap2 list
@@ -165,7 +167,6 @@ module Ast_c :
       | ArrayAccess of expression * argument wrap2 list
       | RecordAccess of expression * name
       | RecordPtAccess of expression * name
-      | QualifiedAccess of fullType option * name
       | SizeOfExpr of expression
       | SizeOfType of fullType
       | Cast of fullType * expression
@@ -174,7 +175,6 @@ module Ast_c :
       | ParenExpr of expression
       | New of argument wrap2 list option * fullType * argument wrap2 list option
       | Delete of bool * expression
-      | TemplateInst of expression * argument wrap2 list
       | TupleExpr of initialiser
       | Defined of name
     and argument = (expression, weird_argument) Common.either
@@ -492,9 +492,9 @@ module Ast_c :
 	Keep | Compress
     and metavar_binding_kind =
       Ast_c.metavar_binding_kind =
-        MetaIdVal of string
-      | MetaFuncVal of string
-      | MetaLocalFuncVal of string
+        MetaIdVal of name
+      | MetaFuncVal of name
+      | MetaLocalFuncVal of name
       | MetaExprVal of expression * expression * Ast_cocci.meta_name list * stripped
       | MetaExprListVal of argument wrap2 list * argument wrap2 list
       | MetaParamVal of parameterType * parameterType
@@ -546,6 +546,7 @@ module Ast_c :
     val nQ : typeQualifierbis * 'a list
     val defaultInt : typeCbis
     val noType : unit -> ('a option * test) ref
+    val noInstr : statementbis * 'a list
     val noTypedefDef : unit -> 'a option
     val emptyMetavarsBinding : metavars_binding
     val emptyAnnotCocci : Ast_cocci.mcodekind * metavars_binding list
@@ -3744,6 +3745,7 @@ type param_type =
   | BinaryOp of Ast_c.binaryOp
   | PragmaInfo of Ast_c.info
   | Str of string
+  | Name of Ast_c.name
   | Type of Ast_c.fullType
   | Init of Ast_c.initialiser
   | InitList of Ast_c.initialiser Ast_c.wrap2 list

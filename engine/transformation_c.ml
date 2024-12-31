@@ -134,6 +134,8 @@ module XTRANS = struct
     List.map
       (function (v,vl) ->
 	match vl with
+	  Ast_c.MetaIdVal(name) ->
+	    (v,Ast_c.MetaIdVal(Visitor_c.vk_name_s drop_exp_types name))
 	| Ast_c.MetaExprVal(e,original,ml,ty) ->
 	    (v,Ast_c.MetaExprVal(Visitor_c.vk_expr_s drop_exp_types e,
 				 Visitor_c.vk_expr_s drop_exp_types original,ml,ty))
@@ -366,6 +368,7 @@ module XTRANS = struct
         mck
     in
     (match mck, Ast_c.pinfo_of_info ib with
+      Ast_cocci.CONTEXT _,_ -> ()
     | _,                  Ast_c.AbstractLineTok _ -> raise (Impossible 52)
     | Ast_cocci.MINUS(_), Ast_c.ExpandedTok _ ->
         failwith
@@ -531,8 +534,16 @@ module XTRANS = struct
             end);
     ib
 
+  let is_abstract ii =
+    match Ast_c.pinfo_of_info ii with
+      Ast_c.AbstractLineTok pi -> true
+    | _ -> false
+
   let tokenf ia ib = fun tin ->
     let (_,i,mck,_) = ia in
+    if is_abstract ib
+    then return (ia, tag_with_mck mck ib tin) tin
+    else
     let pos = Ast_c.info_to_fixpos ib in
     if check_pos (Some i) mck pos
     then return (ia, tag_with_mck mck ib tin) tin
@@ -655,6 +666,9 @@ module XTRANS = struct
 
   let distribute_mck_decl (maxpos, minpos) = fun (lop,mop,rop,bop) -> fun x ->
     Visitor_c.vk_decl_s (mk_bigf (maxpos, minpos) (lop,mop,rop,bop)) x
+
+  let distribute_mck_name (maxpos, minpos) = fun (lop,mop,rop,bop) -> fun x ->
+    Visitor_c.vk_name_s (mk_bigf (maxpos, minpos) (lop,mop,rop,bop)) x
 
   let distribute_mck_field (maxpos, minpos) = fun (lop,mop,rop,bop) -> fun x ->
     Visitor_c.vk_struct_field_s (mk_bigf (maxpos, minpos) (lop,mop,rop,bop)) x

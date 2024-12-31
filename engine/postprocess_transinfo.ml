@@ -50,7 +50,8 @@ let get_vars = function
     Lib_engine.Match(re) -> (Ast.get_fvs re, Ast.get_fresh re)
   | _ -> ([],[])
 
-let string2val str = Lib_engine.NormalMetaVal(Ast_c.MetaIdVal str)
+let string2val str =
+  Lib_engine.NormalMetaVal(Ast_c.MetaIdVal (Ast_c.string2name str))
 
 (* ----------------------------------------------------------------------- *)
 (* Get values for fresh variables *)
@@ -90,7 +91,7 @@ let process_tree inherited_env l =
 		     | Ast.SeedId id ->
 			 try
 			   (match List.assoc id env with
-			     Lib_engine.NormalMetaVal(Ast_c.MetaIdVal str) ->
+			     Lib_engine.NormalMetaVal(Ast_c.MetaIdVal(Ast_c.RegularName(str,_))) ->
 			       str
 			   | _ -> failwith "bad id value")
 			 with

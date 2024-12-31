@@ -113,17 +113,20 @@ and typeC tya tyb =
       fullType a b >>= (fun x -> return (Pointer x, iix))
 
   | StructUnionName (sua, sa), StructUnionName (sub, sb) ->
-      (sua = sub && sa = sb) >&&>
-        return (StructUnionName (sua, sa), iix)
+      (sua = sub &&
+      let sa = Lib_parsing_c.al_name sa in
+      let sb = Lib_parsing_c.al_name sb in
+      sa = sb) >&&>
+      return (StructUnionName (sua, sa), iix)
 
   | TypeName (namea), TypeName (nameb) ->
-      let sa = Ast_c.str_of_name namea in
-      let sb = Ast_c.str_of_name nameb in
+      let sa = Lib_parsing_c.al_name namea in
+      let sb = Lib_parsing_c.al_name nameb in
       sa = sb >&&> return (TypeName (namea), iix)
 
   | NamedType (namea, opta), NamedType (nameb, optb) ->
-      let sa = Ast_c.str_of_name namea in
-      let sb = Ast_c.str_of_name nameb in
+      let sa = Lib_parsing_c.al_name namea in
+      let sb = Lib_parsing_c.al_name nameb in
 
       (* assert compatible opta optb ? *)
       (*option fullType opta optb*)
@@ -294,14 +297,6 @@ and typeC tya tyb =
           return (StructUnion (sua, saopt, optfinala, base_classesa, List.rev stx), iix)
         )) tin)
 
-  | (TemplateType(namea, argsa), TemplateType(nameb, argsb)) ->
-      let namea = Lib_parsing_c.al_type namea in
-      let nameb = Lib_parsing_c.al_type nameb in
-      namea = nameb >&&>
-      let argsa = Lib_parsing_c.al_arguments argsa in
-      let argsb = Lib_parsing_c.al_arguments argsb in
-      argsa = argsb >&&> return (TemplateType(namea, argsa), iix)
-
   (* choose the lub.
    * subtil: in the return must put iia, not iix, and in following case
    * must put iib and not iix, because we want the token corresponding
@@ -328,13 +323,11 @@ and typeC tya tyb =
   | (StructUnionName _, _) | (_, StructUnionName _)
   | (TypeName _, _) | (_, TypeName _)
   | (NamedType _, _) | (_, NamedType _)
-  | (QualifiedType _, _)
   | (FieldType _, _) | (_, FieldType _)
   | (ParenType _, _) | (_, ParenType _)
   | (TypeOfExpr _, _) | (_, TypeOfExpr _)
   | (TypeOfType _, _) | (_, TypeOfType _)
   | (AutoType, _) | (_, AutoType)
-  | (TemplateType _, _) | (_, TemplateType _)
   | (NoType, _) -> fail
 
 (* token doesn't matter, only presence or absence *)

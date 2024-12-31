@@ -133,7 +133,6 @@ let dumb_astcocci_expr = function
  | A.Delete (_, ea) -> ()
  | A.DeleteArr (_,_,_,ea) -> ()
  | A.New(_, _, _, _, _, _) -> ()
- | A.TemplateInst(_,_,_,_) -> ()
  | A.TupleExpr(_) -> ()
  | A.TypeExp (typa) -> ()
  | A.Constructor (_, typa, _, ia) -> ()
@@ -169,9 +168,7 @@ let dumb_astcocci_type = function
  | A.TypeOfExpr(tf, lp, exp, rp) -> ()
  | A.TypeOfType(tf, lp, ty, rp) -> ()
  | A.NamedType sa -> ()
- | A.QualifiedType(ty,_,ida) -> ()
  | A.AutoType _ -> ()
- | A.TemplateType _ -> ()
 
 
 (* ------------------------------------------------------------------------- *)

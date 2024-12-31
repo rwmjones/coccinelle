@@ -113,7 +113,7 @@ let type_c ~form =
     | Ast.GlobalID -> ("global idexpression ", "global idexpression ")
     | Ast.CONST -> ("constant ", "constant ") in
   let type2c a =
-    match Ast.string_of_fullType a with
+    match Pretty_print_cocci.fullType_to_string a with
     | "unknown *" -> default ^ " *"
     | a -> prefix ^ a in
   function
@@ -139,8 +139,8 @@ let seed ~rn =
 
 let string_of_operator_constraint cstr =
   match cstr with
-    Ast.CstrAssignOp op -> Ast.string_of_assignOp op
-  | Ast.CstrBinaryOp op -> Ast.string_of_binaryOp op
+    Ast.CstrAssignOp op -> Pretty_print_cocci.assignOp_to_string op
+  | Ast.CstrBinaryOp op -> Pretty_print_cocci.assignOp_to_string op
 
 let rec constraints_to_buffer ~rn buffer cstr =
   let string_of_expression e =
@@ -255,7 +255,7 @@ let types ~rn = function
             MVSet.add metavar acc
         | _ -> acc in
       let rec get_meta_type acc ty =
-        match Ast_cocci.unwrap ty with
+        match Ast.unwrap ty with
           Ast.MetaType(mn, _, b, _) ->
             let mn' = Ast_cocci.unwrap_mcode mn in
             let metavar = make_mv "type " (name_tup ~rn mn') (bin b) in
@@ -263,6 +263,12 @@ let types ~rn = function
         | Ast.NamedType s ->
             let metavar = ("typedef ", str_tup (Ast.unwrap_mcode s), "") in
             MVSet.add metavar acc
+        | Ast.TypeName s -> (* must be a pure ident *)
+	    (match Ast.unwrap s with
+	      Ast.Id s ->
+		let metavar = ("typedef ", str_tup (Ast.unwrap_mcode s), "") in
+		MVSet.add metavar acc
+	    | _ -> failwith "unexpected complex typedef metavar declaration")
         | Ast.Decimal(_, _, nm1, _, nm2, _) ->
             let get_meta_id_opt v o = Common.default v (get_meta_id v) o in
             let acc =
@@ -500,6 +506,12 @@ let metavar_combiner rn =
     | Ast0.NamedType mc ->
         let _ = str_mc_format ~mc ~typ:"typedef " in
         fn v
+    | Ast0.TypeName mc -> (* must be a pure ident *)
+	(match Ast0.unwrap mc with
+	  Ast0.Id mc ->
+            let _ = str_mc_format ~mc ~typ:"typedef " in
+            fn v
+	| _ -> failwith "unexpected complex typedef metavar declaration")
     | _ -> fn v in
 
   let initfn c fn v =

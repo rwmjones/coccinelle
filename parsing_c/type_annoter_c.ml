@@ -160,7 +160,7 @@ type namedef =
   (* also used for macro type aliases *)
   | TypeDef   of string * fullType
   (* the structType contains nested "idents" with struct scope *)
-  | StructUnionNameDef of string * (structUnion * structType) wrap
+  | StructUnionNameDef of Ast_c.name * (structUnion * structType) wrap
 
   (* cppext: *)
   | Macro        of string * (define_kind * define_val)
@@ -277,12 +277,12 @@ let member_env_lookup_typedef (s : string) (env : environment) =
 let lookup_structunion (_su, s) env =
   match env with
   | [] -> raise Not_found
-  | env :: _ -> StringMap.find s env.struct_union_name_def
+  | env :: _ -> StringMap.find (Pretty_print_c.string_of_name s) env.struct_union_name_def
 
 let member_env_lookup_structunion (_su, s) env =
   match env with
   | [] -> false
-  | env :: _ -> StringMap.mem s env.struct_union_name_def
+  | env :: _ -> StringMap.mem (Pretty_print_c.string_of_name s) env.struct_union_name_def
 
 let lookup_macro s env =
   match env with

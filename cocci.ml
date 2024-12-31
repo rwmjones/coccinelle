@@ -446,7 +446,7 @@ let show_or_not_celem2 prelude celem start_end =
   then
     match trying with
       Some(str,name) ->
-	let info = Ast_c.info_of_name name in
+	let info = List.hd(Lib_parsing_c.ii_of_name name) in
 	let file = Filename.basename(Ast_c.file_of_info info) in
 	let line = Ast_c.line_of_info info in
 	pr2 (Printf.sprintf "%s%s%s: %s:%d" prelude tag str file line)
@@ -1470,7 +1470,7 @@ let apply_script_rule r cache newes e rules_that_have_matched
 	List.filter
 	  (function (_, ("merge", _), _, _) -> false | _ -> true) mv in
       let ve =
-	(List.map (function (n,v) -> (("virtual",n),Ast_c.MetaIdVal (v)))
+	(List.map (function (n,v) -> (("virtual",n),Ast_c.MetaIdVal(Ast_c.string2name v)))
 	   !Flag.defined_virtual_env) @ e in
       let not_bound x = not (contains_binding ve x) in
       (match List.filter not_bound mv with

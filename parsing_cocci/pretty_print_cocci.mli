@@ -9,6 +9,7 @@ val unparse_to_string : Ast_cocci.rule -> string
 val expression : Ast_cocci.expression -> unit
 val expression_to_string : Ast_cocci.expression -> string
 val ident : Ast_cocci.ident -> unit
+val ident_to_string : Ast_cocci.ident -> string
 val declaration : Ast_cocci.declaration -> unit
 val statement : string -> Ast_cocci.statement -> unit
 val statement_dots : Ast_cocci.statement Ast_cocci.dots -> unit
@@ -19,12 +20,14 @@ val print_mcodekind : Ast_cocci.mcodekind -> unit
 
 val constant : Ast_cocci.constant -> unit
 val assignOp : Ast_cocci.assignOp -> unit
+val assignOp_to_string : Ast_cocci.assignOp -> string
 val simpleAssignOp : Ast_cocci.simpleAssignOp -> unit
 val opAssignOp : Ast_cocci.arithOp -> unit
 val fixOp : Ast_cocci.fixOp -> unit
 val unaryOp2c : Ast_cocci.unaryOp -> string
 val unaryOp : Ast_cocci.unaryOp -> unit
 val binaryOp : Ast_cocci.binaryOp -> unit
+val binaryOp_to_string : Ast_cocci.binaryOp -> string
 val arithOp : Ast_cocci.arithOp -> unit
 val logicalOp : Ast_cocci.logicalOp -> unit
 val const_vol : Ast_cocci.const_vol -> unit
@@ -32,7 +35,9 @@ val sign : Ast_cocci.sign -> unit
 val structUnion : Ast_cocci.structUnion -> unit
 val storage : Ast_cocci.storage -> unit
 val baseType : Ast_cocci.baseType -> unit
+val baseType_to_string : Ast_cocci.baseType -> string
 val fullType : Ast_cocci.fullType -> unit
+val fullType_to_string : Ast_cocci.fullType -> string
 val typeC : Ast_cocci.typeC -> unit
 val inc_file : Ast_cocci.inc_file -> unit
 

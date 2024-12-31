@@ -152,8 +152,6 @@ let mk_pretty_printers
         pp_expression e; pr_elem i1; pp_name name;
     | RecordPtAccess (e, name),     [i1] ->
         pp_expression e; pr_elem i1; pp_name name;
-    | QualifiedAccess(typ, name),   [i1] ->
-        do_option pp_type typ; pr_elem i1; pp_name name
             
     | SizeOfExpr  (e),     [i] ->
 	pr_elem i;
@@ -209,10 +207,6 @@ let mk_pretty_printers
     | Delete(true,t), [i1;i2;i3] ->
 	pr_elem i1; pr_space(); pr_elem i2; pr_elem i3; pr_space();
 	pp_expression t
-    | TemplateInst(name,es),[lab;rab] ->
-        pp_expression name; pr_elem lab;
-	pp_arg_list es;
-        pr_elem rab
     | TupleExpr(init), [] ->
 	pp_init init
     | Defined name, [i1] ->
@@ -227,10 +221,10 @@ let mk_pretty_printers
     | (Ident (_) | Constant _ | StringConstant _ | FunCall (_,_)
     | CondExpr (_,_,_) | Sequence (_,_) | Assignment (_,_,_)
     | Postfix (_,_) | Infix (_,_) | Unary (_,_) | Binary (_,_,_)
-    | ArrayAccess (_,_) | RecordAccess (_,_) | RecordPtAccess (_,_) | QualifiedAccess(_,_)
+    | ArrayAccess (_,_) | RecordAccess (_,_) | RecordPtAccess (_,_)
     | SizeOfExpr (_) | SizeOfType (_) | Cast (_,_)
     | StatementExpr (_) | Constructor _
-    | ParenExpr (_) | New (_) | Delete (_,_) | TemplateInst(_,_) | TupleExpr(_)
+    | ParenExpr (_) | New (_) | Delete (_,_) | TupleExpr(_)
     | Defined (_)),_ -> raise (Impossible 95)
     );
 
@@ -280,6 +274,14 @@ let mk_pretty_printers
     | RegularName (s, ii) ->
         let (i1) = Common.tuple_of_list1 ii in
         pr_elem i1
+    | QualName((ty,name),ii) ->
+	let i1 = Common.tuple_of_list1 ii in
+	Common.do_option pp_type ty; pr_elem i1; pp_name name
+    | TempName((name,args),ii) ->
+	let (i1,i2) = Common.tuple_of_list2 ii in
+	pp_name name; pr_elem i1;
+	pp_arg_list args;
+	pr_elem i2
 
     | Operator(space_needed,op::ii) ->
 	pr_elem op;
@@ -287,11 +289,6 @@ let mk_pretty_printers
 	List.iter pr_elem ii
     | Operator(space_needed,_) ->
 	failwith "pretty print: bad operator"
-
-    | QualName xs ->
-        xs +> List.iter (fun (nm, ii2) ->
-          ii2 +> List.iter pr_elem;
-          pp_name nm)
 
     | CppConcatenatedName xs ->
         xs +> List.iter (fun ((x,ii1), ii2) ->
@@ -580,7 +577,7 @@ and pp_string_format (e,ii) =
   and pp_exec_code = function
     ExecEval name, [colon] -> pr_elem colon; pp_expression name
   | ExecToken, [tok] -> pr_elem tok
-  | _ -> raise (Impossible 101)
+  | _ -> raise (Impossible 150)
 
 
 (* ---------------------- *)
@@ -684,15 +681,15 @@ and pp_string_format (e,ii) =
           print_sto_qu
 	    (fun _ ->
               (match sopt,iis with
-              | Some s , [su;id;dotdot;lb;rb] ->
-		  pr_elem su; pr_space(); pr_elem id; pr_space();
+              | Some s, [su;dotdot;lb;rb] ->
+		  pr_elem su; pr_space(); pp_name s; pr_space();
 		  do_option pr_elem optfinal; pr_elem dotdot;
 		  pp_list pp_base_class base_classes; pr_space();
 		  pr_elem lb
-              | Some s , [su;id;lb;rb] ->
-		  pr_elem su; pr_space(); pr_elem id; pr_space();
+              | Some s, [su;lb;rb] ->
+		  pr_elem su; pr_space(); pp_name s; pr_space();
 		  do_option pr_elem optfinal; pr_elem lb;
-              | None , [su;dotdot;lb;rb] ->
+              | None, [su;dotdot;lb;rb] ->
 		  pr_elem su; pr_space(); pr_elem dotdot; pr_space();
 		  do_option pr_elem optfinal; pr_elem lb;
               | None, [su;lb;rb] ->
@@ -703,10 +700,10 @@ and pp_string_format (e,ii) =
 	      pr_nl();
 
               (match sopt,iis with
-              | Some s , [i1;i2;i3;i4;i5] -> pr_elem i5
-              | Some s , [i1;i2;i3;i4] ->    pr_elem i4
-              | None, [i1;i2;i3;i4] ->       pr_elem i4
-              | None, [i1;i2;i3] ->          pr_elem i3
+              | Some s, [i1;i2;i3;i4] -> pr_elem i4
+              | Some s, [i1;i2;i3] ->    pr_elem i3
+              | None, [i1;i2;i3;i4] ->   pr_elem i4
+              | None, [i1;i2;i3] ->      pr_elem i3
               | x -> raise (Impossible 102)))
 
       | (EnumDef  ((_qu,_attr,enident), base, enumt), iis) ->
@@ -740,8 +737,7 @@ and pp_string_format (e,ii) =
           print_sto_qu (fun _ -> print_order_ty iis)
 
       | (StructUnionName (s, structunion), iis) ->
-          assert (List.length iis = 2);
-          print_sto_qu (fun _ -> print_order_ty iis)
+          print_sto_qu (fun _ -> print_order_ty iis; pp_name structunion)
 
       | (EnumName  (key, s), iis) ->
           print_sto_qu (fun _ -> print_order_ty iis)
@@ -801,13 +797,11 @@ and pp_string_format (e,ii) =
       | (AutoType, iis) ->
           print_sto_qu (fun _ -> print_order_ty iis)
 
-      | (TemplateType(name,es),ii) ->
-	  let (i1,i2) = Common.tuple_of_list2 ii in
-          pp_type name; pr_elem i1;
-	  pp_arg_list es;
-          pr_elem i2
-
-      | (Pointer _ | Array _ | FunctionType _ | Decimal _), _ -> raise (Impossible 107)
++      | (Pointer _ | (*ParenType _ |*) Array _ | FunctionType _ | Decimal _
++            (* | StructUnion _ | Enum _ | BaseType _ *)
++            (* | StructUnionName _ | EnumName _ | TypeName _ | *)
++            (* | TypeOfExpr _ | TypeOfType _ *)
++         ), _ -> raise (Impossible 107)
 
   and pp_field_list fields = fields +>  Common.print_between pr_nl pp_field
   (* common to fields and top-level variables *)
@@ -1983,6 +1977,12 @@ let string_of_fullType t =
   Common.format_to_string (fun () ->
     pp_type_simple t
   )
+
+let string_of_name = function
+    RegularName (s, ii) -> s
+  | name ->
+      Common.format_to_string (fun () ->
+	pp_name name)
 
 let (debug_info_of_node:
        Control_flow_c.G.key -> Control_flow_c.cflow -> string) =

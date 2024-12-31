@@ -20,7 +20,8 @@ but perhaps other needs will become apparent. *)
 let bool_functions = ["likely";"unlikely"]
 
 let print_type ty =
-  print_string (Ast.string_of_fullType (Ast0toast.typeC false ty))
+  print_string
+    (Pretty_print_cocci.fullType_to_string (Ast0toast.typeC false ty))
 
 let err wrapped ty s =
   print_type ty; Format.print_newline();

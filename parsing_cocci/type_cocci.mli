@@ -22,7 +22,7 @@ type typeC =
   | EnumName        of name
   | StructUnionName of structUnion * name
   | TypeName        of name
-  | NamedType       of string
+  | NamedType       of name
   | QualifiedType   of typeC option * string * name
   | AutoType
   | MetaType        of meta_name * keep_binding * inherited

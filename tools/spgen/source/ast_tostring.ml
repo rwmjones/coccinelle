@@ -79,11 +79,11 @@ let unary_tostring = function
   | Ast.Tilde s -> s
   | Ast.Not s -> s
 
-let binary_tostring = Ast.string_of_binaryOp
+let binary_tostring = Pretty_print_cocci.binaryOp_to_string
 
-let assign_tostring = Ast.string_of_assignOp
+let assign_tostring = Pretty_print_cocci.assignOp_to_string
 
-let type_tostring = Ast.string_of_baseType
+let type_tostring = Pretty_print_cocci.baseType_to_string
 
 let whenmodifier_tostring = function
   | Ast.WhenAny -> "any"

@@ -142,7 +142,10 @@ let ecdots e =
 let rec unify_ident i1 i2 =
   match (Ast.unwrap i1,Ast.unwrap i2) with
     (Ast.Id(i1),Ast.Id(i2)) -> unify_mcode i1 i2
-
+  | (Ast.QualName(qual1,colons1,name1),Ast.QualName(qual2,colons2,name2)) ->
+      unify_option unify_fullType qual1 qual2 && unify_ident name1 name2
+  | (Ast.TempName(tn1,lb1,args1,rb1),Ast.TempName(tn2,lb2,args2,rb2)) ->
+      unify_ident tn1 tn2 && unify_dots unify_expression edots args1 args2
   | Ast.MetaId (mn0, id0, k0, i0), Ast.MetaId (mn1, id1, k1, i1)
   | Ast.MetaFunc (mn0, id0, k0, i0), Ast.MetaFunc (mn1, id1, k1, i1)
   | Ast.MetaLocalFunc (mn0, id0, k0, i0),
@@ -171,6 +174,10 @@ let rec unify_ident i1 i2 =
       conjunct_all_bindings (List.map (function x -> unify_ident x i2) i1)
   | (_,Ast.ConjId(i2)) ->
       conjunct_all_bindings (List.map (function x -> unify_ident i1 x) i2)
+
+  | (Ast.QualName _,_)  | (_,Ast.QualName _)
+  | (Ast.TempName _,_)  | (_,Ast.TempName _) ->
+      false
 
   | (Ast.OptIdent(_),_)
   | (_,Ast.OptIdent(_)) -> failwith "unsupported ident"
@@ -215,8 +222,6 @@ and unify_expression e1 e2 =
       unify_expression e1 e2 && unify_ident fld1 fld2
   | (Ast.RecordPtAccess(e1,pt1,fld1),Ast.RecordPtAccess(e2,pt2,fld2)) ->
       unify_expression e1 e2 && unify_ident fld1 fld2
-  | (Ast.QualifiedAccess(ty1,coloncolon1,fld1),Ast.QualifiedAccess(ty2,coloncolon2,fld2)) ->
-      unify_option unify_fullType ty1 ty2 && unify_ident fld1 fld2
   | (Ast.Cast(lp1,ty1,rp1,e1),Ast.Cast(lp2,ty2,rp2,e2)) ->
       unify_fullType ty1 ty2 && unify_expression e1 e2
   | (Ast.SizeOfExpr(szf1,e1),Ast.SizeOfExpr(szf2,e2)) ->
@@ -388,11 +393,7 @@ and unify_typeC t1 t2 =
       unify_expression e1 e2
   | (Ast.TypeOfType(szf1,lp1,ty1,rp1),Ast.TypeOfType(szf2,lp2,ty2,rp2)) ->
       unify_fullType ty1 ty2
-  | (Ast.QualifiedType(Some ty1,coloncolon1,fld1),Ast.QualifiedType(Some ty2,coloncolon2,fld2)) ->
-      unify_fullType ty1 ty2 && unify_ident fld1 fld2
-  | (Ast.QualifiedType(None,coloncolon,fld1),Ast.QualifiedType(None,coloncolon2,fld2)) ->
-      unify_ident fld1 fld2
-  | (Ast.NamedType(t1),Ast.NamedType(t2)) -> unify_mcode t1 t2
+  | (Ast.NamedType(t1),Ast.NamedType(t2)) -> unify_ident t1 t2
   | (Ast.AutoType(auto1), Ast.AutoType(auto2)) -> unify_mcode auto1 auto2
 
   | (Ast.MetaType(_,_,_,_),_)
