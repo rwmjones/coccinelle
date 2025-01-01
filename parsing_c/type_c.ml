@@ -137,13 +137,6 @@ let rec is_completed_and_simplified ty =
           (* recurse cos what if it's an alias of an alias ? *)
           is_completed_and_simplified t
       )
-  | QualifiedType (typ, _name) ->
-      (match typ with
-      | None -> false
-      | Some t ->
-              is_completed_and_simplified t
-      )
-
   | FieldType (t, _, _) ->
       is_completed_and_simplified t
 
@@ -159,7 +152,6 @@ let rec is_completed_and_simplified ty =
       true (* well we don't handle it, so can't really say it's completed *)
   | AutoType -> true (* this version is the most complete until we have
                         inference over auto *)
-  | TemplateType _ -> true
 
 
 let is_completed_typedef_fullType x = raise Todo
@@ -221,9 +213,9 @@ let structdef_to_struct_name ty =
       (match sopt, iis with
       (* todo? but what if correspond to a nested struct def ? *)
       | Some s , [i1;i2;i3;i4] ->
-          qu, attr, Ast_c.mk_tybis (StructUnionName (su, s)) [i1;i2]
+          qu, attr, Ast_c.mk_tybis (StructUnionName (su, s)) [i1]
       | Some s , [i1;i2;i3;i4;i5] -> (* the case with : *)
-          qu, attr, Ast_c.mk_tybis (StructUnionName (su, s)) [i1;i2]
+          qu, attr, Ast_c.mk_tybis (StructUnionName (su, s)) [i1]
       | None, _ ->
           ty
       | x -> raise (Impossible 126)

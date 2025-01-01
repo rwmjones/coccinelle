@@ -552,16 +552,28 @@ let match_maker checks_needed context_required whencode_allowed =
 	      if mcode_equal namea nameb
 	      then check_mcode namea nameb
 	      else return false
+         | (Ast0.QualName(quala,coloncolona,fielda),
+             Ast0.QualName(qualb,coloncolonb,fieldb)) ->
+               conjunct_many_bindings
+                [match_option match_typeC quala qualb;
+		  check_mcode coloncolona coloncolonb;
+                  match_ident fielda fieldb]
+         | (Ast0.TempName(namea,laba,argsa,raba),Ast0.TempName(nameb,labb,argsb,rabb)) ->
+             conjunct_many_bindings
+               [check_mcode laba labb;
+		 check_mcode raba rabb; match_ident namea nameb;
+                 match_dots match_expr is_elist_matcher do_elist_match
+                   argsa argsb]
 	  | (Ast0.DisjId(_,ids,_,_),_) | (Ast0.ConjId(_,ids,_,_),_) ->
 	      failwith "not allowed in the pattern of an isomorphism"
 	  | (Ast0.OptIdent(ida),Ast0.OptIdent(idb)) ->
 	      match_ident ida idb
 	  | (_,Ast0.OptIdent(idb)) -> match_ident pattern idb
 	  | _ -> return false
-	else return_false (ContextRequired (Ast0.IdentTag id)) in
+	else return_false (ContextRequired (Ast0.IdentTag id))
 
   (* should we do something about matching metavars against ...? *)
-  let rec match_expr pattern expr =
+  and match_expr pattern expr =
     match Ast0.unwrap pattern with
       Ast0.MetaExpr(name,_,ty,form,pure,_bitfield) ->
 	let form_ok =
@@ -762,11 +774,6 @@ let match_maker checks_needed context_required whencode_allowed =
 	       conjunct_many_bindings
 		 [check_mcode opa op; match_expr expa expb;
 		   match_ident fielda fieldb]
-      | (Ast0.QualifiedAccess(tya,coloncolona,fielda),
-         Ast0.QualifiedAccess(tyb,coloncolonb,fieldb)) ->
-           conjunct_many_bindings
-             [match_option match_typeC tya tyb; check_mcode coloncolona coloncolonb;
-              match_ident fielda fieldb]
 	  | (Ast0.Cast(lp1,tya,rp1,expa),
              Ast0.Cast(lp,tyb,rp,expb)) ->
 	      conjunct_many_bindings

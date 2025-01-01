@@ -129,13 +129,6 @@ and disjtypeC bty =
       let ty = disjty ty in
       List.map
 	(function ty -> Ast.rewrap bty (Ast.TypeOfType(tf,lp,ty,rp))) ty
-  | Ast.TemplateType(tn,lp,args,rp) ->
-      disjmult2 (disjty tn) (disjdots disjexp args)
-	(fun tn args ->
-	  Ast.rewrap bty (Ast.TemplateType(tn,lp,args,rp)))
-  | Ast.QualifiedType(ty,coloncolon,name) ->
-      disjmult2 (disjoption disjty ty) (disjident name)
-      (function ty -> function name -> Ast.rewrap bty (Ast.QualifiedType(ty,coloncolon,name)))
   | Ast.NamedType(_) | Ast.AutoType(_) | Ast.MetaType(_,_,_,_) -> [bty]
 
 and anndisjdecl d =
@@ -178,7 +171,13 @@ and disjenumdecl d =
 
 and disjident e =
   match Ast.unwrap e with
-    Ast.DisjId(id_list) -> List.concat (List.map disjident id_list)
+  | Ast.QualName(qual,colons,name) ->
+      disjmult2 (disjoption disjty qual) (disjident name)
+       (fun qual name -> Ast.rewrap e (Ast.QualName(qual,colons,name)))
+  | Ast.TempName(tn,lb,args,rb) ->
+      disjmult2 (disjident tn) (disjdots disjexp args)
+       (fun tn args -> Ast.rewrap e (Ast.TempName(tn,lb,args,rb)))
+  | Ast.DisjId(id_list) -> List.concat (List.map disjident id_list)
   | Ast.ConjId(id_list) ->
       let id_list = disjmult disjident id_list in
       List.map (function id_list -> Ast.rewrap e (Ast.ConjId(id_list)))
@@ -190,7 +189,9 @@ and disjident e =
 
 and disjexp e =
   match Ast.unwrap e with
-    Ast.Ident(_) | Ast.Constant _ | Ast.StringConstant _ ->
+    Ast.Ident(i)->
+      List.map (fun i -> Ast.rewrap e (Ast.Ident(i))) (disjident i)
+  | Ast.Constant _ | Ast.StringConstant _ ->
       [e] (* even Ident can't contain disj, nor StringConstant *)
   | Ast.FunCall(fn,lp,args,rp) ->
       disjmult2 (disjexp fn) (disjdots disjexp args)
@@ -246,12 +247,6 @@ and disjexp e =
   | Ast.RecordPtAccess(exp,ar,field) ->
       disjmult2 (disjexp exp) (disjident field)
 	(fun exp field -> Ast.rewrap e (Ast.RecordPtAccess(exp,ar,field)))
-  | Ast.QualifiedAccess(Some ty,coloncolon,field) ->
-      disjmult2 (disjty ty) (disjident field)
-    (fun ty field -> Ast.rewrap e (Ast.QualifiedAccess(Some ty,coloncolon,field)))
-  | Ast.QualifiedAccess(None,coloncolon,field) ->
-      let field = disjident field in 
-      List.map (function field -> Ast.rewrap e (Ast.QualifiedAccess(None,coloncolon,field))) field
   | Ast.Cast(lp,ty,rp,exp) ->
       disjmult2 (disjty ty) (disjexp exp)
 	(function ty -> function exp ->
@@ -273,10 +268,6 @@ and disjexp e =
       disjmult3 (disjoption disjargs pp_opt) (disjty ty) (disjoption disjargs args_opt)
 	(fun pp_opt ty args_opt ->
 	  Ast.rewrap e (Ast.New(nw,pp_opt,lp_opt,ty,rp_opt,args_opt)))
-  | Ast.TemplateInst(tn,lp,args,rp) ->
-      disjmult2 (disjexp tn) (disjdots disjexp args)
-	(fun tn args ->
-	  Ast.rewrap e (Ast.TemplateInst(tn,lp,args,rp)))
   | Ast.TupleExpr(init) ->
       let init = disjini init in
       List.map (function init ->

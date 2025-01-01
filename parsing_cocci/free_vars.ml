@@ -40,7 +40,7 @@ let collect_unitary_nonunitary free_usage =
 	  (x::unitary,non_unitary) in
   loop2 free_usage
 
-let collect_refs include_constraints =
+let rec collect_refs include_constraints =
   let bind x y = x @ y in
 
   let option_default = [] in
@@ -80,7 +80,8 @@ let collect_refs include_constraints =
       | Ast.DisjId(ids) -> bind_disj (List.map k ids)
       | _ -> option_default) in
 
-  let type_collect res ty = bind res (Ast.meta_names_of_fullType ty) in
+  let type_collect res ty =
+    bind ((collect_refs true).V.combiner_fullType ty) res in
 
   let constraints cstr =
     if include_constraints then Ast.cstr_pos_meta_names cstr
@@ -337,7 +338,7 @@ let collect_saved =
       | _ -> option_default) in
 
   let type_collect res ty =
-    bind res (Common.set (Ast.meta_names_of_fullType ty)) in
+    bind (Common.set ((collect_refs true).V.combiner_fullType ty)) res in
 
   let fvbitfield bitfield =
     match bitfield with
@@ -699,50 +700,7 @@ let classify_variables metavar_decls minirules used_after =
 	Ast.rewrap e (Ast.MetaLocalFunc(name,constraints,unitary,inherited))
     | _ -> e in
 
-  let rec classify_ident ident =
-    let new_ident =
-      match Ast.unwrap ident with
-        Ast.Id id -> Ast.Id id
-      | Ast.MetaId (name, constraints, _, _) ->
-          let (unitary, inherited) =
-            classify (Ast.unwrap_mcode name, (), (), []) in
-          Ast.MetaId (name, constraints, unitary, inherited)
-      | Ast.MetaFunc (name, constraints, _, _) ->
-          let (unitary, inherited) =
-            classify (Ast.unwrap_mcode name, (), (), []) in
-          Ast.MetaFunc (name, constraints, unitary, inherited)
-      | Ast.MetaLocalFunc (name, constraints, _, _) ->
-          let (unitary, inherited) =
-            classify (Ast.unwrap_mcode name, (), (), []) in
-          Ast.MetaLocalFunc (name, constraints, unitary, inherited)
-      | Ast.AsIdent (ident0, ident1) ->
-          Ast.AsIdent (classify_ident ident0, classify_ident ident1)
-      | Ast.DisjId list -> Ast.DisjId (List.map classify_ident list)
-      | Ast.ConjId list -> Ast.ConjId (List.map classify_ident list)
-      | Ast.OptIdent ident' -> Ast.OptIdent (classify_ident ident') in
-    Ast.rewrap ident new_ident in
-
-  let type_infos ty =
-    Ast.fullType_map { Ast.empty_transformer with
-      Ast.decimal = Some (fun s0 s1 e1 s2 e2 s3 ->
-        let e2mv e =
-          match Ast.unwrap e with
-            Ast.Ident ident -> Ast.rewrap e (Ast.Ident (classify_ident ident))
-          | _ -> e in
-        Ast.Decimal (s0, s1, e2mv e1, s2, Common.map_option e2mv e2, s3));
-      enumName = Some (fun s0 s1 ident ->
-        let ident' = Common.map_option classify_ident ident in
-        Ast.EnumName (s0, s1, ident'));
-      structUnionName = Some (fun su ident ->
-        let ident' = Common.map_option classify_ident ident in
-        Ast.StructUnionName (su, ident'));
-      typeName = Some (fun typename ident ->
-        let ident' = classify_ident ident in
-        Ast.TypeName (typename, ident'));
-      metaType = Some (fun name cstr _ _ ->
-        let (unitary,inherited) = classify (Ast.unwrap_mcode name,(),(),[]) in
-        Ast.MetaType (name,cstr,unitary,inherited))
-    } ty in
+  let type_infos r ty = r.V.rebuilder_fullType ty in
 
   let expression r k e =
     let e = k e in
@@ -752,7 +710,7 @@ let classify_variables metavar_decls minirules used_after =
 	Ast.rewrap e (Ast.MetaErr(name,constraints,unitary,inherited))
     | Ast.MetaExpr(name,constraints,_,ty,form,_,bitfield) ->
 	let (unitary,inherited) = classify name in
-	let ty = get_option (List.map type_infos) ty in
+	let ty = get_option (List.map (type_infos r)) ty in
 	let bitfield' =
 	  match bitfield with
 	    Some (Ast.MetaListLen (lenname, cstr, _, _)) ->

@@ -21,7 +21,7 @@ let error x s =
   failwith
     (Printf.sprintf "unparse_hrule: line: %d, %s" (Ast.get_line x) s)
 
-let names = ref ([] : (string * int ref) list)
+let names = ref []
 
 let started_files = ref ([] : (string * bool) list)
 let typedefs = ref ([] : (string * string list ref) list)
@@ -61,7 +61,7 @@ let print_check_rule pr function_name function_name_count header_req =
   else pr (Printf.sprintf "@same_%s@\n" function_name_count));
   pr "position p;\n";
   pr "@@\n\n";
-  pr function_name; pr "@p(...) { ... }\n\n"
+  pr (Pretty_print_c.string_of_name function_name); pr "@p(...) { ... }\n\n"
 
 (* ----------------------------------------------------------------------- *)
 (* get parameters of the matched function *)

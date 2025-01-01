@@ -657,6 +657,10 @@ let equal_attribute a1 a2 =
 let equal_ident i1 i2 =
   match (Ast0.unwrap i1,Ast0.unwrap i2) with
     (Ast0.Id(name1),Ast0.Id(name2)) -> equal_mcode name1 name2
+  | (Ast0.QualName(qual1,colons1,name1),Ast0.QualName(qual2,colons2,name2)) ->
+      equal_mcode colons1 colons2
+  | (Ast0.TempName(tn1,lb1,args1,rb1),Ast0.TempName(tn2,lb2,args2,rb2)) ->
+      equal_mcode lb1 lb2 && equal_mcode rb1 rb2
   | (Ast0.MetaId(name1,_,_,_),Ast0.MetaId(name2,_,_,_)) ->
       equal_mcode name1 name2
   | (Ast0.MetaFunc(name1,_,_),Ast0.MetaFunc(name2,_,_)) ->
@@ -699,8 +703,6 @@ let rec equal_expression e1 e2 =
       equal_mcode pt1 pt2
   | (Ast0.RecordPtAccess(_,ar1,_),Ast0.RecordPtAccess(_,ar2,_)) ->
       equal_mcode ar1 ar2
-  | (Ast0.QualifiedAccess(_,coloncolon1,_),Ast0.QualifiedAccess(_,coloncolon2,_)) ->
-      equal_mcode coloncolon1 coloncolon2
   | (Ast0.Cast(lp1,_,rp1,_),Ast0.Cast(lp2,_,rp2,_)) ->
       equal_mcode lp1 lp2 && equal_mcode rp1 rp2
   | (Ast0.SizeOfExpr(szf1,_),Ast0.SizeOfExpr(szf2,_)) ->
@@ -812,8 +814,6 @@ let equal_typeC t1 t2 =
       equal_mcode tf1 tf2 && equal_mcode lp1 lp2 && equal_mcode rp1 rp2
   | (Ast0.TypeOfType(tf1,lp1,_,rp1),Ast0.TypeOfType(tf2,lp2,_,rp2)) ->
       equal_mcode tf1 tf2 && equal_mcode lp1 lp2 && equal_mcode rp1 rp2
-  | (Ast0.QualifiedType(_,coloncolon1,_),Ast0.QualifiedType(_,coloncolon2,_)) ->
-      equal_mcode coloncolon1 coloncolon2
   | (Ast0.NamedType(name1),Ast0.NamedType(name2)) -> equal_mcode name1 name2
   | (Ast0.AutoType(auto1),Ast0.AutoType(auto2)) -> equal_mcode auto1 auto2
   | (Ast0.MetaType(name1,_,_),Ast0.MetaType(name2,_,_)) ->

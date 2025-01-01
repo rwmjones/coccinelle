@@ -186,11 +186,11 @@ and expression e =
 	  let _ = dots (function _ -> ()) expression args in
 	  close_box(); mcode print_string rp
       | Ast0.Assignment(left,op,right,_) ->
-	expression left;
-        print_string " ";
-        assignOp op;
-	print_string " ";
-        expression right
+	  expression left;
+          print_string " ";
+          assignOp op;
+	  print_string " ";
+          expression right
       | Ast0.Sequence(left,op,right) ->
 	  expression left; mcode print_string op;
 	  print_string " "; expression right

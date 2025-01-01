@@ -27,6 +27,7 @@ val al_define_params :
 val al_arguments :
   Ast_c.argument Ast_c.wrap2 list -> Ast_c.argument Ast_c.wrap2 list
 val al_fields : Ast_c.field list -> Ast_c.field list
+val al_name : Ast_c.name -> Ast_c.name
 val al_string_format : Ast_c.string_format -> Ast_c.string_format
 val al_attribute : Ast_c.attribute -> Ast_c.attribute
 val al_attr_arg : Ast_c.attr_arg -> Ast_c.attr_arg
@@ -53,6 +54,7 @@ val al_inh_string_format : Ast_c.string_format -> Ast_c.string_format
 val al_inh_string_fragments :
   Ast_c.string_fragment list -> Ast_c.string_fragment list
 val al_inh_attr_arg : Ast_c.attr_arg -> Ast_c.attr_arg
+val al_inh_name : Ast_c.name -> Ast_c.name
 val al_inh_info : Ast_c.info -> Ast_c.info
 val semi_strip_info_visitor : Visitor_c.visitor_c_s
 val semi_al_expr : Ast_c.expression -> Ast_c.expression
@@ -61,6 +63,7 @@ val semi_al_binaryOp : Ast_c.binaryOp -> Ast_c.binaryOp
 val semi_al_declaration : Ast_c.declaration -> Ast_c.declaration
 val semi_al_field : Ast_c.field -> Ast_c.field
 val semi_al_fields : Ast_c.field list -> Ast_c.field list
+val semi_al_name : Ast_c.name -> Ast_c.name
 val semi_al_statement : Ast_c.statement -> Ast_c.statement
 val semi_al_statement_seq_list :
   Ast_c.statement_sequencable list -> Ast_c.statement_sequencable list
@@ -100,6 +103,7 @@ val ii_of_def : Ast_c.definition -> Ast_c.info list
 val ii_of_decl : Ast_c.declaration -> Ast_c.info list
 val ii_of_field : Ast_c.field -> Ast_c.info list
 val ii_of_node : Control_flow_c.node -> Ast_c.info list
+val ii_of_name : Ast_c.name -> Ast_c.info list
 val ii_of_expr : Ast_c.expression -> Ast_c.info list
 val ii_of_assignOp : Ast_c.assignOp -> Ast_c.info list
 val ii_of_binaryOp : Ast_c.binaryOp -> Ast_c.info list

@@ -319,7 +319,9 @@ let add_cache_binding_in_scope namedef =
 	  {fr with typedef = new_typedef_c}
       | IC.RetStructUnionNameDef (s, (su, typ)) ->
 	  {fr with
-	   struct_union_name_def = StringMap.add s (su, typ) fr.struct_union_name_def}
+	   struct_union_name_def =
+	    StringMap.add (Pretty_print_c.string_of_name s) (su, typ)
+	      fr.struct_union_name_def}
       | IC.RetEnumConstant (s, body) ->
 	  {fr with
 	   enum_constant = StringMap.add s body fr.enum_constant} in
@@ -441,7 +443,7 @@ let rec type_unfold_one_step ty env =
 	  then type_unfold_one_step t' env'
           else loop (s::seen) t' env
        with Not_found ->
-          let f = Ast_c.file_of_info (Ast_c.info_of_name name) in
+          let f = Lib_parsing_c.file_of_name name in
           get_type_from_includes_cache
             f s [IC.CacheTypedef]
             (fun () ->
@@ -450,14 +452,12 @@ let rec type_unfold_one_step ty env =
               Ast_c.rewrap_typeC ty)
             (fun () -> ty)
       )
-  | QualifiedType(typ, _name) -> ty
 
   | FieldType (t, _, _) -> type_unfold_one_step t env
 
   | TypeOfExpr e -> type_of_expr (fun t -> t) ty e
   | TypeOfType t -> type_unfold_one_step t env
-  | AutoType -> ty
-  | TemplateType _ -> ty in
+  | AutoType -> ty in
   loop [] ty env
 
 and type_of_expr extra ty e =
@@ -552,7 +552,7 @@ let rec typedef_fix ty env =
 	      NamedType (name, Some fixed) +>
 	      Ast_c.rewrap_typeC ty
             with Not_found ->
-              let f = Ast_c.file_of_info (Ast_c.info_of_name name) in
+              let f = Lib_parsing_c.file_of_name name in
               get_type_from_includes_cache
                 f s [IC.CacheTypedef]
                 (fun () ->
@@ -561,8 +561,6 @@ let rec typedef_fix ty env =
                    Ast_c.rewrap_typeC ty)
                 (fun () -> ty)
               ))
-    | QualifiedType (typ,_name) ->
-    QualifiedType (typ,_name) +> Ast_c.rewrap_typeC ty
     | FieldType (t, a, b) ->
 	FieldType (typedef_fix t env, a, b) +> Ast_c.rewrap_typeC ty
 
@@ -575,8 +573,7 @@ let rec typedef_fix ty env =
 	typedef_fix t env
     | AutoType ->
 	pr2_once ("Type_annoter: not handling unresolved auto");
-	ty
-    | TemplateType _ -> ty in
+	ty in
   loop [] ty env
 
 
@@ -716,7 +713,8 @@ let add_binding2 namedef warning =
       | TypeDef   (s, typ) ->
           member_env_lookup_typedef s env, s
       | StructUnionNameDef (s, (su, typ)) ->
-          member_env_lookup_structunion (su, s) env, s
+          member_env_lookup_structunion (su, s) env,
+	  (Pretty_print_c.string_of_name s)
       | Macro (s, body) ->
           member_env_lookup_macro s env, s
       | EnumConstant (s, body) ->
@@ -843,7 +841,7 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
           (* could typecheck if arguments agree with prototype *)
           Visitor_c.vk_argument bigf e
         );
-        let s = Ast_c.str_of_name ident in
+        let s = Pretty_print_c.string_of_name ident in
 
 	let get_return_type typ local =
           (* set type for ident *)
@@ -892,9 +890,7 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
                     Type_c.noTypeHere
                 )
             | None ->
-                let f =
-                  Ast_c.file_of_info
-                    (Ast_c.info_of_name ident) in
+		let f = Lib_parsing_c.file_of_name ident in
                 get_type_from_includes_cache
                   f s [IC.CacheVarFunc]
                   (fun () ->
@@ -921,7 +917,7 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
 
     (* -------------------------------------------------- *)
     | Ident (ident) ->
-        let s = Ast_c.str_of_name ident in
+        let s = Pretty_print_c.string_of_name ident in
         (match lookup_opt_env lookup_var s with
         | Some (typ,local) -> make_info_fix (typ,local)
         | None  ->
@@ -1074,8 +1070,11 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
                     with
                     | Not_found ->
                         pr2 (spf
-                                "TYPE-ERROR: field '%s' does not belong in struct %s"
-                                fld (match sopt with Some s -> s |_ -> "<anon>"));
+                               "TYPE-ERROR: field '%s' does not belong in struct %s"
+                               fld
+			       (match sopt with
+				 Some s -> (Pretty_print_c.string_of_name s)
+			       |_ -> "<anon>"));
                         Type_c.noTypeHere
                     | Multi_found ->
                         pr2 "TAC:MultiFound";
@@ -1083,7 +1082,7 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
                   )
               | _ ->
                 let s = Ast_c.str_of_name namefld in
-                let f = Ast_c.file_of_info (Ast_c.info_of_name namefld) in
+                let f = Lib_parsing_c.file_of_name namefld in
                 let ret_typ =
                   (match Ast_c.unwrap_typeC t with
                     Ast_c.StructUnionName(su, sname) ->
@@ -1104,10 +1103,6 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
           )
         )
 
-    | QualifiedAccess(Some ty,_) ->
-        k expr;
-        make_info_def_fix(Lib.al_type ty)
-    | QualifiedAccess(None,_) -> Type_c.noTypeHere
     (* -------------------------------------------------- *)
     | Cast (t, e) ->
         k expr;
@@ -1203,10 +1198,6 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
 	pr2_once "Type annotater:not handling Delete";
 	Type_c.noTypeHere (* TODO *)
 
-    | TemplateInst(name,args) ->
-	k expr;
-	Type_c.noTypeHere
-    
     (* TODO: Make a proper tuple type *)
     | TupleExpr(args) ->
     k expr;
@@ -1351,13 +1342,13 @@ let rec visit_toplevel ~just_add_in_env ~depth elem =
 	      match (sto,local) with
 	      | (_,Ast_c.NotLocalDecl) -> Ast_c.NotLocalVar
 	      |	((Ast_c.Sto Ast_c.Static, _, _), Ast_c.LocalDecl) ->
-		  (match Ast_c.info_of_type t with
+		  (match Lib_parsing_c.info_of_type t with
 		    (* if there is no info about the type it must not be
 		       present, so we don't know what the variable is *)
 		    None -> Ast_c.NotLocalVar
 		  | Some ii -> Ast_c.StaticLocalVar ii)
 	      |	(_,Ast_c.LocalDecl) ->
-		  (match Ast_c.info_of_type t with
+		  (match Lib_parsing_c.info_of_type t with
 		    (* if there is no info about the type it must not be
 		       present, so we don't know what the variable is *)
 		    None -> Ast_c.NotLocalVar
@@ -1487,7 +1478,7 @@ let rec visit_toplevel ~just_add_in_env ~depth elem =
                     | Some name ->
                         let s = Ast_c.str_of_name name in
 		        let local =
-			  (match Ast_c.info_of_type t with
+			  (match Lib_parsing_c.info_of_type t with
 			    (* if there is no info about the type it must
 			       not be present, so we don't know what the
 			       variable is *)
@@ -1592,7 +1583,7 @@ let annotate_test_expressions prog =
     | FunCall(e,args) -> (* not very nice, but so painful otherwise *)
 	(match (unwrap e,args) with
 	  ((Ident(i),_),[(Left a,_)]) ->
-	    let nm = str_of_name i in
+	    let nm = Pretty_print_c.string_of_name i in
 	    if List.mem nm ["likely";"unlikely"]
 	    then propagate_test a
 	    else ()

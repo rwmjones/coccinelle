@@ -751,17 +751,11 @@ and pp_string_format (e,ii) =
 	  pr_elem lp; pp_expression l; pr_elem cm;
 	  do_option pp_expression p; pr_elem rp
       
-      | (QualifiedType (typ,name), [iis]) ->
-         Common.do_option  pp_type typ; pr_elem iis; pp_name name
-      | (QualifiedType (typ,name), _) ->
-         Common.do_option  pp_type typ; pp_name name
-
       | (NamedType (name,typ), noii) ->
           assert (noii = []);
-          let (_s, iis) = get_s_and_info_of_name name in
           print_sto_qu
 	    (fun _ ->
-	      print_order_ty [iis];
+	      pp_name name;
 
               if !Flag_parsing_c.pretty_print_typedef_value
               then begin
@@ -974,7 +968,6 @@ and pp_string_format (e,ii) =
       | (EnumName  (key, s), iis)               -> print_ident ident
       | (TypeName (name), iis)                   -> print_ident ident
       | (Decimal _, iis)                        -> print_ident ident
-      | (QualifiedType(_typ,_name), iis)        -> print_ident ident 
       | (NamedType (_name,_typ), iis)            -> print_ident ident
       | (FieldType (_typ,_,_), iis)             -> print_ident ident
       | (TypeOfExpr (e), iis)                   -> print_ident ident
@@ -1103,7 +1096,6 @@ and pp_string_format (e,ii) =
       | (TypeName (name), iis) -> ()
       | (Decimal(l,p), iis) -> ()
       | (NamedType (_name,_typ), iis) -> ()
-      | (QualifiedType(_typ,_name), iis) -> ()
       | FieldType (_, _, _), _ -> ()
       | TypeOfType _, _ -> ()
       | TypeOfExpr _, _ -> ()
@@ -1156,13 +1148,11 @@ and pp_string_format (e,ii) =
     | (TypeName (name), iis) -> ()
     | (Decimal(l,p), iis) -> ()
     | (NamedType (name,_typ), iis) -> ()
-    | (QualifiedType(_typ,name), iis) -> ()
     | (FieldType (_, _, _), _) -> ()
 
     | TypeOfType _, _ -> ()
     | TypeOfExpr _, _ -> ()
     | AutoType, _ -> ()
-    | TemplateType _, _ -> ()
 
     | (FunctionType _ | Array _ | Pointer _), _ -> raise (Impossible 111)
 

@@ -73,6 +73,9 @@ and 'a dots = 'a list wrap
 
 and base_ident =
     Id            of string mcode
+  | QualName      of typeC option * string mcode (* :: *) * ident (* can't be qual or temp *)
+  | TempName      of ident (* name *) * string mcode (* < *) * expression dots
+                    * string mcode (* > *)
   | MetaId        of Ast_cocci.meta_name mcode * constraints *
 		     Ast_cocci.seed * pure
   | MetaFunc      of Ast_cocci.meta_name mcode * constraints * pure
@@ -112,7 +115,6 @@ and base_expression =
 	              string mcode (* ] *)
   | RecordAccess   of expression * string mcode (* . *) * ident
   | RecordPtAccess of expression * string mcode (* -> *) * ident
-  | QualifiedAccess of typeC option * string mcode (* :: *) * ident
   | Cast           of string mcode (* ( *) * typeC *
                       string mcode (* ) *) * expression
   | SizeOfExpr     of string mcode (* sizeof *) * expression
@@ -124,8 +126,6 @@ and base_expression =
   | New            of string mcode (* new *) * arguments option *
 	           string mcode (* ( *) option * typeC *
 	           string mcode (* ) *) option * arguments option
-  | TemplateInst of expression (* name *) * string mcode (* < *) *
-        expression dots * string mcode (* > *)
   | TupleExpr      of initialiser
   | TypeExp        of typeC
   | Constructor    of string mcode (* ( *) * typeC * string mcode (* ) *) *
@@ -222,10 +222,7 @@ and base_typeC =
   | TypeOfType      of string mcode (* typeof *) * string mcode (* ( *) *
                        typeC * string mcode (* ) *)
   | NamedType        of string mcode
-  | QualifiedType   of typeC option * string mcode (* :: *) * ident (* name *)
   | AutoType        of string mcode (* auto *) (* c++ >= 11 *)
-  | TemplateType    of typeC (* name *) * string mcode (* < *) *
-                       expression dots * string mcode (* > *)
   | MetaType        of Ast_cocci.meta_name mcode * constraints
 	* pure
   | AsType          of typeC * typeC (* as type, always metavar *)
@@ -747,9 +744,6 @@ val lub_pure : pure -> pure -> pure
 (* --------------------------------------------------------------------- *)
 
 val rule_name : string ref (* for the convenience of the parser *)
-
-val string_of_assignOp : assignOp -> string
-val string_of_binaryOp : binaryOp -> string
 
 val is_unknown_type : typeC -> bool
 (**

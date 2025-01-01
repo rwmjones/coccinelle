@@ -146,8 +146,9 @@ and 'a wrap3 = 'a * il (* * evotype*)
  *)
 and name =
    | RegularName of string wrap
+   | QualName of (fullType option * name) wrap
+   | TempName of (name * argument wrap2 (* , *) list) wrap
    | Operator of bool wrap
-   | QualName of name wrap2 (* the :: separators *) list
    | CppConcatenatedName of (string wrap) wrap2 (* the ## separators *) list
    (* normally only used inside list of things, as in parameters or arguments
     * in which case, cf cpp-manual, it has a special meaning *)
@@ -194,7 +195,7 @@ and fullType = typeQualifier * attribute list * typeC
   | FunctionType    of functionType
 
   | EnumDef         of fullType * fullType (*enum_base*) option * enumType
-  | StructUnion     of structUnion * string option * info option (* C++, final *) *
+  | StructUnion     of structUnion * name option * info option (* C++, final *) *
 	base_class wrap2 list (* C++ *) * structType (* new scope *)
 
   | EnumName        of structUnion option * string option
@@ -224,7 +225,6 @@ and fullType = typeQualifier * attribute list * typeC
   | TypeOfExpr of expression
   | TypeOfType of fullType
   | AutoType (* c++ >= 11 *)
-  | TemplateType of fullType * argument wrap2 (* , *) list
 
   (* cppext: IfdefType TODO *)
 (* -------------------------------------- *)
@@ -365,7 +365,6 @@ and expression = (expressionbis * exp_info ref (* semantic: *)) wrap3
   | RecordAccess   of expression * name
   | RecordPtAccess of expression * name
   (* redundant normally, could replace it by DeRef RecordAcces *)
-  | QualifiedAccess of fullType option * name
 
   | SizeOfExpr     of expression
   | SizeOfType     of fullType
@@ -381,7 +380,6 @@ and expression = (expressionbis * exp_info ref (* semantic: *)) wrap3
   (* for C++: *)
   | New of (argument wrap2 (* , *) list) option * fullType * (argument wrap2 (* , *) list) option
   | Delete of bool (* true if [] *) * expression
-  | TemplateInst of expression * argument wrap2 list
   | TupleExpr of initialiser
 
   (* CPP [defined] operator, e.g. #if defined(A) *)
@@ -877,9 +875,9 @@ and newlines = Keep | Compress
 
 and metavars_binding = (Ast_cocci.meta_name, metavar_binding_kind) assoc
   and metavar_binding_kind =
-  | MetaIdVal        of string
-  | MetaFuncVal      of string
-  | MetaLocalFuncVal of string
+  | MetaIdVal        of name
+  | MetaFuncVal      of name
+  | MetaLocalFuncVal of name
 
   | MetaExprVal      of expression (* a "clean expr" *) * expression (* original expr *) *
 	                (*subterm constraints, currently exprs*)
@@ -1048,6 +1046,16 @@ after fake tokens don't move, stay at the end of something. *)
 let fakeBeforeInfo _ = fakeInfo Before
 let fakeAfterInfo _  = fakeInfo After
 let fakeAfterInfoNoPos _  = fakeInfoNoPos After
+
+let unmatched_string_info s =
+  { pinfo = FakeTok (s,no_virt_pos_no_pos(),After);
+    cocci_tag = ref emptyAnnot;
+    annots_tag = Token_annot.empty;
+    comments_tag = ref emptyComments;
+    danger = ref NoDanger;
+  }
+
+let string2name s = RegularName (s, [unmatched_string_info s])
 
 let noii = []
 let noattr = []
@@ -1233,7 +1241,8 @@ let info_to_fixpos ii =
       Ast_cocci.Virt (pi.Common.charpos,offset)
   | FakeTok (_,(pi,offset),_) ->
       Ast_cocci.Virt (pi.Common.charpos,offset)
-  | AbstractLineTok pi -> failwith "unexpected abstract"
+  | AbstractLineTok pi ->
+      failwith "info_to_fixpos: unexpected abstract"
 
 (* cocci: *)
 let is_test (e : expression) =
@@ -1443,14 +1452,13 @@ let s_of_attr attr =
 
 
 (* ------------------------------------------------------------------------- *)
-let rec str_of_name ident =
-  match ident with
-  | RegularName (s,ii) -> s
+let rec str_of_name = function
+    RegularName (s,ii) -> s
+  | QualName((ty,name),ii) -> "...::"^(str_of_name name)
+  | TempName((qualname,args),ii) -> str_of_name qualname ^ "<...>"
   | Operator(space_needed,ii) ->
       "operator" ^ (if space_needed then " " else "") ^
       (String.concat "" (List.map str_of_info (List.tl ii)))
-  | QualName xs ->
-      xs +> List.map (fun (nm,ii) -> str_of_name nm) +> String.concat "##"
   | CppConcatenatedName xs ->
       xs +> List.map (fun (x,iiop) -> unwrap x) +> String.concat "##"
   | CppVariadicName (s, ii) -> "##" ^ s
@@ -1459,65 +1467,6 @@ let rec str_of_name ident =
         (xs +> List.map (fun ((x,iix), iicomma) -> x) +> String.concat ",") ^
         ")"
 
-let rec get_s_and_ii_of_name name =
-  match name with
-  | RegularName (s, iis) -> s, iis
-  | Operator (space_needed,iis) -> str_of_name name, iis
-  | CppIdentBuilder ((s, iis), xs) -> s, iis
-  | CppVariadicName (s,iis)  ->
-      let (iop, iis) = Common.tuple_of_list2 iis in
-      s, [iis]
-  | QualName xs ->
-      (match xs with
-      | [] -> raise (Impossible 60)
-      | (nm,noiiop)::xs -> get_s_and_ii_of_name nm)
-  | CppConcatenatedName xs ->
-      (match xs with
-      | [] -> raise (Impossible 60)
-      | ((s,iis),noiiop)::xs ->
-          s, iis
-      )
-
-let get_s_and_info_of_name name =
-  let (s,ii) = get_s_and_ii_of_name name in
-  s, List.hd ii
-
-let info_of_name name =
-  let (s,ii) = get_s_and_ii_of_name name in
-  List.hd ii
-
-let ii_of_name name =
-  let (s,ii) = get_s_and_ii_of_name name in
-  ii
-
-let get_local_ii_of_expr_inlining_ii_of_name e =
-  let (ebis,_),ii = e in
-  match ebis, ii with
-  | Ident name, noii ->
-      assert (noii = []);
-      ii_of_name name
-  | RecordAccess   (e, name), ii ->
-      ii @ ii_of_name name
-  | RecordPtAccess (e, name), ii ->
-      ii @ ii_of_name name
-  | QualifiedAccess (_typ, name), ii -> 
-      ii @ ii_of_name name
-  | _, ii -> ii
-
-
-let get_local_ii_of_tybis_inlining_ii_of_name ty =
-  match ty with
-  | NamedType (name, _typ), [] -> ii_of_name name
-  | _, ii -> ii
-
-(* the following is used to obtain the argument to LocalVar *)
-let info_of_type ft =
-  let (qu, attr, ty) = ft in
-  (* bugfix: because of string->name, the ii can be deeper *)
-  let ii = get_local_ii_of_tybis_inlining_ii_of_name ty in
-  match ii with
-  | ii::_ -> Some ii.pinfo
-  | [] -> None
 
 (* ------------------------------------------------------------------------- *)
 let name_of_parameter param =

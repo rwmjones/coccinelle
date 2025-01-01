@@ -20,8 +20,9 @@ and 'a wrap2 = 'a * il
 and 'a wrap3 = 'a * il
 and name =
     RegularName of string wrap
+  | QualName of (fullType option * name) wrap
+  | TempName of (name * argument wrap2 (* , *) list) wrap
   | Operator of bool wrap
-  | QualName of name wrap2 (* the :: separators *) list
   | CppConcatenatedName of string wrap wrap2 list
   | CppVariadicName of string wrap
   | CppIdentBuilder of string wrap * string wrap wrap2 list
@@ -35,19 +36,17 @@ and typeCbis =
   | Decimal of constExpression * constExpression option
   | FunctionType of functionType
   | EnumDef of fullType * fullType option * enumType
-  | StructUnion of structUnion * string option * info option (* C++, final *) *
+  | StructUnion of structUnion * name option * info option (* C++, final *) *
 	base_class wrap2 list (* C++ *) * structType (* new scope *)
   | EnumName of structUnion option * string option
-  | StructUnionName of structUnion * string
+  | StructUnionName of structUnion * name
   | TypeName        of name
   | NamedType of name * fullType option
-  | QualifiedType of fullType option * name
   | FieldType of fullType * name * constExpression option
   | ParenType of fullType
   | TypeOfExpr of expression
   | TypeOfType of fullType
   | AutoType (* c++ >= 11 *)
-  | TemplateType of fullType * argument wrap2 (* , *) list (* C++ *)
 and baseType =
     Void
   | IntType of intType
@@ -121,7 +120,6 @@ and expressionbis =
   | ArrayAccess of expression * argument wrap2 (* , *) list
   | RecordAccess of expression * name
   | RecordPtAccess of expression * name
-  | QualifiedAccess of fullType option * name
   | SizeOfExpr of expression
   | SizeOfType of fullType
   | Cast of fullType * expression
@@ -130,7 +128,6 @@ and expressionbis =
   | ParenExpr of expression
   | New of (argument wrap2 list) option * fullType * (argument wrap2 list) option
   | Delete of bool (* true if [] *) * expression
-  | TemplateInst of expression * argument wrap2 list
   | TupleExpr of initialiser
   | Defined of name
 and argument = (expression, weird_argument) Common.either
@@ -377,9 +374,9 @@ and metavars_binding =
     (Ast_cocci.meta_name, metavar_binding_kind) Common.assoc
 and newlines = Keep | Compress
 and metavar_binding_kind =
-    MetaIdVal of string
-  | MetaFuncVal of string
-  | MetaLocalFuncVal of string
+    MetaIdVal of name
+  | MetaFuncVal of name
+  | MetaLocalFuncVal of name
   | MetaExprVal of expression * expression * Ast_cocci.meta_name list * stripped
   | MetaExprListVal of argument wrap2 list * argument wrap2 list
   | MetaParamVal of parameterType * parameterType
@@ -503,9 +500,6 @@ val s_of_inc_file : inc_file -> string
 val s_of_inc_file_bis : inc_file -> string
 val s_of_attr : (attributebis * info list) list -> string
 val str_of_name : name -> string
-val get_s_and_info_of_name : name -> string * info
-val info_of_name : name -> info
-val info_of_type : 'a * attribute list * (typeCbis * il) -> parse_info option
 val name_of_parameter : parameterType -> string option
 val put_annot_info :
   info -> Token_annot.annot_key -> Token_annot.annot_val -> unit

@@ -554,12 +554,11 @@ let structdef_to_struct_name ty =
   match ty with
   | qu, attr, (B.StructUnion (su, sopt, optfinal, base_classes, fields), iis) ->
       (match sopt,iis with
-      | Some s , [i1;i2;i3;i4;i5] ->
-          qu, attr, (B.StructUnionName (su, s), [i1;i2])
       | Some s , [i1;i2;i3;i4] ->
-          qu, attr, (B.StructUnionName (su, s), [i1;i2])
-      | None, _ ->
-          ty
+          qu, attr, (B.StructUnionName (su, s), [i1])
+      | Some s , [i1;i2;i3] ->
+          qu, attr, (B.StructUnionName (su, s), [i1])
+      | None, _ -> ty
 
       | x -> raise (Impossible 19)
       )
@@ -2023,62 +2022,68 @@ and exec_code ea (eb,ii) =
   | _,_ -> fail
 
 (* ------------------------------------------------------------------------- *)
-and (ident_cpp: info_ident -> (A.ident, B.name) matcher) =
+and (ident: info_ident -> (A.ident, B.name) matcher) =
  fun infoidb ida idb ->
-   match idb with
-   | B.RegularName (s, iis) ->
-       let iis = tuple_of_list1 iis in
-       ident infoidb ida (s, iis) >>= (fun ida (s,iis) ->
-         return (
-           ida,
-           (B.RegularName (s, [iis]))
-         ))
-   | B.QualName _ | B.CppConcatenatedName _ | B.CppVariadicName _ |B.CppIdentBuilder _ |B.Operator _
-       ->
-	 (* This should be moved to the Id case of ident.  Metavariables
-	 should be allowed to be bound to such variables.  But doing so
-	 would require implementing an appropriate distr function *)
-	 fail
-
-and (ident: info_ident -> (A.ident, string * Ast_c.info) matcher) =
- fun infoidb ida ((idb, iib) as ib) -> (* (idb, iib) as ib *)
+  let wa x = A.rewrap ida x in
   X.all_bound (A.get_inherited ida) >&&>
-  match A.unwrap ida with
-  | A.Id sa ->
+  match A.unwrap ida, idb with
+  | A.Id sa, B.RegularName (idb, iis) ->
+      let is1 = Common.tuple_of_list1 iis in
       if (term sa) = idb then
-      tokenf sa iib >>= (fun sa iib ->
+      tokenf sa is1 >>= (fun sa is1 ->
         return (
-          ((A.Id sa)) +> A.rewrap ida,
-          (idb, iib)
-        ))
+         (A.Id sa) +> wa,
+         B.RegularName (idb, [is1])))
       else fail
 
-  | A.MetaId(mida,constraints,keep,inherited) ->
+  | A.QualName(typa,ia1,ida), B.QualName((typb,idb),ii) ->
+      let ib1 = Common.tuple_of_list1 ii in
+      option fullType typa typb >>= (fun typa typb ->
+      tokenf ia1 ib1 >>= (fun ia1 ib1 ->
+      ident DontKnow ida idb >>= (fun ida idb ->
+        return (
+            ((A.QualName (typa, ia1, ida))) +> wa,
+            (B.QualName ((typb, idb), [ib1]))
+        ))))
+
+  | A.TempName(tn,lb,argsa,rb), B.TempName((qualname,argsb),ii) ->
+      let (labb,rabb) = Common.tuple_of_list2 ii in
+      ident infoidb tn qualname >>= (fun tn qualname ->
+      tokenf lb labb >>= (fun laba labb ->
+      arguments (seqstyle argsa) (A.unwrap argsa) argsb >>= (fun argsaunwrap a\
+rgsb ->
+      tokenf rb rabb >>= (fun raba rabb ->
+      let argsa = A.rewrap argsa argsaunwrap in
+      return(
+        (A.TempName(tn,lb,argsa,rb)) +> wa,
+        (B.TempName((qualname,argsb), [labb;rabb])))))))
+
+  | (A.Id _,_) | (A.QualName _,_) | (A.TempName _,_) -> fail
+
+  | A.MetaId(mida,constraints,keep,inherited),idb ->
       check_constraints constraints mida (B.MetaIdVal idb)
       (fun () ->
-      let max_min _ = [iib] in
-      (* use drop_pos for ids so that the pos is not added a second time in
-	 the call to tokenf *)
-      X.envf keep inherited (A.drop_pos mida, Ast_c.MetaIdVal idb, max_min)
+      let max_min _ = Lib_parsing_c.ii_of_name idb in
+      X.envf keep inherited (mida, Ast_c.MetaIdVal idb, max_min)
 	(fun () ->
-        tokenf mida iib >>= (fun mida iib ->
+	  X.distrf_name mida idb >>= (fun mida idb ->
           return (
             ((A.MetaId (mida, constraints, keep, inherited)) +> A.rewrap ida,
-            (idb, iib)
+            idb
             )))
       ))
 
-  | A.MetaFunc(mida,constraints,keep,inherited) ->
+  | A.MetaFunc(mida,constraints,keep,inherited),idb ->
       let is_function _ =
 	check_constraints constraints mida (B.MetaIdVal idb)
 	(fun () ->
-          let max_min _ = [iib] in
-          X.envf keep inherited (A.drop_pos mida,Ast_c.MetaFuncVal idb,max_min)
+          let max_min _ = Lib_parsing_c.ii_of_name idb in
+          X.envf keep inherited (mida,Ast_c.MetaFuncVal idb,max_min)
 	    (fun () ->
-            tokenf mida iib >>= (fun mida iib ->
+	      X.distrf_name mida idb >>= (fun mida idb ->
               return (
                 ((A.MetaFunc(mida,constraints,keep,inherited)))+>A.rewrap ida,
-                (idb, iib)
+                idb
               ))
           )) in
       (match infoidb with
@@ -2091,45 +2096,50 @@ and (ident: info_ident -> (A.ident, string * Ast_c.info) matcher) =
 	  (if idb =~ "^[A-Z_][A-Z_0-9]*$" then fail else is_function())*)
       )
 
-  | A.MetaLocalFunc(mida,constraints,keep,inherited) ->
+  | A.MetaLocalFunc(mida,constraints,keep,inherited),idb ->
       (match infoidb with
       | LocalFunction ->
 	  check_constraints constraints mida (B.MetaIdVal idb)
 	  (fun () ->
-          let max_min _ = [iib] in
-          X.envf keep inherited
-	    (A.drop_pos mida,Ast_c.MetaLocalFuncVal idb, max_min)
+          let max_min _ = Lib_parsing_c.ii_of_name idb in
+          X.envf keep inherited (mida,Ast_c.MetaLocalFuncVal idb, max_min)
 	    (fun () ->
-            tokenf mida iib >>= (fun mida iib ->
+	      X.distrf_name mida idb >>= (fun mida idb ->
               return (
                 ((A.MetaLocalFunc(mida,constraints,keep,inherited)))
 		   +> A.rewrap ida,
-                (idb, iib)
+                idb
               ))
           ))
       | Function -> fail
       | DontKnow -> failwith "MetaLocalFunc, need more semantic info about id"
       )
 
-  | A.AsIdent(id,asid) ->
-      ident infoidb id ib >>= (fun id ib ->
-      ident infoidb asid ib >>= (fun asid ib ->
+  | A.AsIdent(id,asid),idb ->
+      ident infoidb id idb >>= (fun id idb ->
+      ident infoidb asid idb >>= (fun asid idb ->
 	return(
 	  ((A.AsIdent(id,asid)) +> A.rewrap ida,
-	   ib))))
+	   idb))))
 
   (* needed with identifier rule header *)
-  | A.DisjId ias ->
-      ias +> List.fold_left (fun acc ia -> acc >|+|> (ident infoidb ia ib)) fail
-  | A.ConjId ias ->
-      let rec loop acc_id ib = function
-	  [] -> return (A.ConjId (List.rev acc_id) +> A.rewrap ida, ib)
+  | A.DisjId ias,idb ->
+      ias +> List.fold_left (fun acc ia -> acc >|+|> (ident infoidb ia idb)) fail
+  | A.ConjId ias,idb ->
+      let rec loop acc_id idb = function
+         [] -> return (A.ConjId (List.rev acc_id) +> A.rewrap ida, idb)
 	| ia::ias ->
-	    ident infoidb ia ib >>= (fun ia ib ->
-	      loop (ia::acc_id) ib ias) in
-      loop [] ib ias
+           ident infoidb ia idb >>= (fun ia idb ->
+             loop (ia::acc_id) idb ias) in
+      loop [] idb ias
 
-  | A.OptIdent _ -> failwith "not handling Opt for ident"
+  | A.OptIdent _,_ -> failwith "not handling Opt for ident"
+
+and ident_str_info ida (strb, infob) =
+  ident DontKnow ida (B.RegularName(strb, [infob])) >>= (fun ida re ->
+  match re with
+    (B.RegularName(strb, [infob])) -> return (ida,(strb,infob))
+  | _ -> fail)
 
 (* ------------------------------------------------------------------------- *)
 and (arguments: sequence ->
@@ -2324,7 +2334,7 @@ and parameter = fun parama paramb ->
 	match idaopt, nameidbopt with
 	| Some ida, Some nameidb ->
       (* todo: if minus on ida, should also minus the iihasreg ? *)
-	    ident_cpp DontKnow ida nameidb >>= (fun ida nameidb ->
+	    ident DontKnow ida nameidb >>= (fun ida nameidb ->
               return (
               A.Param (typa, Some ida, attrsa)+> A.rewrap parama,
               {B.p_register = (hasreg, iihasreg);
@@ -2398,7 +2408,7 @@ and template_parameter = fun parama paramb ->
 	if A.unwrap_mcode tyorcla = B.str_of_info tyorclb
 	then
 	  tokenf tyorcla tyorclb >>= (fun tyorcla tyorclb ->
-	  ident_cpp DontKnow ida idb >>= (fun ida idb ->
+	  ident DontKnow ida idb >>= (fun ida idb ->
 	  tokenf eqa eqb >>= (fun eqa eqb ->
           fullType typa typb >>= (fun typa typb ->
 	    return(
@@ -2411,7 +2421,7 @@ and template_parameter = fun parama paramb ->
 	if A.unwrap_mcode tyorcla = B.str_of_info tyorclb
 	then
 	  tokenf tyorcla tyorclb >>= (fun tyorcla tyorclb ->
-	  ident_cpp DontKnow ida idb >>= (fun ida idb ->
+	  ident DontKnow ida idb >>= (fun ida idb ->
 	  return (
 	    A.TypenameOrClassParam(tyorcla,ida,None) +> A.rewrap parama,
 	    B.TypenameOrClassParam((idb, None),[tyorclb]))))
@@ -2420,7 +2430,7 @@ and template_parameter = fun parama paramb ->
       B.VarNameParam((typb,idb,Some expb),ii) ->
 	let eqb = tuple_of_list1 ii in
 	fullType typa typb >>= (fun typa typb ->
-	ident_cpp DontKnow ida idb >>= (fun ida idb ->
+	ident DontKnow ida idb >>= (fun ida idb ->
 	tokenf eqa eqb >>= (fun eqa eqb ->
 	initialiser expa expb >>= (fun expa expb ->
 	  return(
@@ -2429,7 +2439,7 @@ and template_parameter = fun parama paramb ->
   | A.VarNameParam(typa,ida,None),
       B.VarNameParam((typb,idb,None),[]) ->
 	fullType typa typb >>= (fun typa typb ->
-	ident_cpp DontKnow ida idb >>= (fun ida idb ->
+	ident DontKnow ida idb >>= (fun ida idb ->
 	  return(
 	  A.VarNameParam(typa,ida,None) +> A.rewrap parama,
 	  B.VarNameParam((typb,idb,None),[]))))
@@ -2477,30 +2487,17 @@ and (declaration: (A.mcodekind * bool * A.declaration,B.declaration) matcher) =
 	  (A.AsDecl(dec,asdec)) +> A.rewrap decla),
 	 decb))))
 
-  | _, (B.DeclList (([var], true), iiptvirgb::iifakestart::iisto)) ->
+  | _, (B.DeclList (([var], has_ender), iiptvirgb::iifakestart::iisto)) ->
       onedecl allminus decla (var,Some iiptvirgb,iisto) >>=
       (function decla ->
-	function
-	    (var,Some iiptvirgb,iisto)->
-              X.tokenf_mck mckstart iifakestart >>= (fun mckstart iifakestart ->
-		return (
-		(mckstart, allminus, decla),
-		(B.DeclList (([var], true), iiptvirgb::iifakestart::iisto))))
+       function (var,Some iiptvirgb,iisto) ->
+        X.tokenf_mck mckstart iifakestart >>= (fun mckstart iifakestart ->
+          return (
+            (mckstart, allminus, decla),
+            (B.DeclList (([var], has_ender), iiptvirgb::iifakestart::iisto))))
 	  | (_,None,_) -> failwith "not possible")
 
-  | _, (B.DeclList (([var], false), iifakestart::iisto)) ->
-      onedecl allminus decla (var,None,iisto) >>=
-      (function decla ->
-	function
-	    (var,None,iisto)->
-              X.tokenf_mck mckstart iifakestart >>= (fun mckstart iifakestart ->
-		return (
-		(mckstart, allminus, decla),
-		(B.DeclList (([var], false), iifakestart::iisto))))
-	  | (_,Some _,_) -> failwith "not possible")
-
   | _, (B.DeclList ((xs, has_ender), (iiptvirgb::iifakestart::iisto))) ->
-      assert has_ender;
       let indexify l =
 	let rec loop n = function
 	    [] -> []
@@ -2575,7 +2572,7 @@ and (declaration: (A.mcodekind * bool * A.declaration,B.declaration) matcher) =
           None stoa ((stob, false, B.NoAlign), iistob) >>= (fun (_,stoa) ((stob, _, _), iistob) ->
 	attribute_list allminus preattrsa preattrsb >>= (fun preattrsa preattrsb ->
         X.tokenf_mck mckstart iifakestart >>= (fun mckstart iifakestart ->
-	ident DontKnow sa (sb, iisb) >>= (fun sa (sb, iisb) ->
+	ident_str_info sa (sb, iisb) >>= (fun sa (sb, iisb) ->
 	attribute_list allminus attrsa attrsb >>= (fun attrsa attrsb ->
         tokenf lpa lpb >>= (fun lpa lpb ->
         tokenf rpa rpb >>= (fun rpa rpb ->
@@ -2607,7 +2604,7 @@ and (declaration: (A.mcodekind * bool * A.declaration,B.declaration) matcher) =
             | _ -> raise (Impossible 27)) in
 	    X.tokenf_mck mckstart iifakestart >>=
 	    (fun mckstart iifakestart ->
-	      ident DontKnow sa (sb, iisb) >>= (fun sa (sb, iisb) ->
+	      ident_str_info sa (sb, iisb) >>= (fun sa (sb, iisb) ->
 	      attribute_list allminus attrsa attrsb >>= (fun attrsa attrsb ->
 	      tokenf lpa lpb >>= (fun lpa lpb ->
 	      tokenf rpa rpb >>= (fun rpa rpb ->
@@ -2636,7 +2633,7 @@ and (declaration: (A.mcodekind * bool * A.declaration,B.declaration) matcher) =
           None stoa ((stob, false, B.NoAlign), iistob) >>= (fun (_,stoa) ((stob, _, _), iistob) ->
 	attribute_list allminus preattrsa preattrsb >>= (fun preattrsa preattrsb ->
         X.tokenf_mck mckstart iifakestart >>= (fun mckstart iifakestart ->
-        ident DontKnow sa (sb, iisb) >>= (fun sa (sb, iisb) ->
+        ident_str_info sa (sb, iisb) >>= (fun sa (sb, iisb) ->
         tokenf lpa lpb >>= (fun lpa lpb ->
         tokenf rpa rpb >>= (fun rpa rpb ->
         tokenf weqa weqb >>= (fun weqa weqb ->
@@ -2694,20 +2691,20 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
      | A.StructUnionDef(tya2, lba, declsa, rba),
       (B.StructUnion (sub, sbopt, optfinal, base_classes, declsb), ii) ->
 
-       let (iisub, iisbopt, lbb, rbb) =
-         match sbopt with
-         | None ->
-             let (iisub, lbb, rbb) = tuple_of_list3 ii in
-             (iisub, [], lbb, rbb)
-         | Some s ->
-             pr2 (Printf.sprintf
-              "warning: both a typedef (%s) and struct name introduction (%s)"
-              (Ast_c.str_of_name nameidb) s
-             );
-             pr2 "warning: I will consider only the typedef";
-             let (iisub, iisb, lbb, rbb) = tuple_of_list4 ii in
-             (iisub, [iisb], lbb, rbb)
-       in
+        (match sbopt with
+        | None -> ()
+        | Some s ->
+            pr2 (Printf.sprintf
+                   "warning: both a typedef (%s) and struct name introduction (%s)"
+                   (Pretty_print_c.string_of_name nameidb) (Pretty_print_c.string_of_name s));
+            pr2 "warning: I will consider only the typedef");
+
+       let (iisub, iidots, lbb, rbb) =
+         match ii with
+           [iisub; lbb; rbb] -> (iisub, [], lbb, rbb)
+         | [iisub; iidots; lbb; rbb] -> (iisub, [iidots], lbb, rbb)
+         | _ -> failwith "unexpected number of tokens in struct union" in
+
        let structnameb =
          structdef_to_struct_name
            (Ast_c.nQ, [], (B.StructUnion (sub, sbopt, optfinal, base_classes, declsb), ii))
@@ -2735,7 +2732,7 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
 
 
 		 let typb1 = B.StructUnion (sub,sbopt,optfinal,base_classes,declsb),
-                   [iisub] @ iisbopt @ [lbb;rbb] in
+                   [iisub] @ iidots @ [lbb;rbb] in
 		 let typb0 = ((qu, il), attrb, typb1) in
 
 		 match fake_typeb with
@@ -2772,10 +2769,10 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
                let tya0 = A.Type(allminus, cvbefore, tya1, cvafter) +> A.rewrap tya0 in
 
                match structnameb with
-               | _nQ, [], (B.StructUnionName (sub, s), [iisub;iisbopt]) ->
+               | _nQ, [], (B.StructUnionName (sub, s), [iisub]) ->
 
-                   let typb1 = B.StructUnion (sub,sbopt,optfinal,base_classes,declsb),
-                     [iisub;iisbopt;lbb;rbb] in
+                   let typb1 = B.StructUnion (sub,Some s,optfinal,base_classes,declsb),
+                     [iisub;lbb;rbb] in
                    let typb0 = ((qu, il), attrb, typb1) in
 
                    return (
@@ -3714,11 +3711,11 @@ and enum_field ida idb =
         (None, Some _)
       | (Some _, None) -> fail
       | (None, None) ->
-         ident_cpp DontKnow nameida nameidb >>=
+         ident DontKnow nameida nameidb >>=
          (fun nameida nameidb ->
            return (A.Enum(nameida,None) +> A.rewrap ida, (nameidb,None)))
       | (Some (eqa,evala), Some(eqb,evalb)) ->
-	  ident_cpp DontKnow nameida nameidb >>= (fun nameida nameidb ->
+	  ident DontKnow nameida nameidb >>= (fun nameida nameidb ->
           tokenf eqa eqb >>= (fun eqa eqb ->
 	  expression evala evalb >>= (fun ea eb ->
 	    return (
@@ -3852,8 +3849,7 @@ and (fullTypebis: (A.typeC, Ast_c.fullType) matcher) =
 	      match ty with
 		B.NamedType(name,typ) ->
 		  (* promoted typedef has ii information in the type name *)
-		  let (_s, iis) = B.get_s_and_info_of_name name in
-		  [iis]
+		  Lib_parsing_c.ii_of_name name
 	      |	_ -> tyii in
 	    List.for_all Ast_c.is_fake tyii in
       if type_present && not position_required_but_unavailable
@@ -4269,15 +4265,6 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
                 (B.StructUnion (sub, sbopt, optfinal, base_classes, declsb),ii_sub_sb@[lbb;rbb])
               )))))
 
-    | A.TypeName(sua, sa), (B.TypeName (sb), ii) ->
-        let ib1 = tuple_of_list1 ii in
-        ident_cpp DontKnow sa sb >>= (fun sa sb ->
-        tokenf sua ib1 >>= (fun sua ib1 ->
-          return (
-          (A.TypeName (sua, sa)) +> A.rewrap ta,
-          (B.TypeName (sb), [ib1])
-          )))
-
   | A.TypeOfExpr (ia1, ia2, ea, ia3), (B.TypeOfExpr eb,ii) ->
       let (ib1,ib2,ib3) = tuple_of_list3 ii in
       if term ia1 = B.str_of_info ib1
@@ -4310,52 +4297,9 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
     *)
     | A.NamedType sa,  (B.NamedType (nameb, typb), noii) ->
         assert (noii = []);
-
-        (match nameb with
-        | B.RegularName (sb, iidb) ->
-            let iidb1 = tuple_of_list1 iidb in
-
-            if (term sa) = sb
-            then
-              tokenf sa iidb1 >>= (fun sa iidb1 ->
-                return (
-                  (A.NamedType sa) +> A.rewrap ta,
-                  (B.NamedType (B.RegularName (sb, [iidb1]), typb), noii)
-                   ))
-               else fail
-	   | B.QualName _ | B.Operator _ -> failwith "unexpected type name"
-           | B.CppConcatenatedName _ | B.CppVariadicName _ |B.CppIdentBuilder _
-               -> raise Todo
-        )
-
-    | A.QualifiedType(Some typa,ia1,ida), (B.QualifiedType(Some typb,idb), ii) ->
-        let ib1 = tuple_of_list1 ii in
-        fullType typa typb >>= (fun typa typb ->
-        tokenf ia1 ib1 >>= (fun ia1 ib1 ->
-        ident_cpp DontKnow ida idb >>= (fun ida idb ->
-          return (
-              ((A.QualifiedType (Some typa, ia1, ida))) +> A.rewrap ta,
-              (B.QualifiedType (Some typb, idb), [ib1])
-        ))))
-    | A.QualifiedType(None,ia1,ida), (B.QualifiedType(None, idb), ii) ->
-        let (ib1) = tuple_of_list1 ii in
-        tokenf ia1 ib1 >>= (fun ia1 ib1 ->
-        ident_cpp DontKnow ida idb >>= (fun ida idb ->
-            return (
-              ((A.QualifiedType (None,ia1, ida))) +> A.rewrap ta,
-              (B.QualifiedType (None, idb),[ib1])
-        )))
-
-    | A.TemplateType(nma,laba,argsa,raba),
-	(B.TemplateType(nmb,argsb), [labb;rabb]) ->
-	  fullType nma nmb >>= (fun nma nmb ->
-	  tokenf laba labb >>= (fun laba labb ->
-          arguments (seqstyle argsa) (A.unwrap argsa) argsb >>= (fun argsaunwrap argsb ->
-	  tokenf raba rabb >>= (fun raba rabb ->
-          let argsa = A.rewrap argsa argsaunwrap in
-	  return(
-	  A.TemplateType(nma,laba,argsa,raba) +> A.rewrap ta,
-	  (B.TemplateType(nmb,argsb), [labb;rabb]))))))
+	ident DontKnow sa nameb >>= (fun sa nameb ->
+          return (A.TypeName sa +> A.rewrap ta,
+                  (B.TypeName (nameb, typb), noii)))
 
     | _, (B.FieldType ((_,_,tyb), _, _), _) ->
 	typeC ta tyb
@@ -4774,6 +4718,10 @@ and attr_arg = fun allminus ea eb ->
 
 (*---------------------------------------------------------------------------*)
 
+(* used for comparing expression metavariable types to C types *)
+(* now ultimately bails for idents and uses the above matching code,
+to accomodate the possibility of expressions in idents, avoiding
+massive code duplication *)
 and compatible_base_type a signa b =
   let ok  = return ((),()) in
 
@@ -4915,33 +4863,35 @@ and compatible_typeC a (b,local) =
     | A.StructUnionName (sua, name),
 	(qub, attrb, (B.StructUnionName (sub, sb),ii)) ->
 	  if equal_structUnion_type_cocci sua sub
-	  then structure_type_name name sb ii
+         then
+           (* SmPL name can be absent for metavariable type, see test strid2 *)
+           (match name with
+             None -> ok
+           | Some name ->
+               ident DontKnow name sb >>= (fun name sb -> ok))
 	  else fail
     | A.EnumName (_, sta, name),
-	(qub, attrb, (B.EnumName (stb, Some sb),ii)) ->
+	(qub, attrb, (B.EnumName (stb, sb),ii)) ->
 	  let tmp =
-	    (match sta, stb with
-	    None, None -> true
-	  | Some x, Some y ->
-	      equal_structUnion_type_cocci x y
-	  | _ -> false) in
-	    if tmp then
-	      structure_type_name name sb ii
-	    else
-	      fail
-    | A.TypeName (_tyn,sa), (qub, attrb, (B.TypeName (namesb),noii)) ->
-	(match A.unwrap sa with
-	  A.Id sa ->
-            let sb = Ast_c.str_of_name namesb in
-	    if A.unwrap_mcode sa = sb
-	    then ok
-	    else fail
-	| _ -> (* not supporting anything else *) fail)
-    | A.NamedType sa, (qub, attrb, (B.NamedType (namesb, _typb),noii)) ->
-        let sb = Ast_c.str_of_name namesb in
-	if A.unwrap_mcode sa = sb
-	then ok
-	else fail
+            (match sta, stb with
+              None, None -> true
+            | Some x, Some y ->
+               equal_structUnion_type_cocci x y
+            | _ -> false) in
+          if tmp
+         then
+           let sb = (* can this really be empty? *)
+             match sb with
+               Some sb -> Some(sb,List.hd (List.rev ii))
+             | None -> None in
+           (match sta with
+             None -> ok (* as for structs *)
+           | _ -> option ident_str_info name sb >>= (fun name sb -> ok))
+         else fail
+
+    | A.TypeName sa, (qub, attrb, (B.TypeName (namesb, _typb),noii)) ->
+       ident DontKnow sa namesb >>= (fun sa namesb -> ok)
+
 
     | A.MetaType (ida, cstr, keep, inherited), typb ->
 	let max_min _ = Lib_parsing_c.ii_of_type typb in
@@ -4968,12 +4918,11 @@ and compatible_typeC a (b,local) =
     | (_,
       (_,_,
       ((
-       B.AutoType| B.TemplateType _|
+       B.AutoType|
        B.TypeOfType _|B.TypeOfExpr _|
        B.EnumName (_, _ )|B.StructUnion (_, _, _, _, _)|B.EnumDef (_, _, _)|
-       B.StructUnionName (_, _)| B.TypeName (_)|
-       B.FunctionType _|
-       B.Array (_, _)|B.Decimal (_, _)|B.Pointer _|B.NamedType _| B.QualifiedType(_, _) |
+       B.StructUnionName (_, _)| B.TypeName _| B.FunctionType _|
+       B.Array (_, _)|B.Decimal (_, _)|B.Pointer _|B.NamedType _|
        B.BaseType _
       ),
       _))) -> fail
@@ -4996,24 +4945,6 @@ and decimal_type_exp nm sb ii =
 	X.envf keep inherited (mida, B.MetaIdVal sb, max_min)
 	  (fun () -> ok)
 *)
-and structure_type_name nm sb ii =
-    match nm with
-      None -> ok
-    | Some nm' ->
-        match A.unwrap nm' with
-        | A.Id id ->
-            if A.unwrap_mcode id = sb
-            then ok
-            else fail
-        | A.MetaId (ida, constraints, keep, inherited) ->
-	    check_constraints constraints ida (B.MetaIdVal sb)
-	      (fun () ->
-		(* degenerate version of MetaId, no transformation possible *)
-		let (ib1, ib2) = tuple_of_list2 ii in
-		let max_min _ = [ib2] in
-		X.envf keep inherited (ida, B.MetaIdVal sb, max_min)
-		  (fun () -> ok))
-        | _ -> failwith "Cocci_vs_c.structure_type_name: unimplemented"
   in
   loop a b
 
@@ -5191,7 +5122,7 @@ and directive = fun dira dirb ->
   | A.Pragma(prga,ida,pragmainfoa),
     B.Pragma ((idb, rest_iidb), ii) ->
       let (prgb, ieol) = tuple_of_list2 ii in
-      ident_cpp DontKnow ida idb >>= (fun ida idb ->
+      ident DontKnow ida idb >>= (fun ida idb ->
       tokenf prga prgb >>= (fun prga prgb ->
       let wp x = A.rewrap pragmainfoa x  in
       (match A.unwrap pragmainfoa with
@@ -5284,13 +5215,13 @@ and directive = fun dira dirb ->
     let check_string f =
       let s =
 	match idb with
-	  B.MetaIdVal s -> Some s
+	  B.MetaIdVal s -> Some (Pretty_print_c.string_of_name s)
 	| B.MetaExprVal (e, _, _, _) -> Some (string_of_expression e)
 	| B.MetaTypeVal(_,t) -> Some (Pretty_print_c.string_of_fullType t)
 	| B.MetaAssignOpVal op ->
-	    Some (A.string_of_assignOp (A.make_term (get_assignOp op)))
+	    Some (U.assignOp_to_string (A.make_term (get_assignOp op)))
 	| B.MetaBinaryOpVal op ->
-	    Some (A.string_of_binaryOp (A.make_term (get_binaryOp op)))
+	    Some (U.binaryOp_to_string (A.make_term (get_binaryOp op)))
 	| B.MetaPragmaInfoVal s -> Some (B.str_of_info s)
 	| _ -> None in
       match s with

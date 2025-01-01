@@ -318,6 +318,7 @@ module XMATCH = struct
 	tag_mck_pos_mcode mcode posmck x tin
 
   let distrf_e              = distrf Lib_parsing_c.ii_of_expr
+  let distrf_name           = distrf Lib_parsing_c.ii_of_name
   let distrf_assignOp       = distrf Lib_parsing_c.ii_of_assignOp
   let distrf_binaryOp       = distrf Lib_parsing_c.ii_of_binaryOp
   let distrf_pragma_info    = distrf (fun x -> [x])
@@ -416,6 +417,10 @@ module XMATCH = struct
 	    Some (tin.binding +> Common.insert_assoc (k, valu')) in
           (match valu with
             Ast_c.MetaIdVal (a)    ->
+              let a =
+		if strip
+		then Lib_parsing_c.al_name a
+		else Lib_parsing_c.semi_al_name a in
 	      success(Ast_c.MetaIdVal(a))
           | Ast_c.MetaAssignOpVal op      ->
 	      let op =
@@ -436,8 +441,16 @@ module XMATCH = struct
 		else Lib_parsing_c.semi_al_info pi in
 	      success(Ast_c.MetaPragmaInfoVal stripped)
           | Ast_c.MetaFuncVal a      ->
+             let a =
+               if strip
+               then Lib_parsing_c.al_name a
+               else Lib_parsing_c.semi_al_name a in
 	      success(Ast_c.MetaFuncVal a)
           | Ast_c.MetaLocalFuncVal a ->
+             let a =
+               if strip
+               then Lib_parsing_c.al_name a
+               else Lib_parsing_c.semi_al_name a in
 	      success(Ast_c.MetaLocalFuncVal a) (*more?*)
           | Ast_c.MetaExprVal (a,original,c,ty) ->
 	      (* c in the value is only to prepare for the future in which

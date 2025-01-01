@@ -86,6 +86,7 @@ let al_define_params x =
   Visitor_c.vk_define_params_s (strip_info_visitor()) x
 let al_arguments x = Visitor_c.vk_arguments_s (strip_info_visitor()) x
 let al_fields    x = Visitor_c.vk_struct_fields_s (strip_info_visitor()) x
+let al_name      x = Visitor_c.vk_name_s      (strip_info_visitor()) x
 let al_string_format x = Visitor_c.vk_string_format_s (strip_info_visitor()) x
 let al_string_fragments x =
   Visitor_c.vk_string_fragments_s (strip_info_visitor()) x
@@ -146,6 +147,7 @@ let al_inh_string_format x =
 let al_inh_string_fragments x =
   Visitor_c.vk_string_fragments_s (strip_inh_info_visitor()) x
 let al_inh_attr_arg  x = Visitor_c.vk_attr_arg_s  (strip_inh_info_visitor()) x
+let al_inh_name      x = Visitor_c.vk_name_s (strip_inh_info_visitor()) x
 let al_inh_info      x = Visitor_c.vk_info_s (strip_inh_info_visitor()) x
 
 
@@ -171,6 +173,7 @@ let semi_al_binaryOp  = Visitor_c.vk_binaryOp_s  semi_strip_info_visitor
 let semi_al_declaration = Visitor_c.vk_decl_s    semi_strip_info_visitor
 let semi_al_field = Visitor_c.vk_struct_field_s  semi_strip_info_visitor
 let semi_al_fields = Visitor_c.vk_struct_fields_s semi_strip_info_visitor
+let semi_al_name      = Visitor_c.vk_name_s semi_strip_info_visitor
 let semi_al_statement = Visitor_c.vk_statement_s semi_strip_info_visitor
 let semi_al_statement_seq_list =
   Visitor_c.vk_statement_sequencable_list_s semi_strip_info_visitor
@@ -279,6 +282,7 @@ let ii_of_def = extract_info_visitor Visitor_c.vk_def
 let ii_of_decl = extract_info_visitor Visitor_c.vk_decl
 let ii_of_field = extract_info_visitor Visitor_c.vk_struct_field
 let ii_of_node = extract_info_visitor Visitor_c.vk_node
+let ii_of_name = extract_info_visitor Visitor_c.vk_name
 let ii_of_expr = extract_info_visitor Visitor_c.vk_expr
 let ii_of_assignOp = extract_info_visitor Visitor_c.vk_assignOp
 let ii_of_binaryOp = extract_info_visitor Visitor_c.vk_binaryOp

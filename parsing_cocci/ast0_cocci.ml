@@ -83,9 +83,13 @@ and 'a dots = 'a list wrap
 
 and base_ident =
     Id            of string mcode
-  | MetaId        of Ast.meta_name mcode * constraints * Ast.seed * pure
-  | MetaFunc      of Ast.meta_name mcode * constraints * pure
-  | MetaLocalFunc of Ast.meta_name mcode * constraints * pure
+  | QualName      of typeC option * string mcode (* :: *) * ident (* can't be qual or temp *)
+  | TempName      of ident (* name *) * string mcode (* < *) * expression dots
+                    * string mcode (* > *)
+  | MetaId        of Ast_cocci.meta_name mcode * constraints *
+                    Ast_cocci.seed * pure
+  | MetaFunc      of Ast_cocci.meta_name mcode * constraints * pure
+  | MetaLocalFunc of Ast_cocci.meta_name mcode * constraints * pure
   | AsIdent       of ident * ident (* as ident, always metavar *)
   | DisjId        of string mcode * ident list *
                      string mcode list (* the |s *) * string mcode
@@ -121,7 +125,6 @@ and base_expression =
 	              string mcode (* ] *)
   | RecordAccess   of expression * string mcode (* . *) * ident
   | RecordPtAccess of expression * string mcode (* -> *) * ident
-  | QualifiedAccess of typeC option * string mcode (* :: *) * ident
   | Cast           of string mcode (* ( *) * typeC *
                       string mcode (* ) *) * expression
   | SizeOfExpr     of string mcode (* sizeof *) * expression
@@ -133,8 +136,6 @@ and base_expression =
   | New            of string mcode (* new *) * arguments option *
 	           string mcode (* ( *) option *  typeC *
 	           string mcode (* ) *) option * arguments option (* argument list *)
-  | TemplateInst of expression (* name *) * string mcode (* < *) *
-        expression dots * string mcode (* > *)
   | TupleExpr      of initialiser
   | TypeExp        of typeC (* type name used as an expression, only in args *)
   | Constructor    of string mcode (* ( *) * typeC * string mcode (* ) *) *
@@ -231,10 +232,7 @@ and base_typeC =
   | TypeOfType      of string mcode (* typeof *) * string mcode (* ( *) *
                        typeC * string mcode (* ) *)
   | NamedType        of string mcode
-  | QualifiedType   of typeC option * string mcode (* :: *) * ident
   | AutoType        of string mcode (* auto *) (* c++ >= 11 *)
-  | TemplateType    of typeC (* name *) * string mcode (* < *) *
-                       expression dots * string mcode (* > *)
   | MetaType        of Ast.meta_name mcode * constraints * pure
   | AsType          of typeC * typeC (* as type, always metavar *)
   | DisjType        of string mcode * typeC list *
@@ -824,6 +822,9 @@ let rec meta_pos_name = function
 let rec meta_names_of_ident ident =
   match unwrap ident with
     Id _ -> []
+  | QualName _ | TempName _ ->
+      (* seems to only want immediate names *)
+      []
   | MetaId (tyname, _, _, _)
   | MetaFunc (tyname, _, _)
   | MetaLocalFunc (tyname, _, _) -> [unwrap_mcode tyname]
@@ -896,19 +897,6 @@ let lub_pure x y =
 (* --------------------------------------------------------------------- *)
 
 let rule_name = ref "" (* for the convenience of the parser *)
-
-let string_of_binaryOp op = match (unwrap op) with
-  | Arith arithOp -> Ast.string_of_arithOp (unwrap_mcode arithOp)
-  | Logical logicalOp -> Ast.string_of_logicalOp (unwrap_mcode logicalOp)
-  | MetaBinary _ -> "MetaBinary"
-
-let string_of_assignOp op = match (unwrap op) with
-  | SimpleAssign _ -> "="
-  | OpAssign op' ->
-    let op'' = rewrap op (Arith op') in
-    let s = string_of_binaryOp op'' in
-    s ^ "="
-  | MetaAssign _ -> "MetaAssign"
 
 let is_unknown_type ty =
   match unwrap ty with
