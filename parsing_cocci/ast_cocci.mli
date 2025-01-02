@@ -361,7 +361,7 @@ and base_typeC =
                        expression * string mcode (* ) *)
   | TypeOfType      of string mcode (* typeof *) * string mcode (* ( *) *
                        fullType * string mcode (* ) *)
-  | NamedType        of string mcode
+  | NamedType       of ident
   | AutoType        of string mcode (* auto *) (* c++ >= 11 *)
 
   | MetaType        of meta_name mcode * constraints * keep_binding *
@@ -946,6 +946,8 @@ val make_mcode : 'a -> 'a mcode
 
 val equal_pos : fixpos -> fixpos -> bool
 
+val string_of_structUnion : structUnion -> string
+
 val string_of_arithOp : arithOp -> string
 val string_of_logicalOp : logicalOp -> string
 
@@ -969,7 +971,7 @@ type 'a transformer = {
     enumName: (string mcode -> structUnion mcode option -> ident option -> 'a) option;
     structUnionName: (structUnion mcode -> ident option -> 'a) option;
     typeName: (string mcode -> ident -> 'a) option;
-    namedType: (string mcode -> 'a) option;
+    namedType: (ident -> 'a) option;
     metaType: (meta_name mcode -> constraints -> keep_binding ->
       inherited -> 'a) option
   }
@@ -1003,11 +1005,6 @@ val fullType_iter: unit transformer -> fullType -> unit
   * [fullType_iter tr ty] applies the given functions to every subparts of [ty]
   * that match one of the kinds, which a function has been given for in [tr].
   *)
-
-val meta_names_of_fullType: fullType -> meta_name list
-(**
- * [meta_names_of_fullType ty] enumerates all the meta names that occur in [ty].
- *)
 
 val string_of_expression: expression -> string option
 (** [string_of_expression e] returns [Some id] if [e] is of the form

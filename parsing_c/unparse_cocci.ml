@@ -825,7 +825,7 @@ and typeC endattrs ty =
       mcode print_string typeof;
       mcode print_string_box lp; fullType ty; close_box();
       mcode print_string rp
-  | Ast.NamedType(name)-> mcode print_string name
+  | Ast.NamedType(name)-> ident name
   | Ast.AutoType(auto) -> mcode print_string auto
   | Ast.MetaType(name,_,_,_) ->
       handle_metavar name  (function

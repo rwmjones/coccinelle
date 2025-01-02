@@ -594,7 +594,6 @@ and typeC allminus t =
     | Ast0.BaseType(_) | Ast0.Signed(_,_) | Ast0.Pointer(_,_)
     | Ast0.ParenType(_,_,_) | Ast0.FunctionType(_,_,_,_)
     | Ast0.Array(_,_,_,_) | Ast0.Decimal(_,_,_,_,_,_)
-    | Ast0.TemplateType(_,_,_,_)
     | Ast0.EnumName(_,_,_) | Ast0.StructUnionName(_,_) | Ast0.TypeName(_,_)
     | Ast0.StructUnionDef(_,_,_,_) | Ast0.EnumDef(_,_,_,_,_)
     | Ast0.TypeOfExpr(_,_,_,_) | Ast0.TypeOfType(_,_,_,_)
@@ -645,7 +644,7 @@ and base_typeC allminus t =
   | Ast0.TypeOfType(tf,lp,ty,rp) ->
       let allminus = check_allminus.VT0.combiner_rec_typeC t in
       Ast.TypeOfType(mcode tf, mcode lp,typeC allminus ty,mcode rp)
-  | Ast0.NamedType(name) -> Ast.NamedType(mcode name)
+  | Ast0.NamedType(name) -> Ast.NamedType(ident name)
   | Ast0.AutoType(auto) -> Ast.AutoType(mcode auto)
   | Ast0.MetaType(name,cstr,_) ->
       let cstr' = constraints cstr in

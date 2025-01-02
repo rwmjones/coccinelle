@@ -2371,6 +2371,9 @@ module Ast_cocci :
     and base_ident =
       Ast_cocci.base_ident =
         Id of string mcode
+      | QualName of fullType option * string mcode (* :: *) * ident
+      | TempName of ident (* name *) * string mcode (* < *) * expression dots
+           * string mcode (* > *)
       | MetaId of meta_name mcode * constraints * keep_binding * inherited
       | MetaFunc of meta_name mcode * constraints * keep_binding * inherited
       | MetaLocalFunc of meta_name mcode * constraints * keep_binding *
@@ -2563,11 +2566,8 @@ module Ast_cocci :
       | TypeName        of string mcode (* typename - C++ *) * ident (* name *)
       | TypeOfExpr of string mcode * string mcode * expression * string mcode
       | TypeOfType of string mcode * string mcode * fullType * string mcode
-      | NamedType of string mcode
-      | QualifiedType of fullType option * string mcode * ident
+      | NamedType of ident
       | AutoType of string mcode (* auto *) (* c++ >= 11 *)
-      | TemplateType of fullType (* name *) * string mcode (* < *) *
-            expression dots * string mcode (* > *)
       | MetaType of meta_name mcode * constraints * keep_binding * inherited
     and fullType = base_fullType wrap
     and typeC = base_typeC wrap
@@ -3065,7 +3065,6 @@ module Ast_cocci :
     val fullType_map : base_typeC transformer -> fullType -> fullType
     val fullType_fold : ('a -> 'a) transformer -> fullType -> 'a -> 'a
     val fullType_iter : unit transformer -> fullType -> unit
-    val meta_names_of_fullType : fullType -> meta_name list
     val string_of_expression : expression -> string option
     type ('a, 'b) cstr_transformer =
       ('a, 'b) Ast_cocci.cstr_transformer = {
@@ -3276,7 +3275,7 @@ module Ast0_cocci :
       | TypeName        of string mcode (* typename - C++ *) * ident (* name *)
       | TypeOfExpr of string mcode * string mcode * expression * string mcode
       | TypeOfType of string mcode * string mcode * typeC * string mcode
-      | NamedType of string mcode
+      | NamedType of ident
       | AutoType of string mcode (* auto *) (* c++ >= 11 *)
       | MetaType of Ast_cocci.meta_name mcode * constraints * pure
       | AsType of typeC * typeC

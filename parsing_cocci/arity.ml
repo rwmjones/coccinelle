@@ -101,6 +101,20 @@ let rec ident opt_allowed tgt i =
 	  [mcode2arity name] in
       let name = mcode name in
       make_id i tgt arity (Ast0.Id(name))
+  | Ast0.QualName(qual,colons,name) ->
+      let arity =
+	all_same opt_allowed tgt (mcode2line colons) [mcode2arity colons] in
+      let qual = get_option (typeC arity) qual in
+      let colons = mcode colons in
+      let name = ident false arity name in
+      make_id i tgt arity (Ast0.QualName(qual,colons,name))
+  | Ast0.TempName(tn,lb,args,rb) ->
+      let arity =
+	all_same opt_allowed tgt (mcode2line lb)
+	  [mcode2arity lb;mcode2arity rb] in
+      let tn = ident false arity tn in
+      let (lb,args,rb) = arg_list tgt (lb,args,rb) in
+      make_id i tgt arity (Ast0.TempName(tn,lb,args,rb))
   | Ast0.MetaId(name,constraints,seed,pure) ->
       let arity =
 	all_same opt_allowed tgt (mcode2line name)
@@ -144,12 +158,12 @@ let rec ident opt_allowed tgt i =
 (* --------------------------------------------------------------------- *)
 (* Expression *)
 
-let make_exp =
+and make_exp =
   make_opt
     (function x -> Ast0.OptExp x)
 
 
-let rec top_expression opt_allowed tgt expr =
+and top_expression opt_allowed tgt expr =
   let exp_same = all_same opt_allowed tgt in
   match Ast0.unwrap expr with
     Ast0.Ident(id) ->
@@ -239,12 +253,6 @@ let rec top_expression opt_allowed tgt expr =
       let ar = mcode ar in
       let field = ident false arity field in
       make_exp expr tgt arity (Ast0.RecordPtAccess(exp,ar,field))
-  | Ast0.QualifiedAccess(ty,coloncolon,field) ->
-      let arity = exp_same (mcode2line coloncolon) [mcode2arity coloncolon] in
-      let ty = get_option (typeC arity) ty in
-      let coloncolon = mcode coloncolon in 
-      let field = ident false arity field in
-      make_exp expr tgt arity (Ast0.QualifiedAccess(ty,coloncolon,field))
   | Ast0.Cast(lp,ty,rp,exp) ->
       let arity =
 	exp_same (mcode2line lp) (List.map mcode2arity ([lp;rp])) in
@@ -291,11 +299,6 @@ let rec top_expression opt_allowed tgt expr =
       let rp2_opt = get_option mcode rp2_opt in
       let args_opt = get_option (arg_list arity) args_opt in
       make_exp expr tgt arity (Ast0.New(nw,pp_opt,lp2_opt,ty,rp2_opt,args_opt))
-  | Ast0.TemplateInst(tn,lb,args,rb) ->
-      let arity =  all_same false tgt (mcode2line lb) [mcode2arity lb;mcode2arity rb] in
-      let tn = expression arity tn in
-      let (lb,args,rb) = arg_list tgt (lb,args,rb) in
-      make_exp expr tgt arity (Ast0.TemplateInst(tn,lb,args,rb))
   | Ast0.TupleExpr(init) ->
       let new_init = initialiser tgt init in
       Ast0.rewrap expr
@@ -559,22 +562,13 @@ and top_typeC tgt opt_allowed typ =
       let ty = typeC arity ty in
       let rp = mcode rp in
       make_typeC typ tgt arity (Ast0.TypeOfType(tf,lp,ty,rp))
-  | Ast0.QualifiedType(ty,coloncolon,name) ->
-      let arity = all_same opt_allowed tgt (mcode2line coloncolon) [mcode2arity coloncolon] in
-      let ty = get_option (typeC arity) ty in
-      let coloncolon = mcode coloncolon in
-      let name = ident false arity name in
-      make_typeC typ tgt arity (Ast0.QualifiedType(ty,coloncolon,name))
   | Ast0.NamedType(name) ->
-      let arity =
-	all_same opt_allowed tgt (mcode2line name) [mcode2arity name] in
-      let name = mcode name in
-      make_typeC typ tgt arity (Ast0.NamedType(name))
-  | Ast0.TemplateType(tn,lb,args,rb) ->
-      let arity =  all_same false tgt (mcode2line lb) [mcode2arity lb;mcode2arity rb] in
-      let tn = typeC arity tn in
-      let (lb,args,rb) = arg_list tgt (lb,args,rb) in
-      make_typeC typ tgt arity (Ast0.TemplateType(tn,lb,args,rb))
+      let new_name = ident opt_allowed tgt name in
+      Ast0.rewrap typ
+	(match Ast0.unwrap new_name with
+	  Ast0.OptIdent(name) ->
+	    Ast0.OptType(Ast0.rewrap typ (Ast0.NamedType(name)))
+	| _ -> Ast0.NamedType(name))
   | Ast0.AutoType(auto) ->
       let arity =
 	all_same opt_allowed tgt (mcode2line auto) [mcode2arity auto] in

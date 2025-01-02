@@ -169,13 +169,14 @@ let rewrap_str s ii =
     | Ast_c.AbstractLineTok pi ->
 	Ast_c.AbstractLineTok { pi with Common.str = s;})}
 
-let rewrap_prefix_name prefix name =
+(* This is used for printing metavars, so only regular name seems useful *)
+let rec rewrap_prefix_name prefix name =
   match name with
   | Ast_c.RegularName (s, iiname) ->
       let iis = Common.tuple_of_list1 iiname in
       let iis' = rewrap_str (prefix^s) iis in
       Ast_c.RegularName (prefix ^ s, [iis'])
-  | Ast_c.QualName _ 
+  | Ast_c.QualName _ | Ast_c.TempName _ 
   | Ast_c.CppConcatenatedName _ | Ast_c.CppVariadicName _
   | Ast_c.CppIdentBuilder _ | Ast_c.Operator _
       -> raise Common.Todo
@@ -215,8 +216,7 @@ let make_exp = function
 
       let name' = rewrap_prefix_name prefix name in
 
-      let exp =
-	((Ast_c.Ident (name'),ref no_info),Ast_c.noii) in
+      let exp = ((Ast_c.Ident name',ref no_info),Ast_c.noii) in
       (name,(Common.Left exp,comma_ii))
   | _ -> failwith "bad parameter"
 
@@ -277,7 +277,7 @@ let rename argids env =
 
           (* pad: assert is_regular_ident ? *)
           let s = Ast_c.str_of_name name in
-          let ii = Ast_c.info_of_name name in
+          let ii = List.hd(Lib_parsing_c.ii_of_name name) in
 	  let new_name = lookup s in
           let new_id = Ast_c.RegularName (new_name, [rewrap_str new_name ii]) in
 	  ((Ast_c.Ident (new_id), info), Ast_c.noii)
@@ -286,7 +286,10 @@ let rename argids env =
     (function (x,vl) ->
       (x,
        match vl with
-	 Ast_c.MetaIdVal(_) | Ast_c.MetaFuncVal(_)
+        Ast_c.MetaIdVal(name) ->
+          Ast_c.MetaIdVal(Visitor_c.vk_name_s bigf name)
+       | Ast_c.MetaFuncVal(name) ->
+          Ast_c.MetaFuncVal(Visitor_c.vk_name_s bigf name)
        | Ast_c.MetaAssignOpVal(_) | Ast_c.MetaBinaryOpVal(_)
        | Ast_c.MetaPragmaInfoVal(_) | Ast_c.MetaLocalFuncVal(_) -> vl
        | Ast_c.MetaExprVal(exp,original,c,ty) ->
@@ -358,8 +361,8 @@ let print_one_type pr env ty =
 	      ~pr_space:(function _ -> pr " ")
 	      ty
         | _ -> failwith "impossible"
-      with Not_found -> pr (Ast_cocci.string_of_fullType ty))
-  | _ -> pr (Ast_cocci.string_of_fullType ty)
+      with Not_found -> pr (Pretty_print_cocci.fullType_to_string ty))
+  | _ -> pr (Pretty_print_cocci.fullType_to_string ty)
 
 let print_types pr env = function
     None -> ()
@@ -526,11 +529,11 @@ let pp_rule local_metas ast env srcfile =
       let cell = List.assoc function_name !names in
       let ct = !cell in
       cell := ct + 1;
-      function_name ^ (string_of_int ct)
+      (Pretty_print_c.string_of_name function_name) ^ (string_of_int ct)
     with Not_found ->
       let cell = ref 1 in
       names := (function_name,cell) :: !names;
-      function_name in
+      Pretty_print_c.string_of_name function_name in
   let outfile = outdir ^ "/" ^
     (if !Flag.hrule_per_file
     then Filename.chop_extension (Filename.basename srcfile)

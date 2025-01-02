@@ -2273,14 +2273,6 @@ let lookahead2 ~pass next before =
       msg_typedef s i1 2; LP.add_typedef_root s i1;
       TypedefIdent (s, i1)
 
-  (* xx yy is a typedef ident *)
-  | (TIdent (s, i1)::TQualId _::_ , _)
-    when not_struct_enum before
-	&& ok_typedef s
-        ->
-      msg_typedef s i1 212; LP.add_typedef_root s i1;
-      TypedefIdent (s, i1)
-
   (* xx yy * zz : xx is a macro *)
   | (TIdent (s, i1)::TIdent (s2, i2)::ptr , _)
     when pointer ~followed_by:(function TIdent _ -> true | _ -> false) ptr
@@ -3197,81 +3189,77 @@ let rec choose_qualtype toks =
   let revapp l acc =
     List.fold_left (fun prev x -> x :: prev) acc l in
   let mkinfo info = Ast_c.fakeBeforeInfo() in
-  let rec loop seencolon seentemplate localacc acc = function
+  let rec loop seencolon localacc acc = function
       ((TIdent(s,i1)|TypedefIdent(s,i1)) as a)::rest ->
 	let (skipped,rest) = span TH.is_just_comment_or_space rest in
 	(match rest with
 	  ((TColonColon i1) as b)::rest ->
 	    let (skipped2,rest) = span TH.is_just_comment_or_space rest in
-	    loop true seentemplate (revapp skipped2 (b::(revapp skipped (a::localacc)))) acc rest
+	    loop true (revapp skipped2 (b::(revapp skipped (a::localacc)))) acc rest
 	| ((TTemplateStart i1) as b)::rest ->
 	    let (skipped2, rest) = skip_to_template_end b rest in
 	    let (skipped3,rest) = span TH.is_just_comment_or_space rest in
 	    (match rest with
 	      ((TColonColon i1) as c)::rest ->
 		let (skipped4,rest) = span TH.is_just_comment_or_space rest in
-		loop true seentemplate
+		loop true
 		  (revapp skipped4 (c :: (revapp (skipped2@skipped3) (revapp skipped (a::localacc)))))
 		  acc rest
 	    | ((TOPar i2) as c)::rest ->
 		let acc = localacc@TQualExp(mkinfo i1)::acc in
-		loop false false [] (c :: (revapp (skipped2@skipped3) (revapp skipped (a::acc)))) rest
+		loop false [] (c :: (revapp (skipped2@skipped3) (revapp skipped (a::acc)))) rest
 	    | rest ->
 		let acc =
                   if seencolon
                   then localacc@TQualType(mkinfo i1)::acc
                   else localacc@acc in
-		loop false false [] (revapp (skipped2@skipped3) (revapp skipped (a::acc))) rest)
+		loop false [] (revapp (skipped2@skipped3) (revapp skipped (a::acc))) rest)
 	| ((TIdent _) as b)::rest when seencolon->
 	    let acc = localacc@TQualType(mkinfo i1)::acc in
-	    loop false false [] (b :: (revapp skipped (a::acc))) rest
+	    loop false [] (b :: (revapp skipped (a::acc))) rest
 	| ((TAnd _|TMul _) as b)::((x::_) as rest)
 	  when ((skipped <> [] && (not(TH.is_just_comment_or_space x))) ||
 	        (skipped = [] && (TH.is_just_comment_or_space x))) && seencolon ->
 	    let acc = localacc@TQualType(mkinfo i1)::acc in
-	    loop false false [] (b :: (revapp skipped (a::acc))) rest
+	    loop false [] (b :: (revapp skipped (a::acc))) rest
 	| _ ->
 	    let acc =
 	      if seencolon
-	      then
-		if seentemplate
-		then localacc@TQualExp(mkinfo i1)::acc
-		else localacc@TQualId(mkinfo i1)::acc
+	      then localacc@TQualExp(mkinfo i1)::acc
 	      else localacc@acc in
-	    loop false false [] (revapp skipped (a::acc)) rest)
+	    loop false [] (revapp skipped (a::acc)) rest)
     | ((Tasm ii) as a)::rest -> (* skip, to avoid uses of :: *)
 	let (skipped,rest) = skip_parens rest in
 	assert (seencolon = false);
-	assert (seentemplate = false);
 	assert (localacc = []);
-	loop false false [] (skipped @ (a::acc)) rest
+	loop false [] (skipped @ (a::acc)) rest
     | ((Tnew i1) as a)::rest when seencolon ->
         let acc = a::localacc@TQualExp(mkinfo i1)::acc in
-        loop false false [] acc rest
+        loop false [] acc rest
     | ((Tinline i1) as a)::rest when seencolon -> (* for namespaces, not supported *)
         let acc = a::localacc@acc in
-        loop false false [] acc rest
+        loop false [] acc rest
     | ((TColonColon i1) as a)::rest ->
 	let (skipped,rest) = span TH.is_just_comment_or_space rest in
-	loop true false (revapp skipped (a::localacc)) acc rest
+	loop true (revapp skipped (a::localacc)) acc rest
     | ((Toperator i1) as a) :: op :: rest ->
 	let acc =
 	  if seencolon
 	  then localacc@TQualExp(mkinfo i1)::acc
 	  else localacc@acc in
-	loop false false [] (op::a::acc) rest
+	loop false [] (op::a::acc) rest
     | ((Ttemplate i1) as a)::rest when seencolon ->
 	let (skipped,rest) = span TH.is_just_comment_or_space rest in
-	loop true false (revapp skipped (a::localacc)) acc rest
+	loop true (revapp skipped (a::localacc)) acc rest
     | ((TTilde i1) as a)::rest when seencolon ->
 	let (skipped,rest) = span TH.is_just_comment_or_space rest in
-	loop true false (revapp skipped (a::localacc)) acc rest
+	loop true (revapp skipped (a::localacc)) acc rest
     | ((TMul i1) as a)::rest ->
 	let acc =
 	  if seencolon
 	  then (TIdent("*",i1))::localacc@TQualType(mkinfo i1)::acc
 	  else a::localacc@acc in
-	loop false false [] acc rest
+	loop false [] acc rest
     | x::xs ->
 	if localacc <> []
 	then
@@ -3280,9 +3268,9 @@ let rec choose_qualtype toks =
 	       "%s:%d.%d: localacc should be empty at unexpected qualifier token %s (%s)"
 	       (TH.file_of_tok x) (TH.line_of_tok x) (TH.col_of_tok x) (TH.str_of_tok x)
                (TH.string_of_token x))
-	else loop false false [] (x::acc) xs
+	else loop false [] (x::acc) xs
     | [] ->
 	if localacc <> []
 	then failwith "localacc should be empty at end of stream"
 	else List.rev acc in
-  loop false false [] [] toks
+  loop false [] [] toks

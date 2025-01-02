@@ -221,7 +221,7 @@ and base_typeC =
                        expression * string mcode (* ) *)
   | TypeOfType      of string mcode (* typeof *) * string mcode (* ( *) *
                        typeC * string mcode (* ) *)
-  | NamedType        of string mcode
+  | NamedType       of ident
   | AutoType        of string mcode (* auto *) (* c++ >= 11 *)
   | MetaType        of Ast_cocci.meta_name mcode * constraints
 	* pure

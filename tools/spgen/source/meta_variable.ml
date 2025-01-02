@@ -140,7 +140,7 @@ let seed ~rn =
 let string_of_operator_constraint cstr =
   match cstr with
     Ast.CstrAssignOp op -> Pretty_print_cocci.assignOp_to_string op
-  | Ast.CstrBinaryOp op -> Pretty_print_cocci.assignOp_to_string op
+  | Ast.CstrBinaryOp op -> Pretty_print_cocci.binaryOp_to_string op
 
 let rec constraints_to_buffer ~rn buffer cstr =
   let string_of_expression e =
@@ -263,7 +263,7 @@ let types ~rn = function
         | Ast.NamedType s ->
             let metavar = ("typedef ", str_tup (Ast.unwrap_mcode s), "") in
             MVSet.add metavar acc
-        | Ast.TypeName s -> (* must be a pure ident *)
+        | Ast.TypeName (typename,s) -> (* must be a pure ident *)
 	    (match Ast.unwrap s with
 	      Ast.Id s ->
 		let metavar = ("typedef ", str_tup (Ast.unwrap_mcode s), "") in

@@ -660,7 +660,8 @@ let add_in_scope namedef =
 	  {current with typedef = new_typedef}
       | StructUnionNameDef (s, (su, typ)) ->
 	  {current with
-	   struct_union_name_def = StringMap.add s (su, typ) current.struct_union_name_def}
+          struct_union_name_def =
+           StringMap.add (Pretty_print_c.string_of_name s) (su, typ) current.struct_union_name_def}
       | Macro (s, body) ->
 	  {current with macro = StringMap.add s body current.macro}
       | EnumConstant (s, body) ->
@@ -942,7 +943,7 @@ let annotater_expr_visitor_subpart = (fun (k,bigf) expr ->
                 | Some _ ->
                     make_info_def (type_of_s "int")
                 | None ->
-                    let f = Ast_c.file_of_info (Ast_c.info_of_name ident) in
+                    let f = Lib_parsing_c.file_of_name ident in
                     let failure_fn =
                       (fun () ->
                          if not (s =~ "[A-Z_]+") (* if macro then no warning *)

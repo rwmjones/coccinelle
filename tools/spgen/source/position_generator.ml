@@ -238,8 +238,8 @@ let rec type_pos t snp
       let constructor ~mc = Ast0.TypeOfType(mc, lp, typec, rp) in
       mcode_wrap ~mc:sizeofmc ~constructor snp
   | Ast0.NamedType(nm) ->
-      let constructor ~mc = Ast0.NamedType(mc) in
-      mcode_wrap ~mc:nm ~constructor snp
+      let constructor ~id = Ast0.NamedType(id) in
+      id_wrap ~id:nm ~constructor snp
   | Ast0.TypeName(typename,nm) ->
       let constructor ~id = Ast0.TypeName(typename, id) in
       id_wrap ~id:nm ~constructor snp

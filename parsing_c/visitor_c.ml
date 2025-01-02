@@ -320,7 +320,6 @@ let rec vk_expr = fun bigf expr ->
     | ArrayAccess    (e, es)   -> exprf e; vk_argument_list bigf es
     | RecordAccess   (e, name) -> exprf e; vk_name bigf name
     | RecordPtAccess (e, name) -> exprf e; vk_name bigf name
-    | QualifiedAccess(t, name) -> do_option(vk_type bigf) t; vk_name bigf name
 
     | SizeOfExpr  (e) -> exprf e
     | SizeOfType  (t) -> vk_type bigf t
@@ -345,11 +344,7 @@ let rec vk_expr = fun bigf expr ->
 	vk_type bigf t;
 	do_option (vk_argument_list bigf) init
     | Delete (_,e) -> vk_expr bigf e
-    | TemplateInst(nm,args) ->
-	exprf nm;
-	vk_argument_list bigf args
-    | TupleExpr(args) ->
-        vk_ini bigf args
+    | TupleExpr(args) -> vk_ini bigf args
     | Defined name -> vk_name bigf name
 
 
@@ -371,12 +366,15 @@ and vk_name = fun bigf ident ->
   and k id =
     match id with
     | RegularName (s, ii) -> iif ii
+    | QualName((ty,name),ii) ->
+        do_option (vk_type bigf) ty;
+        vk_name bigf name;
+       iif ii
+    | TempName((name,args),ii) ->
+       vk_name bigf name;
+       vk_argument_list bigf args;
+       iif ii
     | Operator(space_needed,ii) -> iif ii
-    | QualName xs ->
-        xs +> List.iter (fun (nm, ii2) ->
-          iif ii2;
-          namef nm;
-        );
     | CppConcatenatedName xs ->
         xs +> List.iter (fun ((x,ii1), ii2) ->
           iif ii2;
@@ -536,32 +534,26 @@ and vk_type = fun bigf t ->
 	do_option (vk_type bigf) baset;
 	vk_enum_fields bigf enumt
 
-    | StructUnion (sopt, _su, optfinal, base_classes, fields) ->
+    | StructUnion (sopt, su, optfinal, base_classes, fields) ->
+	do_option (vk_name bigf) su;
 	do_option (vk_info bigf) optfinal;
 	vk_base_class_list bigf base_classes;
         vk_struct_fields bigf fields
 
-    | StructUnionName (s, structunion) -> ()
+    | StructUnionName (s, name) -> vk_name bigf name
     | EnumName  (s,structUnion) -> ()
     | TypeName  (name) -> vk_name bigf name
 
     (* don't go in _typ *)
     | NamedType (name,_typ) ->
         vk_name bigf name
-    | QualifiedType(t,name) ->
-        do_option (vk_type bigf) t;
-        vk_name bigf name
     | FieldType (t, _, _) -> typef t
 
     | ParenType t -> typef t
     | TypeOfExpr e -> vk_expr bigf e
     | TypeOfType t -> typef t
-    | AutoType -> ()
-    | TemplateType(name,es) ->
-        vk_type bigf name;
-	vk_argument_list bigf es
-
-  in typef t
+    | AutoType -> () in
+  typef t
 
 
 and vk_attribute = fun bigf attr ->
@@ -1398,8 +1390,6 @@ let rec vk_expr_s = fun bigf expr ->
                   ))
       | RecordAccess   (e, name) -> RecordAccess (exprf e, vk_name_s bigf name)
       | RecordPtAccess (e, name) -> RecordPtAccess (exprf e, vk_name_s bigf name)
-      | QualifiedAccess(t, name) -> 
-          QualifiedAccess (map_option(vk_type_s bigf) t, vk_name_s bigf name)
 
       | SizeOfExpr  (e) -> SizeOfExpr (exprf e)
       | SizeOfType  (t) -> SizeOfType (vk_type_s bigf t)
@@ -1424,15 +1414,8 @@ let rec vk_expr_s = fun bigf expr ->
 	    fmap (function init -> init +> List.map (fun (e,ii) ->
               vk_argument_s bigf e, iif ii)) init)
       | Delete (box,e) -> Delete (box,vk_expr_s bigf e)
-    | TemplateInst(nm,args) ->
-      TemplateInst(exprf nm,
-		     List.map
-		       (fun (e,ii) -> vk_argument_s bigf e, iif ii)
-		       args)
       | TupleExpr(init) -> TupleExpr(vk_ini_s bigf init)
-      | Defined name  -> Defined (vk_name_s bigf name)
-
-    in
+      | Defined name  -> Defined (vk_name_s bigf name) in
     (e', typ'), (iif ii)
   in exprf expr
 
@@ -1455,18 +1438,23 @@ and vk_argument_s bigf argument =
 
 (* ------------------------------------------------------------------------ *)
 
-
 and vk_name_s = fun bigf ident ->
   let iif ii = vk_ii_s bigf ii in
   let rec namef x = bigf.kname_s (k,bigf) x
   and k id =
     (match id with
     | RegularName (s,ii) -> RegularName (s, iif ii)
+    | QualName((ty,name),ii) ->
+        let ty = map_option (vk_type_s bigf) ty in
+        let name = vk_name_s bigf name in
+       QualName((ty,name),iif ii)
+    | TempName((name,args),ii) ->
+       let name = vk_name_s bigf name in
+       TempName((name,
+                args +> List.map (fun (e,argii) ->
+                   vk_argument_s bigf e, iif argii)),
+                iif ii)
     | Operator(space_needed,ii) -> Operator(space_needed,iif ii)
-    | QualName xs ->
-        QualName (xs +> List.map (fun (nm, ii2) ->
-          (namef nm), iif ii2
-        ))
     | CppConcatenatedName xs ->
         CppConcatenatedName (xs +> List.map (fun ((x,ii1), ii2) ->
           (x, iif ii1), iif ii2
@@ -1481,8 +1469,6 @@ and vk_name_s = fun bigf ident ->
   namef ident
 
 (* ------------------------------------------------------------------------ *)
-
-
 
 and vk_statement_s = fun bigf st ->
   let rec statf st = bigf.kstatement_s (k, bigf) st
@@ -1677,29 +1663,21 @@ and vk_type_s = fun bigf t ->
 		   fmap (function baset -> baset) baset,
 		   vk_enum_fields_s bigf enumt)
       | StructUnion (sopt, su, optfinal, base_classes, fields) ->
-          StructUnion (sopt, su,
+          StructUnion (sopt, map_option (vk_name_s bigf) su,
 		       map_option (vk_info_s bigf) optfinal,
 		       vk_base_class_list_s bigf base_classes,
 		       vk_struct_fields_s bigf fields)
 
-
-      | StructUnionName (s, structunion) -> StructUnionName (s, structunion)
+      | StructUnionName (s, name) ->
+         StructUnionName (s, vk_name_s bigf name)
       | EnumName  (s, key) -> EnumName  (s, key)
       | TypeName name -> TypeName (vk_name_s bigf name)
       | NamedType (name, typ) -> NamedType (vk_name_s bigf name, typ)
-      | QualifiedType(typ,name) ->
-          QualifiedType (map_option(vk_type_s bigf) typ,
-			 vk_name_s bigf name)
       | FieldType (t, a, b) -> FieldType (typef t, a, b)
       | ParenType t -> ParenType (typef t)
       | TypeOfExpr e -> TypeOfExpr (vk_expr_s bigf e)
       | TypeOfType t -> TypeOfType (typef t)
-      | AutoType -> AutoType
-      | TemplateType(name,es) ->
-          TemplateType(vk_type_s bigf name,
-		       es +> List.map (fun (e,ii) ->
-			 vk_argument_s bigf e, iif ii))
-    in
+      | AutoType -> AutoType in
     (q', iif_iiq),
     a',
     (t', iif iit)

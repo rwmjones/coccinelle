@@ -429,3 +429,20 @@ let rec stmt_elems_of_sequencable xs =
           xs'
         ) +> List.flatten
   ) +> List.flatten
+
+let get_local_ii_of_tybis_inlining_ii_of_name ty =
+  match ty with
+  | Ast_c.NamedType (name, _typ), [] -> ii_of_name name
+  | _, ii -> ii
+
+(* the following is used to obtain the argument to LocalVar *)
+let info_of_type ft =
+  let (qu, attr, ty) = ft in
+  (* bugfix: because of string->name, the ii can be deeper *)
+  let ii = get_local_ii_of_tybis_inlining_ii_of_name ty in
+  match ii with
+  | ii::_ -> Some ii.Ast_c.pinfo
+  | [] -> None
+
+let file_of_name nm =
+  Ast_c.file_of_info(List.hd (ii_of_name nm))

@@ -9,18 +9,21 @@ module Ast = Ast_cocci
 module V0 = Visitor_ast0
 module VT0 = Visitor_ast0_types
 
-type id = Id of string | Meta of Ast.meta_name
-
 let rec get_name name =
-  match Ast0.unwrap name with
-    Ast0.Id(nm) -> [Id(Ast0.unwrap_mcode nm)]
-  | Ast0.MetaId(nm,_,_,_) | Ast0.MetaFunc(nm,_,_)
-  | Ast0.MetaLocalFunc(nm,_,_) -> [Meta(Ast0.unwrap_mcode nm)]
-  | Ast0.AsIdent(id1,id2) -> failwith "not supported"
-  | Ast0.DisjId(_,id_list,_,_) | Ast0.ConjId(_,id_list,_,_) ->
-      List.concat (List.map get_name id_list)
-  | Ast0.OptIdent(id) ->
-      get_name id
+  let strip_name =
+    let donothing r k e =
+      let e = k e in
+      Ast0.wrap (Ast0.unwrap e) in
+    let mcode mc = Ast0.make_mcode (Ast0.unwrap_mcode mc) in
+    let res = V0.rebuilder {V0.rmcode=mcode} {V0.rdonothing=donothing} () in
+    res.VT0.rebuilder_rec_ident name in
+  (* Don't bother with a full disjdistr *)
+  match Ast0.unwrap strip_name with
+    Ast0.DisjId(_,id_list,_,_) | Ast0.ConjId(_,id_list,_,_) ->
+       List.concat (List.map get_name id_list)
+  | Ast0.OptIdent(id) -> get_name id
+  | Ast0.AsIdent(id,asid) -> get_name id
+  | e -> [e]
 
 (* --------------------------------------------------------------------- *)
 (* collect all of the functions *)
@@ -274,7 +277,7 @@ let rec attach_right strings ty =
 	Ast0.TypeOfExpr(tf,lp,exp,right_attach_mcode strings rp)
     | Ast0.TypeOfType(tf,lp,ty,rp) ->
 	Ast0.TypeOfType(tf,lp,ty,right_attach_mcode strings rp)
-    | Ast0.NamedType(nm) -> Ast0.NamedType(right_attach_mcode strings nm)
+    | Ast0.NamedType(nm) -> Ast0.NamedType(right_attach_ident strings nm)
     | Ast0.AutoType(auto) -> Ast0.AutoType(right_attach_mcode strings auto)
     | Ast0.MetaType(nm,cstr,pure) ->
 	Ast0.MetaType(right_attach_mcode strings nm,cstr,pure)

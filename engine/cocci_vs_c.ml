@@ -712,7 +712,7 @@ module type PARAM =
     val distrf_e :
       (A.meta_name A.mcode, B.expression) matcher
     val distrf_name :
-      (A.meta_name A.mcode, B.name) matche
+      (A.meta_name A.mcode, B.name) matcher
     val distrf_assignOp :
       (A.meta_name A.mcode, B.assignOp) matcher
     val distrf_binaryOp :
@@ -2050,8 +2050,7 @@ and (ident: info_ident -> (A.ident, B.name) matcher) =
       let (labb,rabb) = Common.tuple_of_list2 ii in
       ident infoidb tn qualname >>= (fun tn qualname ->
       tokenf lb labb >>= (fun laba labb ->
-      arguments (seqstyle argsa) (A.unwrap argsa) argsb >>= (fun argsaunwrap a\
-rgsb ->
+      arguments (seqstyle argsa) (A.unwrap argsa) argsb >>= (fun argsaunwrap argsb ->
       tokenf rb rabb >>= (fun raba rabb ->
       let argsa = A.rewrap argsa argsaunwrap in
       return(

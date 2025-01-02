@@ -379,7 +379,7 @@ and base_typeC =
                        expression * string mcode (* ) *)
   | TypeOfType      of string mcode (* sizeof *) * string mcode (* ( *) *
                        fullType * string mcode (* ) *)
-  | NamedType        of string mcode (* pad: should be 'of ident' ? *)
+  | NamedType       of ident
   | AutoType        of string mcode (* auto *) (* c++ >= 11 *)
 
   | MetaType        of meta_name mcode * constraints * keep_binding *
@@ -1152,28 +1152,6 @@ let string_of_logicalOp = function
   | AndLog s -> s
   | OrLog s -> s
 
-
-let rec string_of_ident id =
-  match unwrap id with
-    Id id -> unwrap_mcode id
-  | MetaId (m, _, _, _)
-  | MetaFunc (m, _, _, _)
-  | MetaLocalFunc (m, _, _, _) -> string_of_meta_name (unwrap_mcode m)
-  | AsIdent (id, _) -> string_of_ident id
-  | OptIdent id -> string_of_ident id ^ "?"
-  | DisjId l -> String.concat "|" (List.map string_of_ident l)
-  | ConjId l -> String.concat "&" (List.map string_of_ident l)
-
-let string_of_expression e =
-  match unwrap e with
-    Ident id -> string_of_ident id
-  | _ -> "?"
-
-let string_of_structUnion = function
-    Struct -> "struct"
-  | Union -> "union"
-  | Class -> "class"
-
 let typeC_of_fullType_opt ty =
   match unwrap ty with
     Type (_, [], ty', []) -> Some ty'
@@ -1194,7 +1172,7 @@ type 'a transformer = {
     enumName: (string mcode -> structUnion mcode option -> ident option -> 'a) option;
     structUnionName: (structUnion mcode -> ident option -> 'a) option;
     typeName: (string mcode -> ident -> 'a) option;
-    namedType: (string mcode -> 'a) option;
+    namedType: (ident -> 'a) option;
     metaType: (meta_name mcode -> constraints -> keep_binding ->
       inherited -> 'a) option
   }
@@ -1311,7 +1289,6 @@ and typeC_fold tr ty v =
       Common.default v (fun f -> f typename ident v) tr.typeName
   | TypeOfExpr(_,_,e,_) -> v
   | TypeOfType(_,_,t,_) -> fullType_fold tr t v
-  | TemplateType (_,_,_,_) -> v
   | NamedType name -> Common.default v (fun f -> f name v) tr.namedType
   | AutoType _ -> v
   | MetaType (name, cstr, keep, inherited) ->

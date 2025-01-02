@@ -791,11 +791,11 @@ and pp_string_format (e,ii) =
       | (AutoType, iis) ->
           print_sto_qu (fun _ -> print_order_ty iis)
 
-+      | (Pointer _ | (*ParenType _ |*) Array _ | FunctionType _ | Decimal _
-+            (* | StructUnion _ | Enum _ | BaseType _ *)
-+            (* | StructUnionName _ | EnumName _ | TypeName _ | *)
-+            (* | TypeOfExpr _ | TypeOfType _ *)
-+         ), _ -> raise (Impossible 107)
+      | (Pointer _ | (*ParenType _ |*) Array _ | FunctionType _ | Decimal _
+            (* | StructUnion _ | Enum _ | BaseType _ *)
+            (* | StructUnionName _ | EnumName _ | TypeName _ | *)
+            (* | TypeOfExpr _ | TypeOfType _ *)
+         ), _ -> raise (Impossible 107)
 
   and pp_field_list fields = fields +>  Common.print_between pr_nl pp_field
   (* common to fields and top-level variables *)
@@ -973,7 +973,6 @@ and pp_string_format (e,ii) =
       | (TypeOfExpr (e), iis)                   -> print_ident ident
       | (TypeOfType (e), iis)                   -> print_ident ident
       | (AutoType, _)                           -> print_ident ident
-      | (TemplateType _, _)                     -> print_ident ident
 
       | (Pointer t, [i]) ->
           (* subtil:  void ( *done)(int i)   is a Pointer
@@ -1100,7 +1099,6 @@ and pp_string_format (e,ii) =
       | TypeOfType _, _ -> ()
       | TypeOfExpr _, _ -> ()
       | AutoType, _ -> ()
-      | TemplateType _, _ -> ()
 
       | (FunctionType _ | Array _ | Pointer _), _ -> raise (Impossible 110)
 
