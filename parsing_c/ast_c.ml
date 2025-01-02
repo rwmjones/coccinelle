@@ -971,7 +971,6 @@ let nQ = nullQualif
 let defaultInt = (BaseType (IntType (Si (Signed, CInt))))
 
 let noType () = ref (None,NotTest)
-let noInstr = (ExprStatement (None), [])
 let noTypedefDef () = None
 
 let emptyMetavarsBinding =

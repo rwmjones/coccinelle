@@ -544,7 +544,6 @@ module Ast_c :
     val nQ : typeQualifierbis * 'a list
     val defaultInt : typeCbis
     val noType : unit -> ('a option * test) ref
-    val noInstr : statementbis * 'a list
     val noTypedefDef : unit -> 'a option
     val emptyMetavarsBinding : metavars_binding
     val emptyAnnotCocci : Ast_cocci.mcodekind * metavars_binding list
@@ -3056,7 +3055,7 @@ module Ast_cocci :
       enumName : (string mcode -> structUnion mcode option -> ident option -> 'a) option;
       structUnionName : (structUnion mcode -> ident option -> 'a) option;
       typeName : (string mcode -> ident -> 'a) option;
-      namedType : (string mcode -> 'a) option;
+      namedType : (ident -> 'a) option;
       metaType :
         (meta_name mcode -> constraints -> keep_binding -> inherited -> 'a)
         option;

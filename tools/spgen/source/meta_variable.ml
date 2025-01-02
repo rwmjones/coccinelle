@@ -260,10 +260,8 @@ let types ~rn = function
             let mn' = Ast_cocci.unwrap_mcode mn in
             let metavar = make_mv "type " (name_tup ~rn mn') (bin b) in
             MVSet.add metavar acc
-        | Ast.NamedType s ->
-            let metavar = ("typedef ", str_tup (Ast.unwrap_mcode s), "") in
-            MVSet.add metavar acc
-        | Ast.TypeName (typename,s) -> (* must be a pure ident *)
+        | Ast.NamedType s
+        | Ast.TypeName (_,s) -> (* must be a pure ident *)
 	    (match Ast.unwrap s with
 	      Ast.Id s ->
 		let metavar = ("typedef ", str_tup (Ast.unwrap_mcode s), "") in
@@ -503,10 +501,8 @@ let metavar_combiner rn =
     (* this clause generates unparsable scripts for who knows what reason ...
      * TODO: need to find out if it should be included or not. For now, ignore.
      *)
-    | Ast0.NamedType mc ->
-        let _ = str_mc_format ~mc ~typ:"typedef " in
-        fn v
-    | Ast0.TypeName mc -> (* must be a pure ident *)
+    | Ast0.NamedType mc
+    | Ast0.TypeName (_,mc) -> (* must be a pure ident *)
 	(match Ast0.unwrap mc with
 	  Ast0.Id mc ->
             let _ = str_mc_format ~mc ~typ:"typedef " in

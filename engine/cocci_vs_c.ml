@@ -2974,23 +2974,11 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
            )
 
        | A.NamedType sa ->
-           (match nameidb with
-           | B.RegularName (sb, iidb) ->
-               let iidb1 = tuple_of_list1 iidb in
-
-               if (term sa) = sb
-               then
-                 tokenf sa iidb1 >>= (fun sa iidb1 ->
-                   return (
-                     (A.NamedType sa) +> A.rewrap ida,
-                     B.RegularName (sb, [iidb1])
-                   ))
-               else fail
-
-	   | B.QualName _ | B.Operator _ -> failwith "unexpected type name"
-           | B.CppConcatenatedName _ | B.CppVariadicName _ |B.CppIdentBuilder _
-               -> raise Todo
-           )
+	   ident DontKnow sa nameidb >>= (fun sa nameidb ->
+	     return (
+	     (A.NamedType sa) +> A.rewrap ida,
+	     nameidb
+	     ))
 
        | _ -> raise (Impossible 33)
 
@@ -4297,8 +4285,8 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
     | A.NamedType sa,  (B.NamedType (nameb, typb), noii) ->
         assert (noii = []);
 	ident DontKnow sa nameb >>= (fun sa nameb ->
-          return (A.TypeName sa +> A.rewrap ta,
-                  (B.TypeName (nameb, typb), noii)))
+          return (A.NamedType sa +> A.rewrap ta,
+                  (B.NamedType (nameb, typb), noii)))
 
     | _, (B.FieldType ((_,_,tyb), _, _), _) ->
 	typeC ta tyb
@@ -4888,7 +4876,7 @@ and compatible_typeC a (b,local) =
            | _ -> option ident_str_info name sb >>= (fun name sb -> ok))
          else fail
 
-    | A.TypeName sa, (qub, attrb, (B.TypeName (namesb, _typb),noii)) ->
+    | A.NamedType sa, (qub, attrb, (B.NamedType (namesb, _typb),noii)) ->
        ident DontKnow sa namesb >>= (fun sa namesb -> ok)
 
 
