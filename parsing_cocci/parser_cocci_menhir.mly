@@ -1275,6 +1275,7 @@ typedef_ctype_only_signed:
 struct_or_union:
        s=Tstruct { Parse_aux.clt2mcode Ast_cocci.Struct s }
      | u=Tunion  { Parse_aux.clt2mcode Ast_cocci.Union u }
+     | c=Tclass  { Parse_aux.clt2mcode Ast_cocci.Class c }
 
 struct_decl:
       TNothing        { [] }
