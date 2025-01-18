@@ -27,7 +27,7 @@ SOURCES_commons := \
 	ocamlextra/dumper.ml commands.ml common.ml ograph_simple.ml \
 	ograph_extended.ml
 SOURCES_globals := \
-	cocciconfig.ml flag.ml iteration.ml $(REGEXP_FILE) regexp.ml
+	cocciconfig.ml flag.ml iteration.ml $(REGEXP_FILE) regexp.ml detect_template.ml
 CLEAN_globals := regexp_pcre.ml regexp_str.ml
 SOURCES_ctl := \
 	flag_ctl.ml ast_ctl.ml pretty_print_ctl.ml ctl_engine.ml wrapper_ctl.ml

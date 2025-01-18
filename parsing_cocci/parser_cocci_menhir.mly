@@ -329,7 +329,7 @@ let inline_id aft = function
 %token TIso TRightIso TIsoExpression TIsoStatement TIsoDeclaration TIsoType
 %token TIsoTopLevel TIsoArgExpression TIsoTestExpression TIsoToTestExpression
 
-%token TUnderscore
+%token TUnderscore TAnIdent TATypeName
 
 %token TInvalid
 

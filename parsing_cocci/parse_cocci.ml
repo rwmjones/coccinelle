@@ -2109,6 +2109,19 @@ let convert_templates_cocci toks =
   then toks
   else do_convert_templates_cocci toks
 
+let type_or_ident toks =
+  let idtok = function (PC.TIdent _,_) -> true | _ -> false in
+  let cctok = function (PC.TColonColon _,_) -> true | _ -> false in
+  let tempstart = function (PC.TTemplateStart _,_) -> true | _ -> false in
+  let tempend = function (PC.TTemplateEnd _,_) -> true | _ -> false in
+  let star = function (PC.TMul _,_) -> true | _ -> false in
+  let opar = function (PC.TOPar _,_) -> true | _ -> false in
+  let dummy_info = ("",(-1,-1),(-1,-1)) in
+  let mark_ident = (PC.TAnIdent,dummy_info) in
+  let mark_type = (PC.TATypeName,dummy_info) in
+  Detect_template.type_or_ident idtok cctok tempstart tempend
+    star opar mark_ident mark_type toks
+
 let prepare_tokens plus tokens =
   convert_templates_cocci
     (find_top_init
@@ -2118,8 +2131,9 @@ let prepare_tokens plus tokens =
                (find_function_names
                   (detect_attr_with_arguments
                     (detect_attr
-                       (check_nests
-                          (check_parentheses plus tokens)))))))))
+		       (type_or_ident
+			  (check_nests
+                             (check_parentheses plus tokens))))))))))
 
 let prepare_mv_tokens tokens =
   detect_types false (detect_attr tokens)
@@ -2394,9 +2408,8 @@ let get_rule_name parse_fn starts_with_name get_tokens file prefix =
 
 let parse_iso file =
   let table = Common.full_charpos_to_pos file in
-  Common.with_open_infile file (fun channel ->
-    Lexer_cocci.file := file;
-    let lexbuf = Lexing.from_channel channel in
+  Lexer_cocci.file := file;
+  Detect_template.get_lexbuf file (fun lexbuf ->
     let get_tokens = tokens_all table file false lexbuf in
     let res =
       match get_tokens (in_list [PC.TArobArob;PC.TArob]) with
