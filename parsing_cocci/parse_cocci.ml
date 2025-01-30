@@ -2114,7 +2114,10 @@ let type_or_ident toks =
   let cctok = function (PC.TColonColon _,_) -> true | _ -> false in
   let tempstart = function (PC.TTemplateStart _,_) -> true | _ -> false in
   let tempend = function (PC.TTemplateEnd _,_) -> true | _ -> false in
-  let star = function (PC.TMul _,_) -> true | _ -> false in
+  let star = function
+      (PC.TMul _,_) | (PC.Tconst _,_) | (PC.Tvolatile _,_)
+    | (PC.TAttr _,_) | (PC.TCroCro _,_) -> true
+    | _ -> false in
   let opar = function (PC.TOPar _,_) -> true | _ -> false in
   let dummy_info = ("",(-1,-1),(-1,-1)) in
   let mark_ident = (PC.TAnIdent,dummy_info) in
