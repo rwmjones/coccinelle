@@ -471,6 +471,12 @@ and vk_statement = fun bigf (st: Ast_c.statement) ->
 
     | Exec (code) -> List.iter (vk_exec_code bigf) code
 
+    | PragmaStmt (((id,rest),ii),stm) ->
+	vk_name bigf id;
+	vk_info bigf rest;
+	vk_statement bigf stm;
+	iif ii
+
     | IfdefStmt1 (ifdef, xs) ->
         ifdef +> List.iter (vk_ifdef_directive bigf);
         xs +> List.iter (vk_statement bigf)
@@ -716,6 +722,13 @@ and vk_struct_field = fun bigf field ->
 
     | CppDirectiveStruct directive ->
         vk_cpp_directive bigf directive
+
+    | PragmaStruct (((id,rest),ii),fld) ->
+	vk_name bigf id;
+	vk_info bigf rest;
+	vk_struct_field bigf fld;
+	iif ii
+
     | IfdefStruct ifdef ->
         vk_ifdef_directive bigf ifdef
 
@@ -874,6 +887,11 @@ and vk_toplevel = fun bigf p ->
         iif ii
 
     | CppTop top -> vk_cpp_directive bigf top
+    | PragmaTop (((id,rest),ii),top) ->
+	vk_name bigf id;
+	vk_info bigf rest;
+	vk_toplevel bigf top;
+	iif ii
     | IfdefTop ifdefdir -> vk_ifdef_directive bigf ifdefdir
 
     | NotParsedCorrectly ii -> iif ii
@@ -959,10 +977,6 @@ and vk_cpp_directive bigf directive =
         iif ii;
         vk_define_kind bigf defkind;
         vk_define_val bigf defval
-    | Pragma ((id,rest),ii) ->
-	vk_name bigf id;
-	vk_info bigf rest;
-	iif ii
     | OtherDirective (ii) ->
         iif ii
     | UsingTypename((name,def),ii) ->
@@ -1582,6 +1596,8 @@ and vk_statement_s = fun bigf st ->
       | NestedFunc def -> NestedFunc (vk_def_s bigf def)
       | MacroStmt -> MacroStmt
       | Exec(code) -> Exec(List.map (vk_exec_code_s bigf) code)
+      | PragmaStmt(((id,rest),ii),stm) ->
+	  PragmaStmt(((vk_name_s bigf id, vk_info_s bigf rest),vk_ii_s bigf ii), vk_statement_s bigf stm)
       | IfdefStmt1 (ifdef, xs) ->
           let ifdef' = List.map (vk_ifdef_directive_s bigf) ifdef in
           let xs' = xs +> List.map (vk_statement_s bigf) in
@@ -1886,6 +1902,8 @@ and vk_struct_field_s = fun bigf field ->
 
   | CppDirectiveStruct directive ->
       CppDirectiveStruct (vk_cpp_directive_s bigf directive)
+  | PragmaStruct(((id,rest),ii),field) ->
+      PragmaStruct(((vk_name_s bigf id, vk_info_s bigf rest),iif ii), vk_struct_field_s bigf field)
   | IfdefStruct ifdef ->
       IfdefStruct (vk_ifdef_directive_s bigf ifdef)
   | FunctionField def -> FunctionField (vk_def_s bigf def)
@@ -2011,6 +2029,8 @@ and vk_toplevel_s = fun bigf p ->
           iif ii
           )
     | CppTop top -> CppTop (vk_cpp_directive_s bigf top)
+    | PragmaTop(((id,rest),ii),top) ->
+	PragmaTop(((vk_name_s bigf id, vk_info_s bigf rest),iif ii), vk_toplevel_s bigf top)
     | IfdefTop ifdefdir -> IfdefTop (vk_ifdef_directive_s bigf ifdefdir)
 
     | NotParsedCorrectly ii -> NotParsedCorrectly (iif ii)
@@ -2069,8 +2089,6 @@ and vk_cpp_directive_s = fun bigf top ->
     | Define ((s,ii), (defkind, defval)) ->
         Define ((s, iif ii),
                (vk_define_kind_s bigf defkind, vk_define_val_s bigf defval))
-    | Pragma((id,rest),ii) ->
-	Pragma((vk_name_s bigf id, vk_info_s bigf rest),iif ii)
     | OtherDirective (ii) -> OtherDirective (iif ii)
     | UsingTypename((name,def),ii) ->
 	UsingTypename((vk_name_s bigf name,vk_type_s bigf def),iif ii)
