@@ -1208,6 +1208,9 @@ statement2:
  | TMacroIdStmt { MacroStmt, [snd $1] }
 
  | Texec identifier exec_list TPtVirg { Exec($3), [$1;snd $2;$4] }
+ | TPragma TIdent pragma_strings TDefEOL statement
+     { PragmaStmt((RegularName (mk_string_wrap $2),$3,$5),[$1;$4]) }
+
 
 
 /*(* note that case 1: case 2: i++;    would be correctly parsed, but with
@@ -2249,6 +2252,8 @@ struct_decl2:
  /*(* cppext: *)*/
  | cpp_directive
      { CppDirectiveStruct $1 }
+ | TPragma TIdent pragma_strings TDefEOL struct_decl2
+     { PragmaField((RegularName (mk_string_wrap $2),$3,$5),[$1;$4]) }
  | cpp_ifdef_directive/*(* struct_decl_list ... *)*/
      { IfdefStruct $1 }
 
@@ -2292,6 +2297,8 @@ cpp_struct_decl2:
  /*(* cppext: *)*/
  | cpp_directive
      { CppDirectiveStruct $1 }
+ | TPragma TIdent pragma_strings TDefEOL cpp_struct_decl2
+     { PragmaTop((RegularName (mk_string_wrap $2),$3,$5),[$1;$4]) }
  | cpp_ifdef_directive/*(* struct_decl_list ... *)*/
      { IfdefStruct $1 }
 
@@ -2624,9 +2631,6 @@ cpp_directive:
  | TUndef TIdentDefine TDefEOL
      { Define((fst $2, [$1; snd $2; $3]), (Undef,DefineEmpty)) }
 
- | TPragma TIdent pragma_strings TDefEOL
-     { Pragma((RegularName (mk_string_wrap $2),$3),[$1;$4]) }
-
  | TCppDirectiveOther { OtherDirective ([$1]) }
 
  /* C++ */
@@ -2886,6 +2890,8 @@ celem:
  /*(* cppext: *)*/
  | cpp_directive
      { CppTop $1 }
+ | TPragma TIdent pragma_strings TDefEOL celem
+     { PragmaTop((RegularName (mk_string_wrap $2),$3,$5),[$1;$4]) }
  | cpp_other
      { $1 }
  | cpp_ifdef_directive /* (*external_declaration_list ...*)*/
