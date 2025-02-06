@@ -302,6 +302,7 @@ and base_field =
         expression dots * string mcode (* ) *) *
         attr list * string mcode (* ; *)
   | CppField    of directive
+  | PragmaField of string mcode (* #pragma *) * ident * pragmainfo * field
   | DisjField   of string mcode * field list * string mcode list *
 	          string mcode
   | ConjField   of string mcode * field list * string mcode list *
@@ -424,6 +425,7 @@ and base_statement =
 	             expression * string mcode (* ) *) * string mcode (* { *) *
 	             statement (*decl*) dots *
 	             case_line dots * string mcode (* } *)
+  | PragmaStmt    of string mcode (* #pragma *) * ident * pragmainfo * statement
   | Break         of string mcode (* break *) * string mcode (* ; *)
   | Continue      of string mcode (* continue *) * string mcode (* ; *)
   | Label         of ident * string mcode (* : *)
@@ -433,6 +435,7 @@ and base_statement =
 	             string mcode (* ; *)
   | Exec          of string mcode (* EXEC *) * string mcode (* language *) *
 	             exec_code dots * string mcode (* ; *)
+  | PragmaStmt    of string mcode (* #pragma *) * ident * pragmainfo * statement
   | MetaStmt      of Ast.meta_name mcode * constraints * pure
   | MetaStmtList  of Ast.meta_name mcode(*only in statement lists*) * listlen *
 	             constraints * pure

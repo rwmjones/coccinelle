@@ -289,6 +289,7 @@ and base_field =
         expression dots * string mcode (* ) *) *
         attr list * string mcode (* ; *)
   | CppField    of directive
+  | PragmaField of string mcode (* #pragma *) * ident * pragmainfo * field
   | DisjField   of string mcode * field list * string mcode list *
 	          string mcode
   | ConjField   of string mcode * field list * string mcode list *
@@ -417,6 +418,7 @@ and base_statement =
 	             string mcode (* ; *)
   | Exec          of string mcode (* EXEC *) * string mcode (* language *) *
 	             exec_code dots * string mcode (* ; *)
+  | PragmaStmt    of string mcode (* #pragma *) * ident * pragmainfo * statement
   | MetaStmt      of Ast_cocci.meta_name mcode * constraints * pure
   | MetaStmtList  of Ast_cocci.meta_name mcode (*only in statement lists*) *
 	             listlen * constraints * pure
