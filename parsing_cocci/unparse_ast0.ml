@@ -546,6 +546,9 @@ and field d =
           print_attribute_list attr;
 	  mcode print_string sem
       | Ast0.CppField(di) -> directive di
+      | Ast0.PragmaField(prg,id,body,fld) ->
+	  mcode print_string prg; print_string " "; ident id;
+	  print_string " "; pragmainfo body; field fld
       | Ast0.DisjField(_,fields,_,_) ->
 	  do_disj fields field "|"
       | Ast0.ConjField(_,fields,_,_) ->
@@ -767,6 +770,9 @@ and statement arity s =
 	  mcode print_string lang; print_string " ";
 	  dots (function _ -> print_string " ") exec_code code;
 	  mcode print_string sem
+      | Ast0.PragmaStmt(prg,id,body,stm) ->
+	  mcode print_string prg; print_string " "; ident id;
+	  print_string " "; pragmainfo body; statement stm
       | Ast0.MetaStmt(name,_,pure) ->
 	  print_string arity; mcode print_meta name;(*
 	  print_string "^";
