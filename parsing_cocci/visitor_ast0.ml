@@ -794,6 +794,12 @@ let visitor mode bind option_default
 	| Ast0.CppField(di) ->
 	    let (di_n,di) = directive di in
 	    (di_n, Ast0.CppField(di))
+	| Ast0.PragmaField(prg,id,body,fld) ->
+	    let (prg_n,prg) = string_mcode prg in
+	    let (id_n,id) = ident id in
+	    let (body_n,body) = pragmainfo body in
+	    let (fld_n,fld) = field fld in
+	    (multibind [prg_n;id_n;body_n;fld_n],Ast0.PragmaField(prg,id,body,fld))
 	| Ast0.DisjField(starter,decls,mids,ender) ->
 	    do_disj starter decls mids ender field
 	      (fun starter decls mids ender ->
@@ -1145,6 +1151,12 @@ let visitor mode bind option_default
 	    let (sem_n,sem) = string_mcode sem in
 	    (multibind [exec_n;lang_n;code_n;sem_n],
 	     Ast0.Exec(exec,lang,code,sem))
+	| Ast0.PragmaStmt(prg,id,body,stm) ->
+	    let (prg_n,prg) = string_mcode prg in
+	    let (id_n,id) = ident id in
+	    let (body_n,body) = pragmainfo body in
+	    let (stm_n,stm) = statement stm in
+	    (multibind [prg_n;id_n;body_n;stm_n],Ast0.PragmaStmt(prg,id,body,stm))
 	| Ast0.MetaStmt(name,constraints,pure) ->
 	    let (name_n,name) = meta_mcode name in
 	    (name_n,Ast0.MetaStmt(name,constraints,pure))
@@ -1364,11 +1376,6 @@ let visitor mode bind option_default
 	    let (inc_n,inc) = string_mcode inc in
 	    let (name_n,name) = expression name in
 	    (bind inc_n name_n, Ast0.MetaInclude(inc,name))
-	| Ast0.Pragma(prg,id,body) ->
-	    let (prg_n,prg) = string_mcode prg in
-	    let (id_n,id) = ident id in
-	    let (body_n,body) = pragmainfo body in
-	    (multibind [prg_n;id_n;body_n],Ast0.Pragma(prg,id,body))
 	| Ast0.UsingNamespace(usng,nmspc,name,sem) ->
 	    let (usng_n,usng) = string_mcode usng in
 	    let (nmspc_n,nmspc) = string_mcode nmspc in

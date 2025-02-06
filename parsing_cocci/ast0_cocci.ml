@@ -425,7 +425,6 @@ and base_statement =
 	             expression * string mcode (* ) *) * string mcode (* { *) *
 	             statement (*decl*) dots *
 	             case_line dots * string mcode (* } *)
-  | PragmaStmt    of string mcode (* #pragma *) * ident * pragmainfo * statement
   | Break         of string mcode (* break *) * string mcode (* ; *)
   | Continue      of string mcode (* continue *) * string mcode (* ; *)
   | Label         of ident * string mcode (* : *)
@@ -542,7 +541,6 @@ and statement = base_statement wrap
 and base_directive = 
   | Include of string mcode (* #include *) * Ast.inc_file mcode (* file *)
   | MetaInclude of string mcode (* #include *) * expression (* file *)
-  | Pragma of string mcode (* #pragma *) * ident * pragmainfo
   | UsingNamespace of string mcode (*using*) * string mcode (*namespace*) *
       ident (*name*) * string mcode (*;*)
   | UsingTypename of string mcode (*using*) * ident (*name*) *

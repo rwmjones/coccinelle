@@ -680,6 +680,12 @@ let combiner bind option_default mcode donothing
 	  let lsem = string_mcode sem in
 	  multibind [lname; llp; largs; lrp; lattr; lsem]
       | Ast.CppField(di) -> directive di
+      | Ast.PragmaField(prg,id,body,fld) ->
+	  let lprg = string_mcode prg in
+	  let lid = ident id in
+	  let lbody = pragmainfo body in
+	  let lfld = field fld in
+	  multibind [lprg; lid; lbody; lfld]
       | Ast.AccSpec(decl,dd) ->
 	  let ldecl = string_mcode decl in
 	  let ldd = string_mcode dd in
@@ -935,6 +941,11 @@ let combiner bind option_default mcode donothing
 	  let lrab = string_mcode rab in
 	  multibind [ltmpkw;llab;lparams;lrab]
       | Ast.CppTop(di) -> directive di
+      | Ast.Pragma(prg,id,body) ->
+	  let lprg = string_mcode prg in
+	  let lid = ident id in
+	  let lbody = pragmainfo body in
+	  multibind [lprg; lid; lbody]
       |	Ast.Default(def,colon) ->
 	  let ldef = string_mcode def in
 	  let lcolon = string_mcode colon in
@@ -1057,6 +1068,12 @@ let combiner bind option_default mcode donothing
 	  let lcases = multibind (List.map case_line cases) in
 	  let lrb = rule_elem rb in
 	  multibind [lheader; llb; ldecls; lcases; lrb]
+      | Ast.PragmaStmt(prg,id,body,stm) ->
+	  let lprg = string_mcode prg in
+	  let lid = ident id in
+	  let lbody = pragmainfo body in
+	  let lstm = statement stm in
+	  multibind [lprg; lid; lbody; lstm]
       | Ast.Atomic(re) ->rule_elem re
       | Ast.Disj(stmt_dots_list) | Ast.Conj(stmt_dots_list) ->
 	  multibind (List.map statement_dots stmt_dots_list)
@@ -1893,6 +1910,12 @@ let rebuilder mcode donothing
 	    let lsem = string_mcode sem in
 	    Ast.MacroDeclField(lname, llp, largs, lrp, lattr, lsem)
 	| Ast.CppField(di) -> Ast.CppField(directive di)
+	| Ast.PragmaField(prg,id,body,fld) ->
+	    let lprg = string_mcode prg in
+	    let lid = ident id in
+	    let lbody = pragmainfo body in
+	    let lfld = field fld in
+	    Ast.PragmaField(lprg,lid,lbody,lfld)
 	| Ast.AccSpec(decl,dd) ->
 	    Ast.AccSpec(string_mcode decl,string_mcode dd)) in
     fieldfn all_functions k d
@@ -2164,6 +2187,11 @@ let rebuilder mcode donothing
 	    let lrab = string_mcode rab in
 	    Ast.TemplateDefinitionHeader(ltmpkw,llab,lparams,lrab)
 	| Ast.CppTop(di) -> Ast.CppTop(directive di)
+	| Ast.Pragma(prg,id,body) ->
+	    let lprg = string_mcode prg in
+	    let lid = ident id in
+	    let lbody = pragmainfo body in
+	    Ast.Pragma(lprg,lid,lbody)
 	| Ast.Default(def,colon) ->
 	    let ldef = string_mcode def in
 	    let lcolon = string_mcode colon in
@@ -2291,6 +2319,12 @@ let rebuilder mcode donothing
 	    let lcases = List.map case_line cases in
 	    let lrb = rule_elem rb in
 	    Ast.Switch(lheader, llb, ldecls, lcases, lrb)
+	| Ast.PragmaStmt(prg,id,body,stm) ->
+	    let lprg = string_mcode prg in
+	    let lid = ident id in
+	    let lbody = pragmainfo body in
+	    let lstm = statement stm in
+	    Ast.PragmaStmt(lprg, lid, lbody, lstm)
 	| Ast.Atomic(re) -> Ast.Atomic(rule_elem re)
 	| Ast.Disj(stmt_dots_list) ->
 	    Ast.Disj (List.map statement_dots stmt_dots_list)

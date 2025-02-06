@@ -523,7 +523,6 @@ and statement = base_statement wrap
 and base_directive = 
   | Include of string mcode (* #include *) * Ast_cocci.inc_file mcode (* file *)
   | MetaInclude of string mcode (* #include *) * expression (* file *)
-  | Pragma of string mcode (* #pragma *) * ident * pragmainfo
   | UsingNamespace of string mcode (*using*) * string mcode (*namespace*) *
       ident (*name*) * string mcode (*;*)
   | UsingTypename of string mcode (*using*) * ident (*name*) *
