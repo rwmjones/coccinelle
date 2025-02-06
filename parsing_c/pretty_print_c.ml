@@ -480,6 +480,13 @@ and pp_string_format (e,ii) =
 	pr_elem exec; pr_space(); pr_elem lang; pr_space();
 	pp_list2 pp_exec_code code; pr_elem sem
 
+    | PragmaStmt(((name,rest), ii), stm), iis ->
+        assert (iis = []);
+	let (ipragma,ieol) = Common.tuple_of_list2 ii in
+	pr_elem ipragma; pr_space();
+	pp_name name; pr_space(); pr_elem rest; pr_elem ieol;
+	pp_statement stm
+
     | IfdefStmt1 (ifdefs, xs), [] ->
 	pp_statement_seq
 	  (IfdefStmt2 (ifdefs,List.map (fun x -> [StmtElem x]) xs))
@@ -929,6 +936,13 @@ and pp_string_format (e,ii) =
         pr_elem iipttvirg_when_emptyfield
 
     | CppDirectiveStruct cpp -> pp_directive cpp
+
+    | PragmaStruct(((name,rest), ii), field) ->
+	let (ipragma,ieol) = Common.tuple_of_list2 ii in
+	pr_elem ipragma; pr_space();
+	pp_name name; pr_space(); pr_elem rest; pr_elem ieol;
+	pp_field field
+
     | IfdefStruct ifdef -> pp_ifdef ifdef
 
     (* C++ *)
@@ -1494,11 +1508,6 @@ and pp_init (init, iinit) =
 	define_val defval;
 	pr_elem ieol
 
-    | Pragma((name,rest), ii) ->
-	let (ipragma,ieol) = Common.tuple_of_list2 ii in
-	pr_elem ipragma; pr_space();
-	pp_name name; pr_space(); pr_elem rest; pr_elem ieol
-
     | OtherDirective (ii) ->
 	List.iter pr_elem ii
 
@@ -1538,6 +1547,12 @@ and pp_init (init, iinit) =
     | Definition def -> pp_def def
 
     | CppTop directive -> pp_directive directive
+
+    | PragmaTop(((name,rest), ii), top) ->
+	let (ipragma,ieol) = Common.tuple_of_list2 ii in
+	pr_elem ipragma; pr_space();
+	pp_name name; pr_space(); pr_elem rest; pr_elem ieol;
+	pp_toplevel top
 
     | MacroTop (s, es,   [i1;i2;i3;i4]) ->
 	pr_elem i1;
