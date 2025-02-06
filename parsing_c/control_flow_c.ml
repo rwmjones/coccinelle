@@ -225,6 +225,7 @@ type node = node1 * string
 
   | TemplateHeader of templateParameterType wrap2 list wrap
   | CppTop of cpp_directive
+  | Pragma of (name * info) wrap
 
   (* obsolete? *)
   | MacroTop of string * argument wrap2 list * il
@@ -392,7 +393,7 @@ let extract_fullstatement node =
   | MacroTop _
       -> None
 
-  | IfdefHeader _ | IfdefElse _ | IfdefEndif _
+  | IfdefHeader _ | IfdefElse _ | IfdefEndif _ | Pragma _
       -> None
 
   | IfdefIteHeader _

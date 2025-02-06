@@ -1209,7 +1209,7 @@ statement2:
 
  | Texec identifier exec_list TPtVirg { Exec($3), [$1;snd $2;$4] }
  | TPragma TIdent pragma_strings TDefEOL statement
-     { PragmaStmt((RegularName (mk_string_wrap $2),$3,$5),[$1;$4]) }
+     { PragmaStmt(((RegularName (mk_string_wrap $2),$3),[$1;$4]),$5), [] }
 
 
 
@@ -2253,7 +2253,7 @@ struct_decl2:
  | cpp_directive
      { CppDirectiveStruct $1 }
  | TPragma TIdent pragma_strings TDefEOL struct_decl2
-     { PragmaField((RegularName (mk_string_wrap $2),$3,$5),[$1;$4]) }
+     { PragmaStruct(((RegularName (mk_string_wrap $2),$3),[$1;$4]),$5) }
  | cpp_ifdef_directive/*(* struct_decl_list ... *)*/
      { IfdefStruct $1 }
 
@@ -2298,7 +2298,7 @@ cpp_struct_decl2:
  | cpp_directive
      { CppDirectiveStruct $1 }
  | TPragma TIdent pragma_strings TDefEOL cpp_struct_decl2
-     { PragmaTop((RegularName (mk_string_wrap $2),$3,$5),[$1;$4]) }
+     { PragmaStruct(((RegularName (mk_string_wrap $2),$3),[$1;$4]),$5) }
  | cpp_ifdef_directive/*(* struct_decl_list ... *)*/
      { IfdefStruct $1 }
 
@@ -2891,7 +2891,7 @@ celem:
  | cpp_directive
      { CppTop $1 }
  | TPragma TIdent pragma_strings TDefEOL celem
-     { PragmaTop((RegularName (mk_string_wrap $2),$3,$5),[$1;$4]) }
+     { PragmaTop(((RegularName (mk_string_wrap $2),$3),[$1;$4]),$5) }
  | cpp_other
      { $1 }
  | cpp_ifdef_directive /* (*external_declaration_list ...*)*/
