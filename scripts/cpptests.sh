@@ -8,6 +8,7 @@ set -e
 
 WANT_DEBUG=''
 while getopts "do:" NAME; do
+WANT_HTML=''
 	case $NAME in
 		d)	WANT_DEBUG=1;;
 		o) WANT_HTML=$OPTARG;
@@ -19,7 +20,7 @@ while getopts "do:" NAME; do
 done
 shift $((OPTIND-1))
 
-spatch=../spatch.opt
+spatch=${PWD}/../spatch.opt
 declare -A FAILED_RUN
 declare -A FAILED_PP
 declare -A FAILED_CP
@@ -27,22 +28,30 @@ declare -A TEST_CASE_BROKEN
 declare -A TEST_CASE_FAILS
 declare -A REFTAGS
 declare -A REFTOTEST
+declare    COCCIFILES
 declare    WANT_DEBUG
+declare    COCCISUBDIRS # hopefully only a temporary hack
 WARNINGS=''
+
+COCCIFILES=`ls *.cocci`
+COCCISUBDIRS=problems;
+for subdir in $COCCISUBDIRS; do
+	if test -d $subdir; then COCCIFILES+=" `ls $subdir/*.cocci`"; fi # hopefully only a temporary hack, just as the *_failure* notation
+done
 
 cat_tags_file() {
 cat << EOF
 access_specifiers_0.cocci v20240610:language/access
 access_specifiers_1.cocci v20240610:language/access
-access_specifiers_1_class.cocci v20240610:language/access v20240610:language/class
+problems/access_specifiers_1_class.cocci v20240610:language/access v20240610:language/class
 access_specifiers_2.cocci v20240610:language/access
 access_specifiers_3.cocci v20240610:language/access
 access_specifiers_4.cocci v20240610:language/access
-addremvec.cocci v20240610:language/template_parameters#Template_arguments
-aggregate_initialization.cocci v20240610:language/aggregate_initialization#Syntax
+problems/addremvec.cocci v20240610:language/template_parameters#Template_arguments
+problems/aggregate_initialization.cocci v20240610:language/aggregate_initialization#Syntax
 attributeu.cocci v20240610:language/attributes
-auto.cocci v20240610:language/auto
-autoloop.cocci v20240610:language/range-for
+problems/auto.cocci v20240610:language/auto
+problems/autoloop.cocci v20240610:language/range-for
 bool1.cocci v20240610:language/function
 bracket.cocci v20240610:language/aggregate_initialization#Syntax
 bracketed_expression_assignment.cocci v20240610:language/aggregate_initialization#Syntax
@@ -53,7 +62,7 @@ braced_init_list_arg.cocci v20240610:language/initialization#Initializer v202406
 cdstr.cocci v20240610:language/constructor
 snip_field_bad.cocci v20240610:language/class
 snip_field_and_keep_access_specifier.cocci v20240610:language/class v20240610:language/access
-classfinal.cocci v20240610:language/final
+problems/classfinal.cocci v20240610:language/final
 complexcpp.cocci v20240610:numeric/complex v20240610:header/complex
 cuda1.cocci v20240610:language/operator_other#Built-in_function_call_operator
 cuda.cocci v20240610:language/function#Function_definition
@@ -65,22 +74,22 @@ decltype.cocci v20240610:language/decltype
 decltype_matches_type.cocci v20240610:language/decltype
 delete_array.cocci v20240610:language/delete#Syntax
 delete.cocci v20240610:language/delete#Syntax
-destructor_constructor_parse v20240610:language/access v20240610:language/class v20240610:language/destructor
-destructor_constructor_parse_smpl v20240610:language/access v20240610:language/class v20240610:language/destructor
-emptytmp.cocci v20240610:language/template_parameters#Template_arguments
+destructor_constructor_parse_failure v20240610:language/access v20240610:language/class v20240610:language/destructor
+problems/destructor_constructor_parse_smpl v20240610:language/access v20240610:language/class v20240610:language/destructor
+problems/emptytmp.cocci v20240610:language/template_parameters#Template_arguments
 endcolon.cocci v20240610:language/qualified_lookup
 endline.cocci v20240610:language/template_parameters#Template_arguments v20240610:language/qualified_lookup
 enumcpp.cocci v20240610:language/enum
-fieldtmp.cocci v20240610:language/operator_member_access
+problems/fieldtmp.cocci v20240610:language/operator_member_access
 finalclass.cocci v20240610:language/final#Syntax
 forc.cocci v20240610:language/template_parameters#Template_arguments
 forrange2.cocci v20240610:language/range-for
-forrange.cocci v20240610:language/range-for
+problems/forrange.cocci v20240610:language/range-for
 inh1.cocci v20240610:language/derived_class
 init3tst.cocci v20240610:language/aggregate_initialization#Syntax
-instfour.cocci v20240610:language/template_parameters#Template_arguments
+problems/instfour.cocci v20240610:language/template_parameters#Template_arguments
 instruct.cocci v20240610:language/using_declaration v20240610:preprocessor/impl
-lambda_simple.cocci v20240610:language/lambda
+problems/lambda_simple.cocci v20240610:language/lambda
 list_and_aggregate_initialization_isomorphism_off.cocci v20240610:language/aggregate_initialization#Syntax
 list_and_aggregate_initialization_isomorphism_on.cocci v20240610:language/aggregate_initialization#Syntax
 list_initialization.cocci v20240610:language/aggregate_initialization#Syntax
@@ -88,18 +97,18 @@ local_macro_fn_def_and_call.cocci v20240610:preprocessor
 macro_stmt_when_fn_type.cocci v20240610:preprocessor
 match_bracket_expressions_assignment_broken.cocci v20240610:language/aggregate_initialization#Syntax
 miniclass.cocci v20240610:language/class
-namespace_alias_definition.cocci v20240610:language/namespace_alias
-namespace_nested1.cocci v20240610:language/namespace
-namespace_nested2.cocci v20240610:language/namespace
-namespace_nested3.cocci v20240610:language/namespace
-namespace_nested4.cocci v20240610:language/namespace
+problems/namespace_alias_definition.cocci v20240610:language/namespace_alias
+problems/namespace_nested1.cocci v20240610:language/namespace
+problems/namespace_nested2.cocci v20240610:language/namespace
+problems/namespace_nested3.cocci v20240610:language/namespace
+problems/namespace_nested4.cocci v20240610:language/namespace
+problems/new.cocci v20240610:language/new#Syntax
 new2.cocci v20240610:language/new#Syntax
 new3.cocci v20240610:language/new#Syntax
-new.cocci v20240610:language/new#Syntax
 newsimple.cocci v20240610:language/new#Syntax
-noexcept.cocci v20240610:language/noexcept_spec
+problems/noexcept.cocci v20240610:language/noexcept_spec
 notpp.cocci v20240610:keyword/not
-opeq.cocci v20240610:language/operators
+problems/opeq.cocci v20240610:language/operators
 preprocessor_elifdef_add.cocci v20240610:language/preprocessor
 protocpp.cocci v20240610:language/reference#Rvalue_references
 qualclass.cocci v20240610:language/derived_class v20240610:language/qualified_lookup
@@ -108,23 +117,23 @@ sizet.cocci v20240610:types/size_t
 snip_field.cocci v20240610:language/class
 tempinstfour.cocci v20240610:language/template_parameters#Template_arguments
 templates1.cocci v20240610:language/template_parameters#Template_arguments
-template_test.cocci v20240610:language/template_parameters#Template_arguments
-templates_partial_specialization v20240610:language/template_parameters#Template_arguments v20240610:language/partial_specialization
+problems/template_test.cocci v20240610:language/template_parameters#Template_arguments
+problems/templates_partial_specialization v20240610:language/template_parameters#Template_arguments v20240610:language/partial_specialization
 tmpinit.cocci v20240610:language/template_parameters#Template_arguments
-tmpinst2.cocci v20240610:language/template_parameters#Template_arguments
-tmpinst4.cocci v20240610:language/template_parameters#Template_arguments
-tmpinst5.cocci v20240610:language/template_parameters#Template_arguments
+tmpinst2_failure.cocci v20240610:language/template_parameters#Template_arguments
+tmpinst4_failure.cocci v20240610:language/template_parameters#Template_arguments
+tmpinst5_failure.cocci v20240610:language/template_parameters#Template_arguments
 try_catch1.cocci v20240610:language/try v20240610:language/catch
 try_catch2.cocci v20240610:language/try v20240610:language/catch
 try_catch.cocci v20240610:language/try v20240610:language/catch
 using1.cocci v20240610:language/using_declaration
-using2.cocci v20240610:language/using_declaration
+using2_failure.cocci v20240610:language/using_declaration
 using3.cocci v20240610:language/using_declaration
 using4.cocci v20240610:language/using_declaration
-usingtest.cocci v20240610:language/using_declaration
+problems/usingtest.cocci v20240610:language/using_declaration
 usingtype.cocci v20240610:language/using_declaration
-vconstr.cocci v20240610:language/virtual v20240610:language/destructor
-virtual_constructor.cocci v20240610:language/virtual v20240610:language/destructor
+problems/vconstr.cocci v20240610:language/virtual v20240610:language/destructor
+virtual_constructor_failure.cocci v20240610:language/virtual v20240610:language/destructor
 while_init_condition.cocci v20240610:language/while
 while_init_condition_smpl.cocci v20240610:language/while
 EOF
@@ -159,7 +168,7 @@ populate_ref_to_test_array() {
 check_tags_sanity() {
 	local rc=0;
 	local UNTAGGED_TEST_FILES=''
-	for cf in *.cocci; do
+	for cf in ${COCCIFILES}; do
 		tn=${cf/.cocci/};
 		if test -z "${REFTAGS[$tn]}"; then UNTAGGED_TEST_FILES+=" $cf"; fi
 	done
@@ -177,7 +186,9 @@ read_tags_file
 populate_ref_to_test_array
 check_tags_sanity
 
-for cf in *.cocci; do
+function perform_tests() {
+if ! ls ${COCCIFILES}; then echo "ERROR: *.cocci file list is probably wrong"; false; fi
+for cf in ${COCCIFILES}; do
 	tn=${cf/.cocci/};
 	if ! ( head -n1 $cf | grep -q -- --c++ ) ; then echo "ERROR: you forgot --c++ flag in $cf file"; false; fi # --c++ is required
 	set +e
@@ -194,6 +205,9 @@ for cf in *.cocci; do
 	set -e
 	if test ${FAILED_RUN[$tn]} = 0 || true; then # notice we always step in the conditional, even if we expect TEST_CASE_BROKEN and TEST_CASE_FAILS to fail (and FAILED_RUN be now same as TEST_CASE_BROKEN; this is less strict but more clear
 		cmpfile=$tn.cmp
+		! test -f $cmpfile
+		test -f $tn.cocci
+		test -f $tn.cpp
 		set +e
 		$spatch --sp-file $tn.cocci $tn.cpp -o $cmpfile
 		TEST_CASE_BROKEN[$tn]=$?
@@ -207,6 +221,9 @@ for cf in *.cocci; do
 	rm -f $cmpfile
 	set -e
 done
+}
+
+perform_tests
 
 function maybe_html_arrow()
 {
