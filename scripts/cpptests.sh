@@ -7,10 +7,14 @@ set -e
 #set -x
 
 WANT_DEBUG=''
-while getopts "do:" NAME; do
 WANT_HTML=''
+while getopts "dho:" NAME; do
 	case $NAME in
 		d)	WANT_DEBUG=1;;
+		h)
+			echo "$0 -o cpptests.html # to get a report in cpptests.html";
+			echo "$0 -d               # see diff on each failure while running script";
+			exit;;
 		o) WANT_HTML=$OPTARG;
 			which txt2html || { echo "Utility txt2html not found -- please install it to use this option!"; false; }
 		;;
