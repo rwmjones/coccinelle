@@ -938,6 +938,12 @@ and field d =
   | Ast0.CppField(di) ->
       let di = directive di in
       mkres d (Ast0.CppField(di)) di di
+  | Ast0.PragmaField(prg,id,body,fld) ->
+      let prg = normal_mcode prg in
+      let id = ident id in
+      let body = pragmainfo body in
+      let fld = field fld in
+      mkres d (Ast0.PragmaField(prg,id,body,fld)) (promote_mcode prg) fld
   | Ast0.DisjField(starter,decls,mids,ender) ->
       do_disj d starter decls mids ender field
 	(fun starter decls mids ender ->
@@ -1006,11 +1012,6 @@ and directive d =
       let inc = normal_mcode inc in
       let s = expression s in
       mkres d (Ast0.MetaInclude(inc,s)) (promote_mcode inc) s
-  | Ast0.Pragma(prg,id,body) ->
-      let prg = normal_mcode prg in
-      let id = ident id in
-      let body = pragmainfo body in
-      mkres d (Ast0.Pragma(prg,id,body)) (promote_mcode prg) body
   | Ast0.UsingNamespace(usng,nmspc,name,sem) ->
       let usng = normal_mcode usng in
       let nmspc = normal_mcode nmspc in
@@ -1471,6 +1472,12 @@ let rec statement s =
 	let sem = normal_mcode sem in
 	mkres s (Ast0.Exec(exec,lang,code,sem))
 	  (promote_mcode exec) (promote_mcode sem)
+    | Ast0.PragmaStmt(prg,id,body,stm) ->
+	let prg = normal_mcode prg in
+	let id = ident id in
+	let body = pragmainfo body in
+	let stm = statement stm in
+	mkres s (Ast0.PragmaStmt(prg,id,body,stm)) (promote_mcode prg) stm
     | Ast0.MetaStmt(name,a,b) ->
 	let name = normal_mcode name in
 	let ln = promote_mcode name in

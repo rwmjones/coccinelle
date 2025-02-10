@@ -104,6 +104,7 @@ module Ast_c :
       | MacroDeclField of (string * argument wrap2 list * attribute list) wrap
       | MacroDeclFieldInit of (string * argument wrap2 list * attribute list * initialiser) wrap
       | CppDirectiveStruct of cpp_directive
+      | PragmaStruct of (name * info) wrap * field
       | IfdefStruct of ifdef_directive
     and field_declaration =
       Ast_c.field_declaration =
@@ -257,6 +258,7 @@ module Ast_c :
       | NestedFunc of definition
       | MacroStmt
       | Exec of exec_code list
+      | PragmaStmt of (name * info) wrap * statement
       | IfdefStmt1 of ifdef_directive list * statement list
     and labeled =
       Ast_c.labeled =
@@ -404,7 +406,6 @@ module Ast_c :
       Ast_c.cpp_directive =
         Define of define
       | Include of includ
-      | Pragma of (name * info) wrap
       | OtherDirective of il
       | UsingTypename of (name * fullType) wrap
       | UsingNamespace of name wrap
@@ -471,6 +472,7 @@ module Ast_c :
         Declaration of declaration
       | Definition of definition
       | CppTop of cpp_directive
+      | PragmaTop of (name * info) wrap * toplevel
       | IfdefTop of ifdef_directive
       | MacroTop of string * argument wrap2 list * il
       | EmptyDef of il
@@ -2638,6 +2640,7 @@ module Ast_cocci :
       | MacroDeclField of ident * string mcode *
           expression dots * string mcode * attr list * string mcode
       | CppField of directive
+      | PragmaField of string mcode (* #pragma *) * ident * pragmainfo * annotated_field
       | MetaField of meta_name mcode * constraints * keep_binding * inherited
       | MetaFieldList of meta_name mcode * listlen * constraints *
           keep_binding * inherited
@@ -2754,6 +2757,7 @@ module Ast_cocci :
       | TopId of ident
       | TopInit of initialiser
       | CppTop of directive
+      | Pragma        of string mcode (* #pragma *) * ident * pragmainfo
       | Undef of string mcode * ident
       | DefineHeader of string mcode * ident * define_parameters
       | TemplateDefinitionHeader
@@ -2836,6 +2840,7 @@ module Ast_cocci :
       | Iterator of rule_elem * statement * end_info
       | Switch of rule_elem * rule_elem * statement dots * case_line list *
           rule_elem
+      | PragmaStmt    of string mcode (* #pragma *) * ident * pragmainfo * statement
       | Atomic of rule_elem
       | Disj of statement dots list
       | Conj of statement dots list
@@ -2854,7 +2859,6 @@ module Ast_cocci :
 	Ast_cocci.base_directive =
 	Include       of string mcode (*#include*) * inc_file mcode (*file*)
       | MetaInclude   of string mcode (* #include *) * expression (* file *)
-      | Pragma        of string mcode (* #pragma *) * ident * pragmainfo
       | UsingNamespace of string mcode (*using*) * string mcode (*namespace*) *
 	    ident (*name*) * string mcode (*;*)
       | UsingTypename of string mcode (*using*) * ident (*name*) *
@@ -3339,6 +3343,7 @@ module Ast0_cocci :
       | MacroDeclField of ident * string mcode *
           expression dots * string mcode * attr list * string mcode
       | CppField    of directive
+      | PragmaField of string mcode (* #pragma *) * ident * pragmainfo * field
       | DisjField of string mcode * field list * string mcode list *
           string mcode
       | ConjField of string mcode * field list * string mcode list *
@@ -3431,6 +3436,7 @@ module Ast0_cocci :
       | Return of string mcode * string mcode
       | ReturnExpr of string mcode * expression * string mcode
       | Exec of string mcode * string mcode * exec_code dots * string mcode
+      | PragmaStmt    of string mcode (* #pragma *) * ident * pragmainfo * statement
       | MetaStmt of Ast_cocci.meta_name mcode * constraints * pure
       | MetaStmtList of Ast_cocci.meta_name mcode * listlen * constraints *
           pure
@@ -3473,7 +3479,6 @@ module Ast0_cocci :
 	Ast0_cocci.base_directive =
       | Include of string mcode (* #include *) * Ast_cocci.inc_file mcode (* file *)
       | MetaInclude of string mcode (* #include *) * expression (* file *)
-      | Pragma of string mcode (* #pragma *) * ident * pragmainfo
       | UsingNamespace of string mcode (*using*) * string mcode (*namespace*) *
 	    ident (*name*) * string mcode (*;*)
       | UsingTypename of string mcode (*using*) * ident (*name*) *

@@ -1306,6 +1306,9 @@ struct_decl_one:
 	       (d,Parse_aux.clt2mcode "(" o,e,
 		Parse_aux.clt2mcode ")" c,ar,Parse_aux.clt2mcode ";" (snd p))) }
     | directive { Ast0_cocci.wrap(Ast0_cocci.CppField $1) }
+    | parsepragma struct_decl_one
+	{ let (prg,id,body) = $1 in
+	  Ast0_cocci.wrap(Ast0_cocci.PragmaField(prg,id,body,$2)) }
     | t=ctype_only_signable d=direct_decl_option(type_ident) bf=struct_bitfield? pv=TPtVirg
 	 { let (id,fn,endar) = d in
 	 Ast0_cocci.wrap(Ast0_cocci.Field(fn t,id,bf,endar,Parse_aux.clt2mcode ";" (snd pv))) }
@@ -1538,6 +1541,24 @@ directive:
 				  pure,None))
 	     | _ -> failwith "length not allowed for include argument")) }
 
+| TUsing TNamespace ident TPtVirg
+    {
+      Ast0_cocci.wrap
+        (Ast0_cocci.UsingNamespace (Parse_aux.clt2mcode "using" $1, Parse_aux.clt2mcode "namespace" $2, $3, Parse_aux.clt2mcode ";" (snd $4)))
+    }
+| TUsing ident TEq ctype TPtVirg
+    {
+      Ast0_cocci.wrap
+        (Ast0_cocci.UsingTypename (Parse_aux.clt2mcode "using" $1, $2,
+         Parse_aux.clt2mcode "=" $3, None, $4, Parse_aux.clt2mcode ";" (snd $5)))
+    }
+| TUsing ident TPtVirg
+    {
+      Ast0_cocci.wrap
+        (Ast0_cocci.UsingMember (Parse_aux.clt2mcode "using" $1, $2, Parse_aux.clt2mcode ";" (snd $3)))
+    }
+
+parsepragma:
 | TPragma TLineEnd
     { let (clt,ident,rest_ident,rest,rest_clt) = $1 in
       let aft = Parse_aux.get_aft clt in
@@ -1557,25 +1578,7 @@ directive:
 	    let op' = Parse_aux.clt2mcode mv clt in
 	    Ast0_cocci.wrap (Ast0_cocci.MetaPragmaInfo (op', cstrt, pure))
 	| _ -> failwith "unexpected pragma token" in
-      Ast0_cocci.wrap
-	(Ast0_cocci.Pragma
-	   (Parse_aux.clt2mcode "#pragma" clt, inline_id aft ident,body)) }
-| TUsing TNamespace ident TPtVirg
-    {
-      Ast0_cocci.wrap
-        (Ast0_cocci.UsingNamespace (Parse_aux.clt2mcode "using" $1, Parse_aux.clt2mcode "namespace" $2, $3, Parse_aux.clt2mcode ";" (snd $4)))
-    }
-| TUsing ident TEq ctype TPtVirg
-    {
-      Ast0_cocci.wrap
-        (Ast0_cocci.UsingTypename (Parse_aux.clt2mcode "using" $1, $2,
-         Parse_aux.clt2mcode "=" $3, None, $4, Parse_aux.clt2mcode ";" (snd $5)))
-    }
-| TUsing ident TPtVirg
-    {
-      Ast0_cocci.wrap
-        (Ast0_cocci.UsingMember (Parse_aux.clt2mcode "using" $1, $2, Parse_aux.clt2mcode ";" (snd $3)))
-    }
+      (Parse_aux.clt2mcode "#pragma" clt, inline_id aft ident,body) }
 
 defineop:
   TDefine
@@ -1870,6 +1873,9 @@ statement:
     { Parse_aux.iterator $1 $2 $3 $4 $5 }
 | TSwitch TOPar eexpr TCPar TOBrace list(decl_var) list(case_line) TCBrace
     { Parse_aux.switch $1 $2 $3 $4 $5 (List.concat $6) $7 $8 }
+| parsepragma single_statement
+    { let (prg,id,body) = $1 in
+    Ast0_cocci.wrap(Ast0_cocci.PragmaStmt(prg,id,body,$2)) }
 | TReturn eexpr TPtVirg { Parse_aux.ret_exp $1 $2 (snd $3) }
 | TReturn initialize_metalist_or_list(TOBrace) TPtVirg
   { Parse_aux.ret_exp $1 (Ast0.wrap(Ast0.TupleExpr $2)) (snd $3) }

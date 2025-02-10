@@ -786,6 +786,8 @@ and field d =
 	let sem = mcode sem in
 	Ast.MacroDeclField(name,lp,args,rp,attr,sem)
     | Ast0.CppField(di) -> Ast.CppField(directive di)
+    | Ast0.PragmaField(prg,id,body,fld) ->
+	Ast.PragmaField(mcode prg,ident id,pragmainfo body,annotated_field None fld)
     | Ast0.AccSpec(decl,dd) -> Ast.AccSpec(mcode decl,mcode dd)
     | Ast0.ConjField(_,_,_,_)
     | Ast0.DisjField(_,_,_,_)
@@ -969,8 +971,6 @@ and directive d =
     (match Ast0.unwrap d with
       Ast0.Include(inc,str) -> Ast.Include(mcode inc,mcode str)
     | Ast0.MetaInclude(inc,str) -> Ast.MetaInclude(mcode inc,expression str)
-    | Ast0.Pragma(prg,id,body) ->
-	Ast.Pragma(mcode prg,ident id,pragmainfo body)
     | Ast0.UsingNamespace(nmspc,usng,name,sem) ->
         Ast.UsingNamespace(mcode nmspc,mcode usng,ident name,mcode sem)
     | Ast0.UsingTypename(usng,name,eq,tn,ty,sem) ->
@@ -1089,6 +1089,10 @@ and statement s =
 	  Ast.Atomic
 	    (rewrap_rule_elem s
 	       (Ast.Exec(mcode exec,mcode lang,dots exec_code code,mcode sem)))
+      | Ast0.PragmaStmt(prg,id,body,stm) ->
+	  let prgheader =
+	    rewrap_rule_elem s (Ast.Pragma(mcode prg,ident id,pragmainfo body)) in
+	  Ast.PragmaStmt(prgheader, statement seqible stm)
       | Ast0.MetaStmt(name,cstr,_) ->
 	  let cstr' = constraints cstr in
 	  Ast.Atomic(rewrap_rule_elem s

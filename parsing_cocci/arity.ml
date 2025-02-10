@@ -788,6 +788,13 @@ and field tgt decl =
   | Ast0.CppField(di) ->
       let di = directive tgt di in
       Ast0.rewrap decl (Ast0.CppField(di))
+  | Ast0.PragmaField(prg,id,body,fld) ->
+      let arity = all_same true tgt (mcode2line prg) [mcode2arity prg] in
+      let prg = mcode prg in
+      let id = ident false arity id in
+      let body = pragmainfo arity body in
+      let fld = field arity fld in
+      make_field decl tgt arity (Ast0.PragmaField(prg,id,body,fld))
   | Ast0.DisjField(starter,decls,mids,ender) ->
       let decls = List.map (field tgt) decls in
       (match List.rev decls with
@@ -1172,6 +1179,13 @@ and statement tgt stm =
       let code = dots (exec_code arity) code in
       let sem = mcode sem in
       make_rule_elem stm tgt arity (Ast0.Exec(exec,lang,code,sem))
+  | Ast0.PragmaStmt(prg,id,body,stm) ->
+      let arity = all_same true tgt (mcode2line prg) [mcode2arity prg] in
+      let prg = mcode prg in
+      let id = ident false arity id in
+      let body = pragmainfo arity body in
+      let stm = statement arity stm in
+      make_rule_elem stm tgt arity (Ast0.PragmaStmt(prg,id,body,stm))
   | Ast0.MetaStmt(name,cstr,pure) ->
       let arity = stm_same (mcode2line name) [mcode2arity name] in
       let name = mcode name in
@@ -1383,12 +1397,6 @@ and directive tgt di =
       let inc = mcode inc in
       let s = expression arity s in
       make_directive di tgt arity (Ast0.MetaInclude(inc,s))
-  | Ast0.Pragma(prg,id,body) ->
-      let arity = all_same true tgt (mcode2line prg) [mcode2arity prg] in
-      let prg = mcode prg in
-      let id = ident false arity id in
-      let body = pragmainfo arity body in
-      make_directive di tgt arity (Ast0.Pragma(prg,id,body))
   | Ast0.UsingNamespace(usng,nmspc,name,sem) ->
       let arity =
 	all_same true tgt (mcode2line usng) [mcode2arity usng; mcode2arity nmspc; mcode2arity sem] in

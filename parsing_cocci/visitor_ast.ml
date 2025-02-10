@@ -684,7 +684,7 @@ let combiner bind option_default mcode donothing
 	  let lprg = string_mcode prg in
 	  let lid = ident id in
 	  let lbody = pragmainfo body in
-	  let lfld = field fld in
+	  let lfld = annotated_field fld in
 	  multibind [lprg; lid; lbody; lfld]
       | Ast.AccSpec(decl,dd) ->
 	  let ldecl = string_mcode decl in
@@ -1068,12 +1068,10 @@ let combiner bind option_default mcode donothing
 	  let lcases = multibind (List.map case_line cases) in
 	  let lrb = rule_elem rb in
 	  multibind [lheader; llb; ldecls; lcases; lrb]
-      | Ast.PragmaStmt(prg,id,body,stm) ->
-	  let lprg = string_mcode prg in
-	  let lid = ident id in
-	  let lbody = pragmainfo body in
+      | Ast.PragmaStmt(header,stm) ->
+	  let lheader = rule_elem header in
 	  let lstm = statement stm in
-	  multibind [lprg; lid; lbody; lstm]
+	  bind lheader lstm
       | Ast.Atomic(re) ->rule_elem re
       | Ast.Disj(stmt_dots_list) | Ast.Conj(stmt_dots_list) ->
 	  multibind (List.map statement_dots stmt_dots_list)
@@ -1172,11 +1170,6 @@ let combiner bind option_default mcode donothing
 	  let linc = string_mcode inc in
 	  let lname = expression name in
 	  bind linc lname
-      | Ast.Pragma(prg,id,body) ->
-	  let lprg = string_mcode prg in
-	  let lid = ident id in
-	  let lbody = pragmainfo body in
-	  multibind [lprg; lid; lbody]
       | Ast.UsingNamespace(usng,nmspc,name,sem) ->
           let lusng = string_mcode usng in
           let lnmspc = string_mcode nmspc in
@@ -1914,7 +1907,7 @@ let rebuilder mcode donothing
 	    let lprg = string_mcode prg in
 	    let lid = ident id in
 	    let lbody = pragmainfo body in
-	    let lfld = field fld in
+	    let lfld = annotated_field fld in
 	    Ast.PragmaField(lprg,lid,lbody,lfld)
 	| Ast.AccSpec(decl,dd) ->
 	    Ast.AccSpec(string_mcode decl,string_mcode dd)) in
@@ -2319,12 +2312,10 @@ let rebuilder mcode donothing
 	    let lcases = List.map case_line cases in
 	    let lrb = rule_elem rb in
 	    Ast.Switch(lheader, llb, ldecls, lcases, lrb)
-	| Ast.PragmaStmt(prg,id,body,stm) ->
-	    let lprg = string_mcode prg in
-	    let lid = ident id in
-	    let lbody = pragmainfo body in
+	| Ast.PragmaStmt(header,stm) ->
+	    let lheader = rule_elem header in
 	    let lstm = statement stm in
-	    Ast.PragmaStmt(lprg, lid, lbody, lstm)
+	    Ast.PragmaStmt(lheader,lstm)
 	| Ast.Atomic(re) -> Ast.Atomic(rule_elem re)
 	| Ast.Disj(stmt_dots_list) ->
 	    Ast.Disj (List.map statement_dots stmt_dots_list)
@@ -2441,11 +2432,6 @@ let rebuilder mcode donothing
 	    let linc = string_mcode inc in
 	    let lname = expression name in
 	    Ast.MetaInclude(linc,lname)
-	| Ast.Pragma(prg,id,body) ->
-	    let lprg = string_mcode prg in
-	    let lid = ident id in
-	    let lbody = pragmainfo body in
-	    Ast.Pragma(lprg, lid, lbody)
 	| Ast.UsingNamespace(usng,nmspc,name,sem) ->
 	    let lusng = string_mcode usng in
 	    let lnmspc = string_mcode nmspc in

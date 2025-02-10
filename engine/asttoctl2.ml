@@ -2441,6 +2441,10 @@ and statement (pos : Ast.meta_name list) stmt top after quantified minus_quantif
       wrapper
 	(end_control_structure b1fvs switch_header body
 	   after_pred (Some(ctl_ex after_pred)) None aft after label guard)
+
+  | Ast.PragmaStmt(header,stm) ->
+      
+
   | Ast.FunDecl(header,lbrace,body,rbrace,(afvs,afresh,ainh,aft)) ->
       (* what to do with afvs??? *)
       let (aafvs,ahfvs,hfvs,b1fvs,lbfvs,b2fvs,b3fvs,rbfvs) =

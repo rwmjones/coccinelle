@@ -516,6 +516,9 @@ let rec field_pos decl snp
   | Ast0.CppField di ->
       let constructor ~item = Ast0.CppField item in
       item_wrap ~item:di ~item_posfn:directive_pos ~constructor snp
+  | Ast0.PragmaField (pragmc, id, praginfo, fld) ->
+      let constructor ~id = Ast0.PragmaField(pragmc, id, praginfo, fld) in
+      id_wrap ~id ~constructor snp
   | Ast0.AccSpec (mc,dd) ->
       let constructor ~mc = Ast0.AccSpec (mc,dd) in
       mcode_wrap ~mc ~constructor snp
@@ -532,9 +535,6 @@ and directive_pos di snp
   | Ast0.MetaInclude (incmc,filemc) ->
       let constructor ~mc = Ast0.MetaInclude(mc, filemc) in
       mcode_wrap ~mc:incmc ~constructor snp
-  | Ast0.Pragma (pragmc, id, praginfo) ->
-      let constructor ~id = Ast0.Pragma(pragmc, id, praginfo) in
-      id_wrap ~id ~constructor snp
   | Ast0.UsingNamespace (usngmc,nmspcmc,namemc,semmc) ->
       let constructor ~mc = Ast0.UsingNamespace(usngmc, mc, namemc, semmc) in
       mcode_wrap ~mc:nmspcmc ~constructor snp
@@ -585,6 +585,10 @@ let rec statement_pos s snp
   | Ast0.CppTop di -> 
       let c ~item = Ast0.CppTop item in
       item_wrap ~item:di ~item_posfn:directive_pos ~constructor:c snp
+
+  | Ast0.PragmaStmt (pragmc, id, praginfo, stm) ->
+      let constructor ~id = Ast0.PragmaStmt(pragmc, id, praginfo, stm) in
+      id_wrap ~id ~constructor snp
 
   | Ast0.Undef (defmc, id) ->
       let constructor ~id = Ast0.Undef(defmc, id) in

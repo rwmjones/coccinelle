@@ -439,7 +439,7 @@ and base_field =
         expression dots * string mcode (* ) *) *
         attr list * string mcode (* ; *)
   | CppField  of directive
-  | PragmaField of string mcode (* #pragma *) * ident * pragmainfo * field
+  | PragmaField of string mcode (* #pragma *) * ident * pragmainfo * annotated_field
   | MetaField of meta_name mcode * constraints * keep_binding * inherited
   | MetaFieldList of meta_name mcode * listlen * constraints * keep_binding *
 	inherited
@@ -697,7 +697,7 @@ and base_statement =
   | Iterator      of rule_elem (* header *) * statement * end_info (*enditer*)
   | Switch        of rule_elem (* header *) * rule_elem (* { *) *
 	             statement (*decl*) dots * case_line list * rule_elem(*}*)
-  | PragmaStmt    of string mcode (* #pragma *) * ident * pragmainfo * statement
+  | PragmaStmt    of rule_elem (* header *) * statement
   | Atomic        of rule_elem
   | Disj          of statement dots list
   | Conj          of statement dots list

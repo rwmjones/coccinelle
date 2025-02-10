@@ -896,8 +896,6 @@ let equal_directive di1 di2 =
       equal_mcode inc1 inc2 && equal_mcode name1 name2
   | (Ast0.MetaInclude(inc1,name1),Ast0.MetaInclude(inc2,name2)) ->
       equal_mcode inc1 inc2
-  | (Ast0.Pragma(prg1,id1,body1),Ast0.Pragma(prg2,id2,body2)) ->
-      equal_mcode prg1 prg2
   | (Ast0.UsingNamespace(usng1,nmspc1,s1,sem1),
      Ast0.UsingNamespace(usng2,nmspc2,s2,sem2)) ->
        equal_mcode usng1 usng2 && equal_mcode nmspc1 nmspc2 &&
@@ -927,6 +925,8 @@ let equal_field d1 d2 =
       equal_mcode lp1 lp2 && equal_mcode lp1 lp2 &&
       equal_mcode sem1 sem2
   | (Ast0.CppField di1,Ast0.CppField di2) -> equal_directive di1 di2
+  | (Ast0.PragmaField(prg1,id1,body1,fld1),Ast0.PragmaField(prg2,id2,body2,fld2)) ->
+      equal_mcode prg1 prg2
   | (Ast0.AccSpec(decl1,dd1), Ast0.AccSpec(decl2,dd2)) ->
       equal_mcode decl1 decl2 && equal_mcode dd1 dd2
        
@@ -1071,6 +1071,8 @@ let equal_statement s1 s2 =
   | (Ast0.Exec(exec1,lang1,_,sem1),Ast0.Exec(exec2,lang2,_,sem2)) ->
       equal_mcode exec1 exec2 && equal_mcode lang1 lang2 &&
       equal_mcode sem1 sem2
+  | (Ast0.PragmaStmt(prg1,id1,body1,stm1),Ast0.PragmaStmt(prg2,id2,body2,stm2)) ->
+      equal_mcode prg1 prg2
   | (Ast0.MetaStmt(name1,_,_),Ast0.MetaStmt(name2,_,_))
   | (Ast0.MetaStmtList(name1,_,_,_),Ast0.MetaStmtList(name2,_,_,_)) ->
       equal_mcode name1 name2

@@ -1715,6 +1715,11 @@ and pp_init (init, iinit) =
 
     | F.DefineInit ini -> pp_init ini
     | F.CppTop(di) -> pp_directive di
+    | F.PragmaStmt((name,rest), ii), iis ->
+        assert (iis = []);
+	let (ipragma,ieol) = Common.tuple_of_list2 ii in
+	pr_elem ipragma; pr_space();
+	pp_name name; pr_space(); pr_elem rest; pr_elem ieol
     | F.TemplateHeader(params,ii) ->
 	let (itmp,ileft,iright) = Common.tuple_of_list3 ii in
 	pr_elem itmp; pr_elem ileft;
