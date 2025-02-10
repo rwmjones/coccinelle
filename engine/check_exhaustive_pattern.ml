@@ -49,9 +49,11 @@ let dumb_astcocci_rule_elem = function
  | A.Return _ -> ()
  | A.ReturnExpr (_, ea, _) -> ()
  | A.Exec(_,_,_,_) -> ()
+ | A.Pragma
  | A.DefineHeader _ -> ()
  | A.Undef _ -> ()
  | A.CppTop _ -> ()
+ | A.Pragma(_,_,_) -> ()
  | A.Default _ -> ()
  | A.Case _ -> ()
  | A.AsRe _ -> ()

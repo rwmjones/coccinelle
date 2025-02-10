@@ -1143,6 +1143,10 @@ and vk_node = fun bigf node ->
         ()
 
     | F.CppTop directive -> vk_cpp_directive bigf directive
+    | F.Pragma((id,rest),ii) ->
+	vk_name bigf id;
+	vk_info bigf rest;
+	iif ii
     | F.TemplateHeader(params,ii) ->
 	iif ii;
 	params +> List.iter (fun (param,iicomma) ->
@@ -2279,6 +2283,8 @@ and vk_node_s = fun bigf node ->
     | F.DefineTodo -> F.DefineTodo
 
     | F.CppTop directive -> F.CppTop(vk_cpp_directive_s bigf directive)
+    | F.Pragma((id,rest),ii) ->
+	F.Pragma((vk_name_s bigf id, vk_info_s bigf rest),iif ii)
 
     | F.TemplateHeader(params,ii) ->
 	F.TemplateHeader
