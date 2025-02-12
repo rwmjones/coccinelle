@@ -443,6 +443,7 @@ let (type_field:
       | ConstructDestructField _ -> pr2_once "ConstructorDestructorTodo"; ()
       | MacroDeclField _ -> pr2_once "MacroDeclField Todo"; ()
       | MacroDeclFieldInit _ -> pr2_once "MacroDeclFieldInit Todo"; ()
+      | PragmaStruct(header,field) -> aux_fields [field]
 
       | CppDirectiveStruct _
       | IfdefStruct _ -> pr2_once "StructCpp";

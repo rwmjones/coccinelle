@@ -1592,10 +1592,9 @@ let rec statement arity s =
       List.iter (function x -> case_line arity x; force_newline()) cases;
       rule_elem arity rb
 
-  | Ast.PragmaStmt(prg,id,body,stm) ->
-      pr_arity arity;
-      mcode print_string prg; pr_space(); ident id; pr_space();
-      pragmainfo body; statement arity stm
+  | Ast.PragmaStmt(header,stmt) ->
+      rule_elem arity header;
+      statement arity stmt
 
   | Ast.Atomic(re) -> rule_elem arity re
 

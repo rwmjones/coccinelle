@@ -49,7 +49,6 @@ let dumb_astcocci_rule_elem = function
  | A.Return _ -> ()
  | A.ReturnExpr (_, ea, _) -> ()
  | A.Exec(_,_,_,_) -> ()
- | A.Pragma
  | A.DefineHeader _ -> ()
  | A.Undef _ -> ()
  | A.CppTop _ -> ()
@@ -91,6 +90,7 @@ let dumb_astcocci_field = function
     A.Field (typa, sa, _bf, _endattr, _)     -> ()
   | A.MacroDeclField(fn, _, eas, _, _, _) -> ()
   | A.CppField _ -> ()
+  | A.PragmaField _ -> ()
   | A.MetaField _ -> ()
   | A.MetaFieldList _ -> ()
   | A.AccSpec _ -> ()

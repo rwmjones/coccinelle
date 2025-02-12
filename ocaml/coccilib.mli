@@ -2840,7 +2840,7 @@ module Ast_cocci :
       | Iterator of rule_elem * statement * end_info
       | Switch of rule_elem * rule_elem * statement dots * case_line list *
           rule_elem
-      | PragmaStmt    of string mcode (* #pragma *) * ident * pragmainfo * statement
+      | PragmaStmt of rule_elem * statement
       | Atomic of rule_elem
       | Disj of statement dots list
       | Conj of statement dots list
