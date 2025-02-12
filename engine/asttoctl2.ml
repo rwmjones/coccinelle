@@ -729,6 +729,9 @@ and get_before_e s a =
 	  cases in
       (Ast.rewrap s (Ast.Switch(header,lb,de,cases,rb)),
        [Ast.WParen(rb,index)])
+  | Ast.PragmaStmt(header,body) ->
+      let (bd,_) = get_before_e body [] in
+      (Ast.rewrap s (Ast.PragmaStmt(header,bd)),[Ast.Other s])
   | Ast.FunDecl(header,lbrace,body,rbrace,aft) ->
       let (bd,_) = get_before body [] in
       (Ast.rewrap s (Ast.FunDecl(header,lbrace,bd,rbrace,aft)),[])
@@ -869,6 +872,9 @@ and get_after_e s a =
 	  cases in
       let (de,_) = get_after decls [] in
       (Ast.rewrap s (Ast.Switch(header,lb,de,cases,rb)),[Ast.WParen(lb,index)])
+  | Ast.PragmaStmt(header,body) ->
+      let (bd,_) = get_after_e body ((Ast.Other s) :: a) in
+      (Ast.rewrap s (Ast.PragmaStmt(header,bd)),[Ast.Other s])
   | Ast.FunDecl(header,lbrace,body,rbrace,aft) ->
       let (bd,_) = get_after body [] in
       (Ast.rewrap s (Ast.FunDecl(header,lbrace,bd,rbrace,aft)),[])
@@ -2442,8 +2448,25 @@ and statement (pos : Ast.meta_name list) stmt top after quantified minus_quantif
 	(end_control_structure b1fvs switch_header body
 	   after_pred (Some(ctl_ex after_pred)) None aft after label guard)
 
-  | Ast.PragmaStmt(header,stm) ->
-      
+  | Ast.PragmaStmt(header,stmt) ->
+      (* useful model for a header followed by a statement *)
+      let (hfvs,bfvs,bodyfvs) =
+	match seq_fvs quantified [Ast.get_fvs header;Ast.get_fvs stmt]
+	with
+	  [(hfvs,b1fvs);(bodyfvs,_)] -> (hfvs,b1fvs,bodyfvs)
+	| _ -> failwith "asttoctl2: not possible 30" in
+      let (mhfvs,mbfvs,mbodyfvs) =
+	match seq_fvs minus_quantified [Ast.get_mfvs header;Ast.get_mfvs stmt]
+	with
+	  [(hfvs,b1fvs);(bodyfvs,_)] -> (hfvs,b1fvs,bodyfvs)
+	| _ -> failwith "asttoctl2: not possible 31" in
+      let define_header = quantify guard hfvs (make_match header) in
+      let body_code =
+	statement pos stmt NotTop after
+	  (Common.union_set bfvs quantified)
+	  (Common.union_set mbfvs minus_quantified)
+	  None llabel slabel guard in
+      quantify guard bfvs (make_seq [define_header; body_code])
 
   | Ast.FunDecl(header,lbrace,body,rbrace,(afvs,afresh,ainh,aft)) ->
       (* what to do with afvs??? *)
@@ -2657,6 +2680,7 @@ and statement (pos : Ast.meta_name list) stmt top after quantified minus_quantif
 	(quantify guard b1fvs
 	   (make_seq [function_header; quantify guard b2fvs body_code]))
   | Ast.TemplateDefinition(header,stmt) ->
+      (* useful model for a header followed by a statement *)
       let (hfvs,bfvs,bodyfvs) =
 	match seq_fvs quantified [Ast.get_fvs header;Ast.get_fvs stmt]
 	with

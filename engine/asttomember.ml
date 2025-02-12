@@ -314,6 +314,7 @@ and statement testfn mcode tail stmt : 'a list list =
       then conj (rule_elem header) body_info
       else body_info
 
+  | Ast.PragmaStmt(header,stmt)
   | Ast.TemplateDefinition(header,stmt) ->
       let body_info = statement testfn mcode true stmt in
       if testfn header
