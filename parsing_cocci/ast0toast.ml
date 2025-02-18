@@ -1093,6 +1093,10 @@ and statement s =
 	  let prgheader =
 	    rewrap_rule_elem s (Ast.Pragma(mcode prg,ident id,pragmainfo body)) in
 	  Ast.PragmaStmt(prgheader, statement seqible stm)
+      | Ast0.PragmaTop(prg,id,body) ->
+	  let prgheader =
+	    rewrap_rule_elem s (Ast.Pragma(mcode prg,ident id,pragmainfo body)) in
+	  Ast.Atomic(prgheader)
       | Ast0.MetaStmt(name,cstr,_) ->
 	  let cstr' = constraints cstr in
 	  Ast.Atomic(rewrap_rule_elem s

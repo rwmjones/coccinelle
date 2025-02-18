@@ -1636,6 +1636,15 @@ let specialdeclmacro_to_stmt (s, args, ii) =
 	  do_decl ei (Control_flow_c.Decl decl) "decl"
       | _ -> failwith "unexpected pragma body")
 
+  | Ast_c.Pragma ((id,rest),ii)  ->
+      let str = "#pragma" in
+      let ei =   !g +> add_node (Pragma ((id,rest),ii)) lbl_0 str nochildren in
+      let endi = !g +> add_node EndNode lbl_0 "[end]" nochildren in
+
+      !g#add_arc ((topi, ei),Direct);
+      !g#add_arc ((ei, endi),Direct);
+      [(outer_e,Some !g)]
+
   | Ast_c.TemplateDefinition(tmp,top,ii) ->
       let headeri = !g+>add_node (TemplateHeader (tmp,ii)) lbl_0 "template" nochildren in
       !g#add_arc ((topi, headeri),Direct);

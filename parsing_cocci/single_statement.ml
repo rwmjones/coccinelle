@@ -550,6 +550,7 @@ let rec statement dots_before dots_after s =
   | Ast0.ReturnExpr(ret,exp,sem) -> do_one s
   | Ast0.Exec(exec,lang,code,sem) -> do_one s
   | Ast0.PragmaStmt(prg,id,body,stm) -> do_one s
+  | Ast0.PragmaTop(prg,id,body) -> do_one s
   | Ast0.MetaStmt(name,_,_) -> do_one s
   | Ast0.MetaStmtList(name,_,_,_) -> do_one s
   | Ast0.Disj(starter,statement_dots_list,mids,ender) ->

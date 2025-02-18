@@ -892,6 +892,10 @@ and vk_toplevel = fun bigf p ->
 	vk_info bigf rest;
 	vk_toplevel bigf top;
 	iif ii
+    | Pragma ((id,rest),ii) ->
+	vk_name bigf id;
+	vk_info bigf rest;
+	iif ii
     | IfdefTop ifdefdir -> vk_ifdef_directive bigf ifdefdir
 
     | NotParsedCorrectly ii -> iif ii
@@ -2035,6 +2039,8 @@ and vk_toplevel_s = fun bigf p ->
     | CppTop top -> CppTop (vk_cpp_directive_s bigf top)
     | PragmaTop(((id,rest),ii),top) ->
 	PragmaTop(((vk_name_s bigf id, vk_info_s bigf rest),iif ii), vk_toplevel_s bigf top)
+    | Pragma((id,rest),ii) ->
+	Pragma((vk_name_s bigf id, vk_info_s bigf rest),iif ii)
     | IfdefTop ifdefdir -> IfdefTop (vk_ifdef_directive_s bigf ifdefdir)
 
     | NotParsedCorrectly ii -> NotParsedCorrectly (iif ii)

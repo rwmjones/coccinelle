@@ -773,6 +773,9 @@ and statement arity s =
       | Ast0.PragmaStmt(prg,id,body,stm) ->
 	  mcode print_string prg; print_string " "; ident id;
 	  print_string " "; pragmainfo body; statement arity stm
+      | Ast0.PragmaTop(prg,id,body) ->
+	  mcode print_string prg; print_string " "; ident id;
+	  print_string " "; pragmainfo body
       | Ast0.MetaStmt(name,_,pure) ->
 	  print_string arity; mcode print_meta name;(*
 	  print_string "^";

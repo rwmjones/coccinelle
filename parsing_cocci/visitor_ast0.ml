@@ -1157,6 +1157,11 @@ let visitor mode bind option_default
 	    let (body_n,body) = pragmainfo body in
 	    let (stm_n,stm) = statement stm in
 	    (multibind [prg_n;id_n;body_n;stm_n],Ast0.PragmaStmt(prg,id,body,stm))
+	| Ast0.PragmaTop(prg,id,body) ->
+	    let (prg_n,prg) = string_mcode prg in
+	    let (id_n,id) = ident id in
+	    let (body_n,body) = pragmainfo body in
+	    (multibind [prg_n;id_n;body_n],Ast0.PragmaTop(prg,id,body))
 	| Ast0.MetaStmt(name,constraints,pure) ->
 	    let (name_n,name) = meta_mcode name in
 	    (name_n,Ast0.MetaStmt(name,constraints,pure))

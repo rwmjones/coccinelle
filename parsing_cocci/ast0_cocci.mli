@@ -419,6 +419,7 @@ and base_statement =
   | Exec          of string mcode (* EXEC *) * string mcode (* language *) *
 	             exec_code dots * string mcode (* ; *)
   | PragmaStmt    of string mcode (* #pragma *) * ident * pragmainfo * statement
+  | PragmaTop     of string mcode (* #pragma *) * ident * pragmainfo
   | MetaStmt      of Ast_cocci.meta_name mcode * constraints * pure
   | MetaStmtList  of Ast_cocci.meta_name mcode (*only in statement lists*) *
 	             listlen * constraints * pure

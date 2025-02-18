@@ -2892,6 +2892,8 @@ celem:
      { CppTop $1 }
  | TPragma TIdent pragma_strings TDefEOL celem
      { PragmaTop(((RegularName (mk_string_wrap $2),$3),[$1;$4]),$5) }
+ | TPragma TIdent pragma_strings TDefEOL
+     { Pragma((RegularName (mk_string_wrap $2),$3),[$1;$4]) }
  | cpp_other
      { $1 }
  | cpp_ifdef_directive /* (*external_declaration_list ...*)*/

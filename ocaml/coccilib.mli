@@ -473,6 +473,7 @@ module Ast_c :
       | Definition of definition
       | CppTop of cpp_directive
       | PragmaTop of (name * info) wrap * toplevel
+      | Pragma of (name * info) wrap
       | IfdefTop of ifdef_directive
       | MacroTop of string * argument wrap2 list * il
       | EmptyDef of il
@@ -3437,6 +3438,7 @@ module Ast0_cocci :
       | ReturnExpr of string mcode * expression * string mcode
       | Exec of string mcode * string mcode * exec_code dots * string mcode
       | PragmaStmt    of string mcode (* #pragma *) * ident * pragmainfo * statement
+      | PragmaTop     of string mcode (* #pragma *) * ident * pragmainfo
       | MetaStmt of Ast_cocci.meta_name mcode * constraints * pure
       | MetaStmtList of Ast_cocci.meta_name mcode * listlen * constraints *
           pure

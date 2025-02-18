@@ -1554,6 +1554,11 @@ and pp_init (init, iinit) =
 	pp_name name; pr_space(); pr_elem rest; pr_elem ieol;
 	pp_toplevel top
 
+    | Pragma((name,rest), ii) ->
+	let (ipragma,ieol) = Common.tuple_of_list2 ii in
+	pr_elem ipragma; pr_space();
+	pp_name name; pr_space(); pr_elem rest; pr_elem ieol
+
     | MacroTop (s, es,   [i1;i2;i3;i4]) ->
 	pr_elem i1;
 	pr_elem i2;

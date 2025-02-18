@@ -558,6 +558,9 @@ and statement old_metas table minus s =
       ident GLOBAL old_metas table minus id;
       pragmainfo old_metas table minus body;
       statement old_metas table minus stm
+  | Ast0.PragmaTop(prg,id,body) ->
+      ident GLOBAL old_metas table minus id;
+      pragmainfo old_metas table minus body
   | Ast0.MetaStmt(name,cstr,_) ->
       check_table table minus name;
       constraints table minus cstr
