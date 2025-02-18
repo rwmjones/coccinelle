@@ -590,6 +590,10 @@ let rec statement_pos s snp
       let constructor ~id = Ast0.PragmaStmt(pragmc, id, praginfo, stm) in
       id_wrap ~id ~constructor snp
 
+  | Ast0.PragmaTop (pragmc, id, praginfo) ->
+      let constructor ~id = Ast0.PragmaTop(pragmc, id, praginfo) in
+      id_wrap ~id ~constructor snp
+
   | Ast0.Undef (defmc, id) ->
       let constructor ~id = Ast0.Undef(defmc, id) in
       id_wrap ~id ~constructor snp

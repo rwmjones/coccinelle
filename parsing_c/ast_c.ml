@@ -846,6 +846,7 @@ and toplevel =
   (* cppext: *)
   | CppTop of cpp_directive
   | PragmaTop of (name * info) wrap * toplevel
+  | Pragma of (name * info) wrap
   | IfdefTop of ifdef_directive (* * toplevel list *)
 
   (* cppext: *)

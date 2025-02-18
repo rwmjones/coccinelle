@@ -3295,6 +3295,9 @@ minus_start:
 minus_fun_or_type:
   fundecl                { $1 }
 | ctype                  { Ast0_cocci.wrap(Ast0_cocci.Ty($1)) }
+| parsepragma
+    { let (prg,id,body) = $1 in
+    Ast0_cocci.wrap(Ast0_cocci.PragmaTop(prg,id,body)) }
 
 toplevel_seq_startne(after_dots_init):
   a=stm_dots_ell b=after_dots_init           { a::b }
@@ -3349,6 +3352,9 @@ plus_start:
       ::$2 }
 | fundecl plus_after_stm
     { Ast0_cocci.wrap(Ast0_cocci.OTHER($1))::$2 }
+| parsepragma
+    { let (prg,id,body) = $1 in
+    [Ast0_cocci.wrap(Ast0_cocci.OTHER(Ast0_cocci.wrap(Ast0_cocci.PragmaTop(prg,id,body))))] }
 | decl_statement_expr plus_after_stm
     { (List.map (function x -> Ast0_cocci.wrap(Ast0_cocci.OTHER(x))) $1)@$2 }
 

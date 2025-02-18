@@ -1531,6 +1531,7 @@ let rec visit_toplevel ~just_add_in_env ~depth elem =
       | FinalDef _
       | Namespace _
       | PragmaTop _
+      | Pragma _
       | TemplateDefinition _
           ->
           k elem

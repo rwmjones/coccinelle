@@ -122,6 +122,7 @@ let rec right_statement s =
   | Ast0.PragmaStmt(prg,id,body,stm) ->
       call_right right_statement stm s
 	(function stm -> Ast0.PragmaStmt(prg,id,body,stm))
+  | Ast0.PragmaTop(prg,id,body) -> None (* not sure *)
   | Ast0.MetaStmt(name,cstr,pure) ->
       call_right right_mcode name s
 	(function name -> Ast0.MetaStmt(name,cstr,pure))

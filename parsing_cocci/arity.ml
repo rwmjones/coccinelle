@@ -1186,6 +1186,12 @@ and statement tgt stm =
       let body = pragmainfo arity body in
       let stm = statement arity stm in
       make_rule_elem stm tgt arity (Ast0.PragmaStmt(prg,id,body,stm))
+  | Ast0.PragmaTop(prg,id,body) ->
+      let arity = all_same true tgt (mcode2line prg) [mcode2arity prg] in
+      let prg = mcode prg in
+      let id = ident false arity id in
+      let body = pragmainfo arity body in
+      make_rule_elem stm tgt arity (Ast0.PragmaTop(prg,id,body))
   | Ast0.MetaStmt(name,cstr,pure) ->
       let arity = stm_same (mcode2line name) [mcode2arity name] in
       let name = mcode name in

@@ -1478,6 +1478,11 @@ let rec statement s =
 	let body = pragmainfo body in
 	let stm = statement stm in
 	mkres s (Ast0.PragmaStmt(prg,id,body,stm)) (promote_mcode prg) stm
+    | Ast0.PragmaTop(prg,id,body) ->
+	let prg = normal_mcode prg in
+	let id = ident id in
+	let body = pragmainfo body in
+	mkres s (Ast0.PragmaTop(prg,id,body)) (promote_mcode prg) body
     | Ast0.MetaStmt(name,a,b) ->
 	let name = normal_mcode name in
 	let ln = promote_mcode name in

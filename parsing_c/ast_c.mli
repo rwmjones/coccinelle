@@ -362,6 +362,7 @@ and toplevel =
   | Definition of definition
   | CppTop of cpp_directive
   | PragmaTop of (name * info) wrap * toplevel
+  | Pragma of (name * info) wrap
   | IfdefTop of ifdef_directive
   | MacroTop of string * argument wrap2 list * il
   | EmptyDef of il

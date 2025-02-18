@@ -5,7 +5,7 @@
  *)
 
 (* create an index for each constructor *)
-(* current max is 203, also unused: {163,164}
+(* current max is 203, also unused: {164}
 *)
 
 (* doesn't really work - requires that identical terms with no token
@@ -208,6 +208,7 @@ let statement s =
   | Ast0.ReturnExpr(ret,exp,sem) -> [78]
   | Ast0.Exec(exec,lang,code,sem) -> [170]
   | Ast0.PragmaStmt(_,_,_,_) -> [9]
+  | Ast0.PragmaTop(_,_,_) -> [163]
   | Ast0.MetaStmt(name,_,_) -> [79]
   | Ast0.MetaStmtList(name,_,_,_) -> [80]
   | Ast0.Disj(_,statement_dots_list,_,_) -> [81]

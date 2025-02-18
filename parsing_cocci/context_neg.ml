@@ -1073,6 +1073,8 @@ let equal_statement s1 s2 =
       equal_mcode sem1 sem2
   | (Ast0.PragmaStmt(prg1,id1,body1,stm1),Ast0.PragmaStmt(prg2,id2,body2,stm2)) ->
       equal_mcode prg1 prg2
+  | (Ast0.PragmaTop(prg1,id1,body1),Ast0.PragmaTop(prg2,id2,body2)) ->
+      equal_mcode prg1 prg2
   | (Ast0.MetaStmt(name1,_,_),Ast0.MetaStmt(name2,_,_))
   | (Ast0.MetaStmtList(name1,_,_,_),Ast0.MetaStmtList(name2,_,_,_)) ->
       equal_mcode name1 name2
