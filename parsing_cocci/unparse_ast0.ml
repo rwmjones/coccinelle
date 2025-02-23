@@ -548,7 +548,7 @@ and field d =
       | Ast0.CppField(di) -> directive di
       | Ast0.PragmaField(prg,id,body,fld) ->
 	  mcode print_string prg; print_string " "; ident id;
-	  print_string " "; pragmainfo body; field fld
+	  print_string " "; pragmainfo body; force_newline(); field fld
       | Ast0.DisjField(_,fields,_,_) ->
 	  do_disj fields field "|"
       | Ast0.ConjField(_,fields,_,_) ->
@@ -772,7 +772,8 @@ and statement arity s =
 	  mcode print_string sem
       | Ast0.PragmaStmt(prg,id,body,stm) ->
 	  mcode print_string prg; print_string " "; ident id;
-	  print_string " "; pragmainfo body; statement arity stm
+	  print_string " "; pragmainfo body; force_newline();
+	  statement arity stm
       | Ast0.PragmaTop(prg,id,body) ->
 	  mcode print_string prg; print_string " "; ident id;
 	  print_string " "; pragmainfo body
