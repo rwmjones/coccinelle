@@ -665,7 +665,7 @@ let get_one_elem ~pass tr =
       Common.profile_code_exclusif "YACC" (fun () ->
 	Left (Parser_c.celem (lexer_function ~pass tr) lexbuf_fake)
       )
-    with e -> Printf.eprintf "hit an exception\n%!";
+    with e ->
       LP.restore_typedef_state();
 
       (* must keep here, before the code that adjusts the tr fields *)
