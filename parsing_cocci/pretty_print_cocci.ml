@@ -720,7 +720,7 @@ and field arity d =
   | Ast.CppField(di) -> directive di
   | Ast.PragmaField(prg,id,body,fld) ->
       mcode print_string prg; print_string " "; ident id; print_string " ";
-      pragmainfo body; annotated_field arity fld
+      pragmainfo body; force_newline(); annotated_field arity fld
   | Ast.AccSpec(decl,dd) -> mcode print_string decl; mcode print_string dd
 
 and annotated_field arity d =
@@ -1018,7 +1018,7 @@ and statement arity s =
       List.iter (function x -> case_line arity x; force_newline()) cases;
       rule_elem arity rb
   | Ast.PragmaStmt(header,stm) ->
-      rule_elem arity header; statement arity stm
+      rule_elem arity header; force_newline(); statement arity stm
   | Ast.Atomic(re) -> rule_elem arity re
   | Ast.FunDecl(header,lbrace,body,rbrace,(_,_,_,aft)) ->
       rule_elem arity header; rule_elem arity lbrace;
