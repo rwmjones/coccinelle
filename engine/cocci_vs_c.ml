@@ -3484,44 +3484,42 @@ and initialiser_comma (x,xcomma) (y, commay) =
   | _ -> raise (Impossible 38) (* unsplit_iicomma wrong *)
 
 and pragmainfo (prga,ida,pragmainfoa) ((idb, rest_iidb), ii) =
-  let (prgb, ieol) = tuple_of_list2 ii in
-  ident_cpp DontKnow ida idb >>= (fun ida idb ->
-  tokenf prga prgb >>= (fun prga prgb ->
-    let wp x = A.rewrap pragmainfoa x  in
-    (match A.unwrap pragmainfoa with
-      A.PragmaString(sa) ->
-	if A.unwrap_mcode sa = B.str_of_info rest_iidb
-	then
-	  tokenf sa rest_iidb >>= (fun sa rest_iidb ->
+  match ii with
+    [] -> failwith "tokens missing"
+  | prgb::ieolopt ->
+      ident_cpp DontKnow ida idb >>= (fun ida idb ->
+      tokenf prga prgb >>= (fun prga prgb ->
+      let wp x = A.rewrap pragmainfoa x  in
+      (match A.unwrap pragmainfoa with
+	A.PragmaString(sa) ->
+	  if A.unwrap_mcode sa = B.str_of_info rest_iidb
+	  then
+	    tokenf sa rest_iidb >>= (fun sa rest_iidb ->
+	      return(
+	      A.PragmaString(sa) +> wp,
+	      rest_iidb))
+	  else fail
+      | A.PragmaDots(mcode) ->
+	  tokenf mcode rest_iidb >>= (fun mcode rest_iidb ->
 	    return(
-	    A.PragmaString(sa) +> wp,
-	    rest_iidb
-	    ))
-	else fail
-    | A.PragmaDots(mcode) ->
-	tokenf mcode rest_iidb >>= (fun mcode rest_iidb ->
-	  return(
-	  A.PragmaDots(mcode) +> wp,
-	  rest_iidb
-	  ))
-    | A.MetaPragmaInfo(mv, c, keep, inherited) ->
-	let mv' = B.MetaPragmaInfoVal rest_iidb in
-	let check_constraints cstr mida idb =
-	  X.check_constraints (A.unwrap_mcode mida) idb cstr in
-	check_constraints c mv mv'
-	  (fun () ->
-	    let max_min _ = [rest_iidb] in
-	    X.envf keep inherited (mv,mv',max_min)
-	      (fun () -> X.distrf_pragma_info mv rest_iidb >>=
-		(fun mv rest_iidb ->
-		  return (A.MetaPragmaInfo(mv,c,keep,inherited) +> A.rewrap pragmainfoa,
-			  rest_iidb))))
-	  ) >>= (fun pragmainfoa rest_iidb ->
-            return (
-	    (prga,ida,pragmainfoa),
-	    ((idb, rest_iidb), [prgb;ieol])
-	    ))
-      ))
+	    A.PragmaDots(mcode) +> wp,
+	    rest_iidb))
+      | A.MetaPragmaInfo(mv, c, keep, inherited) ->
+	  let mv' = B.MetaPragmaInfoVal rest_iidb in
+	  let check_constraints cstr mida idb =
+	    X.check_constraints (A.unwrap_mcode mida) idb cstr in
+	  check_constraints c mv mv'
+	    (fun () ->
+	      let max_min _ = [rest_iidb] in
+	      X.envf keep inherited (mv,mv',max_min)
+		(fun () -> X.distrf_pragma_info mv rest_iidb >>=
+		  (fun mv rest_iidb ->
+		    return (A.MetaPragmaInfo(mv,c,keep,inherited) +> A.rewrap pragmainfoa,
+			    rest_iidb))))
+	    ) >>= (fun pragmainfoa rest_iidb ->
+              return (
+	      (prga,ida,pragmainfoa),
+	      ((idb, rest_iidb), (prgb::ieolopt))))))
     
 (* ------------------------------------------------------------------------- *)
 and (struct_fields: (A.annotated_field list, B.field list) matcher) =
