@@ -450,7 +450,7 @@ let rec define_line_1 acc = function
       | TPrePragma(_,_,_,_,_,ii) ->
           (* need final ii for PrePragma, to match end of line *)
           let line = Ast_c.line_of_info ii in
-          define_line_2 (token::acc) line ii tokens
+          pragma_line_2 (token::acc) line ii tokens
       | TCppEscapedNewline ii ->
         pr2 ("SUSPICIOUS: a \\ character appears outside of a #define at");
         pr2 (Ast_c.strloc_of_info ii);
@@ -476,6 +476,39 @@ and define_line_2 acc line lastinfo = function
       | _ ->
           define_line_2
             (token::acc) (end_line_of_tok line' token) info tokens)
+
+and pragma_line_2 acc line lastinfo = function
+  | [] ->
+      (* should not happened, should meet EOF before *)
+      pr2 "PB: WEIRD";
+      List.rev ((mark_end_define lastinfo)::acc)
+  | token::tokens ->
+      let line' = TH.line_of_tok token in
+      let info = TH.info_of_tok token in
+      (match token with
+      | EOF ii -> define_line_1 (token::(mark_end_define lastinfo)::acc) tokens
+      | TCppEscapedNewline ii ->
+          if (line' <> line) then pr2 "PB: WEIRD: not same line number";
+          pragma_line_2 ((TCommentSpace ii)::acc) (line+1) info tokens
+      | _ ->
+          pragma_line_3 acc [] (end_line_of_tok line' token) info (token::tokens))
+
+and pragma_line_3 acc acc2 line lastinfo = function
+    [] ->
+      (* should not happened, should meet EOF before *)
+      pr2 "PB: WEIRD";
+      List.rev ((mark_end_define lastinfo)::acc)
+  | token::tokens ->
+      (match token with
+	EOF _ | TPrePragma _ ->
+	  define_line_1 (acc2@(mark_end_define lastinfo)::acc) (token::tokens)
+      | _ ->
+	  if TH.is_space token
+	  then pragma_line_3 acc (token::acc2) line lastinfo tokens
+	  else
+	    (* no EOL in this case, to eliminate parsing ambiguity - see PragmaTop
+	       in parser_c.mly *)
+	    define_line_1 (acc2@acc) (token::tokens))
 
 (* for a comment, the end line is not the same as line_of_tok *)
 and end_line_of_tok default = function

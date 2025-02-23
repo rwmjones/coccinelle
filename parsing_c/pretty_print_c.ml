@@ -482,9 +482,9 @@ and pp_string_format (e,ii) =
 
     | PragmaStmt(((name,rest), ii), stm), iis ->
         assert (iis = []);
-	let (ipragma,ieol) = Common.tuple_of_list2 ii in
+	let ipragma = Common.tuple_of_list1 ii in
 	pr_elem ipragma; pr_space();
-	pp_name name; pr_space(); pr_elem rest; pr_elem ieol;
+	pp_name name; pr_space(); pr_elem rest;
 	pp_statement stm
 
     | IfdefStmt1 (ifdefs, xs), [] ->
@@ -938,9 +938,9 @@ and pp_string_format (e,ii) =
     | CppDirectiveStruct cpp -> pp_directive cpp
 
     | PragmaStruct(((name,rest), ii), field) ->
-	let (ipragma,ieol) = Common.tuple_of_list2 ii in
+	let ipragma = Common.tuple_of_list1 ii in
 	pr_elem ipragma; pr_space();
-	pp_name name; pr_space(); pr_elem rest; pr_elem ieol;
+	pp_name name; pr_space(); pr_elem rest;
 	pp_field field
 
     | IfdefStruct ifdef -> pp_ifdef ifdef
@@ -1549,9 +1549,9 @@ and pp_init (init, iinit) =
     | CppTop directive -> pp_directive directive
 
     | PragmaTop(((name,rest), ii), top) ->
-	let (ipragma,ieol) = Common.tuple_of_list2 ii in
+	let ipragma = Common.tuple_of_list1 ii in
 	pr_elem ipragma; pr_space();
-	pp_name name; pr_space(); pr_elem rest; pr_elem ieol;
+	pp_name name; pr_space(); pr_elem rest;
 	pp_toplevel top
 
     | Pragma((name,rest), ii) ->
@@ -1721,9 +1721,9 @@ and pp_init (init, iinit) =
     | F.DefineInit ini -> pp_init ini
     | F.CppTop(di) -> pp_directive di
     | F.Pragma((name,rest), ii) ->
-	let (ipragma,ieol) = Common.tuple_of_list2 ii in
+	let ipragma = Common.tuple_of_list1 ii in
 	pr_elem ipragma; pr_space();
-	pp_name name; pr_space(); pr_elem rest; pr_elem ieol
+	pp_name name; pr_space(); pr_elem rest
     | F.TemplateHeader(params,ii) ->
 	let (itmp,ileft,iright) = Common.tuple_of_list3 ii in
 	pr_elem itmp; pr_elem ileft;
