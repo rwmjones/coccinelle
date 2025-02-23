@@ -482,9 +482,13 @@ and pp_string_format (e,ii) =
 
     | PragmaStmt(((name,rest), ii), stm), iis ->
         assert (iis = []);
-	let ipragma = Common.tuple_of_list1 ii in
+	let (ipragma,ieolopt) =
+	  match ii with
+	    [] -> failwith "1 or 2 elements expected"
+	  | ipragma::ieolopt -> (ipragma,ieolopt) in
 	pr_elem ipragma; pr_space();
 	pp_name name; pr_space(); pr_elem rest;
+	List.iter pr_elem ieolopt;
 	pp_statement stm
 
     | IfdefStmt1 (ifdefs, xs), [] ->
@@ -938,9 +942,13 @@ and pp_string_format (e,ii) =
     | CppDirectiveStruct cpp -> pp_directive cpp
 
     | PragmaStruct(((name,rest), ii), field) ->
-	let ipragma = Common.tuple_of_list1 ii in
+	let (ipragma,ieolopt) =
+	  match ii with
+	    [] -> failwith "1 or 2 elements expected"
+	  | ipragma::ieolopt -> (ipragma,ieolopt) in
 	pr_elem ipragma; pr_space();
 	pp_name name; pr_space(); pr_elem rest;
+	List.iter pr_elem ieolopt;
 	pp_field field
 
     | IfdefStruct ifdef -> pp_ifdef ifdef
