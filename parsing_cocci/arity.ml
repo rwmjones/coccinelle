@@ -1179,13 +1179,13 @@ and statement tgt stm =
       let code = dots (exec_code arity) code in
       let sem = mcode sem in
       make_rule_elem stm tgt arity (Ast0.Exec(exec,lang,code,sem))
-  | Ast0.PragmaStmt(prg,id,body,stm) ->
+  | Ast0.PragmaStmt(prg,id,body,s) ->
       let arity = all_same true tgt (mcode2line prg) [mcode2arity prg] in
       let prg = mcode prg in
       let id = ident false arity id in
       let body = pragmainfo arity body in
-      let stm = statement arity stm in
-      make_rule_elem stm tgt arity (Ast0.PragmaStmt(prg,id,body,stm))
+      let s = statement arity s in
+      make_rule_elem stm tgt arity (Ast0.PragmaStmt(prg,id,body,s))
   | Ast0.PragmaTop(prg,id,body) ->
       let arity = all_same true tgt (mcode2line prg) [mcode2arity prg] in
       let prg = mcode prg in
