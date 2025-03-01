@@ -3,4 +3,5 @@ int main () {
 #pragma omp TEST this line should be removed
 #pragma omp PTEST this line should be removed
 #pragma omp this line should stay
+return 0;
 }

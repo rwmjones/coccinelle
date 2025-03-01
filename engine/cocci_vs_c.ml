@@ -3486,7 +3486,7 @@ and initialiser_comma (x,xcomma) (y, commay) =
 and pragmainfo (prga,ida,pragmainfoa) ((idb, rest_iidb), ii) =
   match ii with
     [] -> failwith "tokens missing"
-  | prgb::ieolopt ->
+  | prgb::ieol ->
       ident_cpp DontKnow ida idb >>= (fun ida idb ->
       tokenf prga prgb >>= (fun prga prgb ->
       let wp x = A.rewrap pragmainfoa x  in
@@ -3519,7 +3519,7 @@ and pragmainfo (prga,ida,pragmainfoa) ((idb, rest_iidb), ii) =
 	    ) >>= (fun pragmainfoa rest_iidb ->
               return (
 	      (prga,ida,pragmainfoa),
-	      ((idb, rest_iidb), (prgb::ieolopt))))))
+	      ((idb, rest_iidb), prgb::ieol)))))
     
 (* ------------------------------------------------------------------------- *)
 and (struct_fields: (A.annotated_field list, B.field list) matcher) =
