@@ -337,6 +337,8 @@ let token2c (tok,_) add_clt =
   | PC.TTemplateEndTemplateEndTemplateEnd s -> "TTemplateEndTemplateEndTemplateEnd"
   | PC.TTemplateEndTemplateEnd s -> "TTemplateEndTemplateEnd"
   | PC.TTemplateEndSup s -> "TTemplateEndSup"
+  | PC.TAnIdent -> "IdentifierMarker"
+  | PC.TATypeName -> "TypeNameMarker"
 
 let print_tokens s tokens =
   Printf.printf "%s\n" s;
@@ -606,6 +608,8 @@ let get_clt (tok,_) =
   | PC.TArobArob -> failwith "No clt attached to token TArobArob"
   | PC.TArob -> failwith "No clt attached to token TArob"
   | PC.TAnalysis -> failwith "No clt attached to token TAnalysis"
+  | PC.TAnIdent -> failwith "No clt attached to token TAnalysis"
+  | PC.TATypeName -> failwith "No clt attached to token TAnalysis"
   | PC.EOF -> failwith "No clt attached to token EOF"
 
 let update_clt (tok,x) clt =
@@ -874,6 +878,8 @@ let update_clt (tok,x) clt =
   | PC.TArobArob -> assert false
   | PC.TArob -> assert false
   | PC.TAnalysis -> assert false
+  | PC.TAnIdent -> assert false
+  | PC.TATypeName -> assert false
   | PC.EOF -> assert false
 
 (* ----------------------------------------------------------------------- *)
@@ -947,6 +953,7 @@ let split_token ((tok,_) as t) =
   | PC.TConstant | PC.TExpression | PC.TIdExpression
   | PC.TDeclaration | PC.TField
   | PC.TStatement | PC.TPosition | PC.TComments | PC.TFormat | PC.TAnalysis
+  | PC.TAnIdent | PC.TATypeName
   | PC.TPosAny | PC.TInitialiser | PC.TSymbol
   | PC.TFunction | PC.TTypedef | PC.TDeclarer | PC.TIterator | PC.TName
   | PC.TAttribute
@@ -2116,7 +2123,7 @@ let type_or_ident toks =
   let tempend = function (PC.TTemplateEnd _,_) -> true | _ -> false in
   let star = function
       (PC.TMul _,_) | (PC.Tconst _,_) | (PC.Tvolatile _,_)
-    | (PC.TAttr _,_) | (PC.TCroCro _,_) -> true
+    | (PC.TAttr_ _,_) | (PC.TOCroCro _,_) -> true
     | _ -> false in
   let opar = function (PC.TOPar _,_) -> true | _ -> false in
   let dummy_info = ("",(-1,-1),(-1,-1)) in
