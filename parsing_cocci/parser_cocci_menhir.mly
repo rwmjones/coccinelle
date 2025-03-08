@@ -3073,7 +3073,7 @@ ident: pure_ident
          { let (nm,constraints,seed,pure,clt) = $1 in
          Ast0_cocci.wrap(Ast0_cocci.MetaId(Parse_aux.clt2mcode nm clt,constraints,seed,pure)) }
 
-fullident:
+fullident: ***
        pure_ident
          { Ast0_cocci.wrap(Ast0_cocci.Id(Parse_aux.id2mcode $1)) }
      | fullident TColonColon type_ident
