@@ -101,7 +101,7 @@ PREFIX_spgen := tools/spgen/source/
 CORE_LIBS := unix str ocamlcommon \
 	$(STDCOMPATDIR)/stdcompat \
 	$(patsubst %,bytes,$(BYTESDIR)) \
-	$(patsubst %,pcre,$(filter %/pcre.cma,$(LNKLIBS)))
+	$(patsubst %,pcre2,$(filter %/pcre2.cma,$(LNKLIBS)))
 
 ifeq ($(OCAMLATLEAST50),no)
 CORE_LIBS += bigarray
@@ -121,7 +121,7 @@ LIBRARIES_spatch := $(LIBRARIES)
 
 LIBRARIES_spgen := $(CORE_LIBRARIES)
 
-CORE_BUNDLES=stdcompat menhirLib pcre
+CORE_BUNDLES=stdcompat menhirLib pcre2
 
 ALL_BUNDLES=$(CORE_BUNDLES) parmap pyml
 
@@ -214,7 +214,7 @@ MENHIR_LIB := \
 	$(addsuffix /menhirLib$(LIBSUFFIX),$(filter %/menhirLib,$(MAKELIBS)))
 PARMAP_LIB := $(addsuffix /parmap$(LIBSUFFIX),$(filter %/parmap,$(MAKELIBS)))
 PYML_LIB := $(addsuffix /pyml$(LIBSUFFIX),$(filter %/pyml,$(MAKELIBS)))
-PCRE_LIB := $(addsuffix /pcre$(LIBSUFFIX),$(filter %/pcre,$(MAKELIBS)))
+PCRE_LIB := $(addsuffix /pcre2$(LIBSUFFIX),$(filter %/pcre2,$(MAKELIBS)))
 STDCOMPAT_LIB := $(STDCOMPATDIR)/stdcompat$(LIBSUFFIX)
 
 STDCOMPAT_USERS := parsing_c/type_annoter_c cocci parsing_cocci/check_meta \
@@ -319,8 +319,8 @@ install-spatch : spatch$(TOOLS_SUFFIX)
 		$(INSTALL_PROGRAM) bundles/pyml/dllpyml_stubs.so \
 			$(DESTDIR)$(LIBDIR); \
 	fi
-	if test -f bundles/pcre/dllpcre_stubs.so; then \
-		$(INSTALL_PROGRAM) bundles/pcre/dllpcre_stubs.so \
+	if test -f bundles/pcre2/dllpcre_stubs.so; then \
+		$(INSTALL_PROGRAM) bundles/pcre2/dllpcre_stubs.so \
 			$(DESTDIR)$(LIBDIR); \
 	fi
 	$(INSTALL_PROGRAM) spatch$(TOOLS_SUFFIX) $(DESTDIR)$(BINDIR)/spatch
@@ -521,11 +521,10 @@ endif
 ifneq ($(PCRE_LIB),)
 ifeq ($(NATIVE),yes)
 $(PCRE_LIB): $(STDCOMPAT_LIB)
-	$(MAKE) -C bundles/pcre all
-	$(MAKE) -C bundles/pcre all.opt
+	$(MAKE) -C bundles/pcre2 all
 else
 $(PCRE_LIB): $(STDCOMPAT_LIB)
-	$(MAKE) -C bundles/pcre all
+	$(MAKE) -C bundles/pcre2 all
 endif
 endif
 
