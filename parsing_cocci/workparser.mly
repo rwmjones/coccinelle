@@ -570,10 +570,7 @@ decl_var:
     t=ctype pv=TPtVirg {()}
   | TMetaDecl {()}
   | f=funproto {()}
-  | al=ioption(alignas) s=ioption(storage) t=ctype d=comma_list_attr(direct_declarator(type_ident)) pv=TPtVirg {()}
-  | al=ioption(alignas) s=ioption(storage) t=ctype d=direct_declarator(type_ident) endattrs=attr_list q=TEq e=initialize pv=TPtVirg {()}
-  | s=ioption(storage) prear=attr_list d=decl_ident o=TOPar e=eexpr_list_option c=TCPar ar=attr_list p=TPtVirg {()}
-  | s=ioption(storage) prear=attr_list d=decl_ident o=TOPar e=eexpr_list_option c=TCPar ar=attr_list q=TEq i=initialize p=TPtVirg {()}
+  | one_decl_noender pv=TPtVirg {()}
   | s=Ttypedef t=typedef_ctype d=comma_list(direct_declarator(typedef_ident)) pv=TPtVirg {()}
 
 no_decl_var(ender):
