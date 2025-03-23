@@ -567,11 +567,9 @@ decl: t=ctype d=direct_declarator(type_ident) endar=attr_list {()}
     | TMeta {()}
 
 decl_var:
-    t=ctype pv=TPtVirg {()}
-  | TMetaDecl {()}
   | f=funproto {()}
-  | one_decl_noender pv=TPtVirg {()}
   | s=Ttypedef t=typedef_ctype d=comma_list(direct_declarator(typedef_ident)) pv=TPtVirg {()}
+  | no_decl_var(TPtVirg) {()}
 
 no_decl_var(ender):
     t=ctype pv=ender {()}
