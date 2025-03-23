@@ -569,20 +569,11 @@ decl: t=ctype d=direct_declarator(type_ident) endar=attr_list {()}
 decl_var:
     t=ctype pv=TPtVirg {()}
   | TMetaDecl {()}
-  | al=ioption(alignas) s=ioption(storage) t=ctype
-      d=comma_list_attr(direct_declarator(type_ident)) pv=TPtVirg {()}
   | f=funproto {()}
-  | al=ioption(alignas) s=ioption(storage) t=ctype d=direct_declarator(type_ident)
-      endattrs=attr_list q=TEq e=initialize pv=TPtVirg {()}
-  /* type is a typedef name */
-  | al=ioption(alignas) s=ioption(storage) cv=const_vol TATypeName i=fullident
-      midattrs=const_vol_attr_list d=comma_list(d_ident) pv=TPtVirg {()}
-  | al=ioption(alignas) s=ioption(storage) cv=const_vol TATypeName i=fullident
-      midattrs=const_vol_attr_list d=d_ident endattrs=attr_list q=TEq e=initialize pv=TPtVirg {()}
-  | s=ioption(storage) prear=attr_list d=decl_ident
-      o=TOPar e=eexpr_list_option c=TCPar ar=attr_list p=TPtVirg {()}
-  | s=ioption(storage) prear=attr_list
-      d=decl_ident o=TOPar e=eexpr_list_option c=TCPar ar=attr_list q=TEq i=initialize p=TPtVirg {()}
+  | al=ioption(alignas) s=ioption(storage) t=ctype d=comma_list_attr(direct_declarator(type_ident)) pv=TPtVirg {()}
+  | al=ioption(alignas) s=ioption(storage) t=ctype d=direct_declarator(type_ident) endattrs=attr_list q=TEq e=initialize pv=TPtVirg {()}
+  | s=ioption(storage) prear=attr_list d=decl_ident o=TOPar e=eexpr_list_option c=TCPar ar=attr_list p=TPtVirg {()}
+  | s=ioption(storage) prear=attr_list d=decl_ident o=TOPar e=eexpr_list_option c=TCPar ar=attr_list q=TEq i=initialize p=TPtVirg {()}
   | s=Ttypedef t=typedef_ctype d=comma_list(direct_declarator(typedef_ident)) pv=TPtVirg {()}
 
 no_decl_var(ender):
@@ -597,18 +588,10 @@ one_decl_var(ender):
   | one_decl_noender ender {()}
 
 one_decl_noender:
-  | al=ioption(alignas) s=ioption(storage) t=ctype d=direct_declarator(type_ident)
-      endattrs=attr_list {()}
-  | al=ioption(alignas) s=ioption(storage) t=ctype d=direct_declarator(type_ident)
-      endattrs=attr_list q=TEq e=initialize {()}
-  /* type is a typedef name */
-  | al=ioption(alignas) s=ioption(storage) cv=const_vol TATypeName i=fullident midattrs=const_vol_attr_list
-      d=d_ident endattrs=attr_list {()}
-  | al=ioption(alignas) s=ioption(storage) cv=const_vol TATypeName i=fullident midattrs=const_vol_attr_list
-      d=d_ident a=attr_list q=TEq e=initialize {()}
+  | al=ioption(alignas) s=ioption(storage) t=ctype d=direct_declarator(type_ident) endattrs=attr_list {()}
+  | al=ioption(alignas) s=ioption(storage) t=ctype d=direct_declarator(type_ident) endattrs=attr_list q=TEq e=initialize {()}
   | s=ioption(storage) par=attr_list d=decl_ident o=TOPar e=eexpr_list_option c=TCPar ar=attr_list {()}
-  | s=ioption(storage) par=attr_list
-      d=decl_ident o=TOPar e=eexpr_list_option c=TCPar ar=attr_list q=TEq i=initialize {()}
+  | s=ioption(storage) par=attr_list d=decl_ident o=TOPar e=eexpr_list_option c=TCPar ar=attr_list q=TEq i=initialize {()}
 
 direct_declarator(ident_type):
     ident_type {()}
@@ -929,13 +912,18 @@ template_argorellipsis(arg):
 // -----------------------------------------------------------------------------------
 // IDENTIFIERS
 
-fullident:
-       pure_ident {()}
-     | fullident TColonColon type_ident {()}
-     | TColonColon type_ident {()}
-     | fullident TTemplateStart eexpr_list TTemplateEnd {()}
-     | wrapped_sym_ident {()}
-     | TMetaId {()}
+fullident: // new
+       ident fullident_rest {()}
+     | TColonColon ident fullident_rest {()}
+
+fullident_rest: // new
+       {()}
+     | TColonColon ident fullident_rest {()}
+     | TTemplateStart eexpr_list TTemplateEnd fullident_restcc {()}
+
+fullident_restcc: // new
+       {()}
+     | TColonColon ident fullident_rest {()}
 
 ident: pure_ident {()}
      | wrapped_sym_ident {()}
