@@ -608,8 +608,8 @@ let get_clt (tok,_) =
   | PC.TArobArob -> failwith "No clt attached to token TArobArob"
   | PC.TArob -> failwith "No clt attached to token TArob"
   | PC.TAnalysis -> failwith "No clt attached to token TAnalysis"
-  | PC.TAnIdent -> failwith "No clt attached to token TAnalysis"
-  | PC.TATypeName -> failwith "No clt attached to token TAnalysis"
+  | PC.TAnIdent -> failwith "No clt attached to token TTAnIdent"
+  | PC.TATypeName -> failwith "No clt attached to token TATypeName"
   | PC.EOF -> failwith "No clt attached to token EOF"
 
 let update_clt (tok,x) clt =
