@@ -2126,9 +2126,8 @@ let type_or_ident toks =
     | (PC.TAttr_ _,_) | (PC.TOCroCro _,_) -> true
     | _ -> false in
   let opar = function (PC.TOPar _,_) -> true | _ -> false in
-  let dummy_info = ("",(-1,-1),(-1,-1)) in
-  let mark_ident = (PC.TAnIdent,dummy_info) in
-  let mark_type = (PC.TATypeName,dummy_info) in
+  let mark_ident (_,info) = (PC.TAnIdent,info) in
+  let mark_type (_,info) = (PC.TATypeName,info) in
   Detect_template.type_or_ident idtok cctok tempstart tempend
     star opar mark_ident mark_type toks
 

@@ -7,6 +7,6 @@ val type_or_ident :
 	  ('a -> bool (* tempend *)) ->
 	    ('a -> bool (* star *)) ->
 	      ('a -> bool (* opar *)) ->
-		'a (* mark_ident *) ->
-		  'a (* mark_type *) ->
+		('a -> 'a) (* mark_ident + position info *) ->
+		  ('a -> 'a) (* mark_type + position info *) ->
 		    'a list -> 'a list

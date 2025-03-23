@@ -93,7 +93,7 @@ let type_or_ident idtok cctok tempstart tempend star opar mark_ident mark_type t
     | x::xs -> (* must be an idtok after a :: *)
 	start_ccident (x :: acc) xs
   and start_ccident acc = function
-      [] -> (acc, mark_ident, [])
+      [] -> failwith "not possible"
     | x::xs ->
 	if cctok x
 	then start_idident (x :: acc) xs
@@ -102,17 +102,18 @@ let type_or_ident idtok cctok tempstart tempend star opar mark_ident mark_type t
 	  let (revtem,rest) = search_template 1 x [] xs in
 	  start_ccident (revtem @ acc) rest
 	else (* done *)
+	  let acc = x :: acc in
 	  (match xs with
-	    [] -> (* impossible? *) (acc, mark_ident, [])
+	    [] -> (* impossible? *) (acc, mark_ident x, [])
 	  | r::rs ->
 	      if opar r
-	      then (acc, mark_ident, xs)
+	      then (acc, mark_ident x, xs)
 	      else if idtok r
-	      then (acc, mark_type, xs)
+	      then (acc, mark_type x, xs)
 	      else if star r
-	      then (acc, mark_type, xs)
+	      then (acc, mark_type x, xs)
 	      else (* what if it is a comma? *)
-		(acc, mark_ident, xs))
+		(acc, mark_ident x, xs))
   and search_template n front acc = function
       [] -> (acc,[])
     | x::xs ->
