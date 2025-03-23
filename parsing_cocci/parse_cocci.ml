@@ -524,14 +524,14 @@ let get_clt (tok,_) =
   | PC.TOEllipsis(clt) | PC.TCEllipsis(clt)
   | PC.TPOEllipsis(clt) | PC.TPCEllipsis(clt) | PC.TFunProto(clt)
   | PC.TFunDecl(clt) | PC.TDirective(_,clt) | PC.TAttr_(clt)
-  | PC.TLineEnd(clt) -> clt
-  | PC.TVAEllipsis(clt) -> clt
-  | PC.Ttemplate(clt) -> clt
-  | PC.TTemplateStart(clt) -> clt
-  | PC.TTemplateEnd(clt) -> clt
-  | PC.TTemplateEndTemplateEndTemplateEnd(clt) -> clt
-  | PC.TTemplateEndTemplateEnd(clt) -> clt
-  | PC.TTemplateEndSup(clt) -> clt
+  | PC.TLineEnd(clt)
+  | PC.TVAEllipsis(clt)
+  | PC.Ttemplate(clt)
+  | PC.TTemplateStart(clt)
+  | PC.TTemplateEnd(clt)
+  | PC.TTemplateEndTemplateEndTemplateEnd(clt)
+  | PC.TTemplateEndTemplateEnd(clt)
+  | PC.TTemplateEndSup(clt) -> Some clt
 
   | PC.Tlist -> failwith "No clt attached to token Tlist"
   | PC.TWords -> failwith "No clt attached to token TWords"
@@ -608,8 +608,8 @@ let get_clt (tok,_) =
   | PC.TArobArob -> failwith "No clt attached to token TArobArob"
   | PC.TArob -> failwith "No clt attached to token TArob"
   | PC.TAnalysis -> failwith "No clt attached to token TAnalysis"
-  | PC.TAnIdent -> failwith "No clt attached to token TTAnIdent"
-  | PC.TATypeName -> failwith "No clt attached to token TATypeName"
+  | PC.TAnIdent -> None
+  | PC.TATypeName -> None
   | PC.EOF -> failwith "No clt attached to token EOF"
 
 let update_clt (tok,x) clt =
@@ -1129,11 +1129,15 @@ let find_function_names l =
     | PC.TMid0 _ | PC.TAnd0 _ | PC.TStrict _ | PC.TAny _
     | PC.TWhen _ | PC.TWhenTrue _ | PC.TWhenFalse _ -> false
     | _ ->
-	let (d,_,_,_,_,_,_,_,_,_) = get_clt tok in
-	List.mem d [D.CONTEXT;D.OPT] in
+	(match get_clt tok with
+	  None -> false
+	| Some (d,_,_,_,_,_,_,_,_,_) ->
+	    List.mem d [D.CONTEXT;D.OPT]) in
   let is_pls tok =
-    let (d,_,_,_,_,_,_,_,_,_) = get_clt tok in
-    List.mem d [D.PLUS;D.PLUSPLUS] in
+    match get_clt tok with
+      None -> false
+    | Some (d,_,_,_,_,_,_,_,_,_) ->
+	List.mem d [D.PLUS;D.PLUSPLUS] in
   let rec balanced_name level = function
       [] -> raise Irrelevant
     | (PC.TCPar0(_),_)::rest ->
@@ -1226,9 +1230,9 @@ let find_function_names l =
     | (PC.TIdent(_),_)::_ -> false
     | _ -> true in
   let decl_or_proto clt info bef aft =
-    match aft with
-      (PC.TOBrace _,_)::_ -> (((PC.TFunDecl(clt),info) :: bef), aft)
-    | (PC.TPtVirg(_,_),_)::_ -> (((PC.TFunProto(clt),info) :: bef), aft)
+    match (aft,clt) with
+      ((PC.TOBrace _,_)::_,Some clt) -> (((PC.TFunDecl(clt),info) :: bef), aft)
+    | ((PC.TPtVirg(_,_),_)::_,Some clt) -> (((PC.TFunProto(clt),info) :: bef), aft)
     | _ -> raise Irrelevant in
   let rec loop acc depth = function
       [] -> []
@@ -1567,13 +1571,15 @@ let rec translate_when_true_false = function
 (* In a nest, if the nest is -, all of the nested code must also be -. *)
 let check_nests tokens =
   let is_minus t =
-    let (line_type,a,b,c,d,e,f,g,h,i) = get_clt t in
-    List.mem line_type [D.MINUS;D.OPTMINUS] in
+    match get_clt t with
+      None -> failwith "not possible <+... expected"
+    | Some(line_type,a,b,c,d,e,f,g,h,i) ->
+	List.mem line_type [D.MINUS;D.OPTMINUS] in
   let check_minus t =
     match fst t with
       PC.TOPar0(_,clt) | PC.TMid0(_,clt) | PC.TCPar0(_,clt) -> t
     | _ ->
-	let clt = try Some(get_clt t) with Failure _ -> None in
+	let clt = try get_clt t with Failure _ -> None in
 	match clt with
 	  Some (line_type,l,ll,c,d,e,f,g,h,i) ->
 	    (match line_type with
@@ -1716,10 +1722,17 @@ let rec process_pragmas (bef : 'a option) (skips : 'a list) = function
       (* This is a ..., in an argument list, field initializer list etc,
 	 which might go away, so nothing should be attached to the , *)
       process_pragmas bef (b::a::skips) xs
+  | ((PC.TAnIdent,_) as a)::xs
+  | ((PC.TATypeName,_) as a)::xs ->
+      process_pragmas bef (a::skips) xs
   | ((PC.TDirective(s,i),_)::_) as l ->
       let (pragmas,rest) = collect_all_pragmas [] l in
       let (pass,rest0) = collect_pass rest in
       let (_,_,prag_lline,_,_,_,_,_,_,_) = i in
+      let get_clt x =
+	match get_clt x with
+	  Some x -> x
+	| None -> failwith "position information expected" in
       let (next,rest) =
 	match rest0 with [] -> (None,[]) | next::rest -> (Some next,rest) in
       (match (bef,plus_attach true bef,next,plus_attach true next) with
@@ -1778,8 +1791,11 @@ let process_whitespaces tok =
         pw fn ((PC.TWhitespace(s),b) :: xs)
     | (PC.TWhitespace(s),_)::((tok,_) as aft)::xs ->
        (try
-          let (a, b, c, d, e, f, g, h, i, _) = get_clt aft in
-          let aft = update_clt aft (a, b, c, d, e, f, g, h, i, s) in
+          let aft =
+	    match get_clt aft with
+	      None -> aft
+	    | Some (a, b, c, d, e, f, g, h, i, _) ->
+		update_clt aft (a, b, c, d, e, f, g, h, i, s) in
           pw (fun lst -> fn (aft :: lst)) xs
         with NoClt(a) -> failwith ("process_whitespaces: "^a))
     | x::xs -> pw (fun lst -> fn (x :: lst)) xs in
@@ -1811,11 +1827,13 @@ let minus_to_nothing l =
      code, depending on whether <... is a statement or expression *)
   let is_minus tok =
     try
-      let (d,_,_,_,_,_,_,_,_,_) = get_clt tok in
-      (match d with
-	D.MINUS | D.OPTMINUS -> true
-      | D.PLUS | D.PLUSPLUS -> false
-      | D.CONTEXT | D.OPT -> false)
+      (match get_clt tok with
+	None -> true
+      | Some(d,_,_,_,_,_,_,_,_,_) ->
+	  (match d with
+	    D.MINUS | D.OPTMINUS -> true
+	  | D.PLUS | D.PLUSPLUS -> false
+	  | D.CONTEXT | D.OPT -> false))
     with _ -> false in
   let rec minus_loop = function
       [] -> []
@@ -1963,9 +1981,10 @@ let parse_one str parsefn file toks =
   | e -> raise e
 
 let is_space str1 (tleft,_) (tright,_) =
-  let (_,lline,_,_,_,lcol,_,_,_,_) = get_clt tleft in
-  let (_,rline,_,_,_,rcol,_,_,_,_) = get_clt tright in
-  lline = rline && lcol + String.length str1 + 1 = rcol
+  match (get_clt tleft,get_clt tright) with
+    (Some(_,lline,_,_,_,lcol,_,_,_,_),Some(_,rline,_,_,_,rcol,_,_,_,_)) ->
+      lline = rline && lcol + String.length str1 + 1 = rcol
+  | _ -> false
 
 let do_convert_templates_cocci toks =
   let tokens2 =
@@ -2117,7 +2136,10 @@ let convert_templates_cocci toks =
   else do_convert_templates_cocci toks
 
 let type_or_ident toks =
-  let idtok = function (PC.TIdent _,_) -> true | _ -> false in
+  let idtok =
+    function
+	(PC.TIdent _,_) | (PC.TMetaId _,_) | (PC.TSymId _,_)  -> true
+      | _ -> false in
   let cctok = function (PC.TColonColon _,_) -> true | _ -> false in
   let tempstart = function (PC.TTemplateStart _,_) -> true | _ -> false in
   let tempend = function (PC.TTemplateEnd _,_) -> true | _ -> false in
@@ -2133,16 +2155,16 @@ let type_or_ident toks =
 
 let prepare_tokens plus tokens =
   convert_templates_cocci
-    (find_top_init
-      (translate_when_true_false (* after insert_line_end *)
-         (insert_line_end (* TODO: take this as example *)
-            (detect_types false
-               (find_function_names
-                  (detect_attr_with_arguments
-                    (detect_attr
-		       (type_or_ident
-			  (check_nests
-                             (check_parentheses plus tokens))))))))))
+    (type_or_ident
+       (find_top_init
+	  (translate_when_true_false (* after insert_line_end *)
+             (insert_line_end (* TODO: take this as example *)
+		(detect_types false
+		   (find_function_names
+                      (detect_attr_with_arguments
+			 (detect_attr
+			    (check_nests
+                               (check_parentheses plus tokens))))))))))
 
 let prepare_mv_tokens tokens =
   detect_types false (detect_attr tokens)
@@ -2156,9 +2178,11 @@ let unminus (d,x1,x2,x3,x4,x5,x6,x7,x8,x9) = (* for hidden variables *)
   | D.CONTEXT | D.OPT -> (D.CONTEXT,x1,x2,x3,x4,x5,x6,x7,x8,x9)
 
 let process_minus_positions x name clt meta =
-  let (arity,ln,lln,llne,offset,col,strbef,straft,pos,ws) = get_clt x in
-  let name = Parse_aux.clt2mcode name (unminus clt) in
-  update_clt x (arity,ln,lln,llne,offset,col,strbef,straft,meta name::pos,ws)
+  match get_clt x with
+    Some (arity,ln,lln,llne,offset,col,strbef,straft,pos,ws) ->
+      let name = Parse_aux.clt2mcode name (unminus clt) in
+      update_clt x (arity,ln,lln,llne,offset,col,strbef,straft,meta name::pos,ws)
+  | None -> x
 
 (* first attach positions, then the others, so that positions can refer to
 the larger term represented by the preceding metavariable *)
@@ -2641,19 +2665,19 @@ let parse file =
             let (minus_tokens, _) = split_token_stream tokens in
             let (_, plus_tokens) =
 	      split_token_stream (minus_to_nothing tokens) in
-            (*
+            (**)
 	       print_tokens "minus tokens" minus_tokens;
 	       print_tokens "plus tokens" plus_tokens;
-            *)
+            (**)
 	    let minus_tokens = consume_minus_positions minus_tokens in
 	    let plus_tokens = consume_plus_positions plus_tokens in
 	    let minus_tokens = prepare_tokens false minus_tokens in
 	    let plus_tokens = prepare_tokens true plus_tokens in
 
-	    (*
+	    (**)
 	       print_tokens "minus tokens" minus_tokens;
 	       print_tokens "plus tokens" plus_tokens;
-	    *)
+	    (**)
 
             let plus_tokens =
 	      process_pragmas None []

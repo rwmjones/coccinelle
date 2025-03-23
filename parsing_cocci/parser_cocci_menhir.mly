@@ -1300,10 +1300,10 @@ struct_decl_one:
 	       (d,Parse_aux.clt2mcode "(" o,e,
 		Parse_aux.clt2mcode ")" c,ar,Parse_aux.clt2mcode ";" (snd p))) }
     | directive { Ast0_cocci.wrap(Ast0_cocci.CppField $1) }
-    | t=ctype_only_signable d=direct_decl_option(type_ident) bf=struct_bitfield? pv=TPtVirg
+    | t=ctype_only_signable d=direct_decl_option(disj_fullident) bf=struct_bitfield? pv=TPtVirg
 	 { let (id,fn,endar) = d in
 	 Ast0_cocci.wrap(Ast0_cocci.Field(fn t,id,bf,endar,Parse_aux.clt2mcode ";" (snd pv))) }
-    | t=ctype_only_non_signable d=direct_decl_option(type_ident) pv=TPtVirg
+    | t=ctype_only_non_signable d=direct_decl_option(disj_fullident) pv=TPtVirg
 	 { let (id,fn,endar) = d in
 	 Ast0_cocci.wrap(Ast0_cocci.Field(fn t,id,None,endar,Parse_aux.clt2mcode ";" (snd pv))) }
     | fas=TPrivate dd=TDotDot
@@ -1313,7 +1313,7 @@ struct_decl_one:
     | fas=TPublic dd=TDotDot
          { Ast0_cocci.wrap(Ast0_cocci.AccSpec(Parse_aux.clt2mcode "public" fas, Parse_aux.clt2mcode ":" (snd dd))) }
     | cv=const_vol_attr_list TAnIdent tid=fullident
-      d=direct_decl_option(type_ident)
+      d=direct_decl_option(disj_fullident)
 	 bf=struct_bitfield?
 	 pv=TPtVirg
 	 { let (id,fn,endar) = d in
@@ -1690,7 +1690,7 @@ reverse_separated_nonempty_llist(separator, X):
 
 funproto:
   s=ioption(storage) i=ioption(Tinline) t=ctype
-  TFunProto id=fn_ident
+  TFunProto TAnIdent id=fn_ident
   lp=TOPar arglist=arg_list(name_opt_decl) rp=TCPar pt=TPtVirg
       { let s = match s with None -> [] | Some s -> [Ast0_cocci.FStorage s] in
         let i =
@@ -1706,7 +1706,7 @@ funproto:
 	      Parse_aux.clt2mcode ")" rp,
 	      Parse_aux.clt2mcode ";" (snd pt))) }
 | i=Tinline s=storage t=ctype
-  TFunProto id=fn_ident
+  TFunProto TAnIdent id=fn_ident
   lp=TOPar arglist=arg_list(name_opt_decl) rp=TCPar pt=TPtVirg
       { let s = [Ast0_cocci.FStorage s] in
         let i = [Ast0_cocci.FInline (Parse_aux.clt2mcode "inline" i)] in
@@ -1725,7 +1725,7 @@ fundecl:
 
 single_fundecl:
   f=fninfo
-  TFunDecl i=fn_ident lp=TOPar arglist=arg_list(decl) rp=TCPar endar=attr_list
+  TFunDecl TAnIdent i=fn_ident lp=TOPar arglist=arg_list(decl) rp=TCPar endar=attr_list
   lb=TOBrace b=fun_start rb=TCBrace
       { let (args,vararg) = arglist in
         Ast0_cocci.wrap(Ast0_cocci.FunDecl((Ast0_cocci.default_info(),Ast0_cocci.context_befaft()),
@@ -3032,7 +3032,8 @@ ident: pure_ident
 
 fullident:
        ident fullident_rest { $2 $1 }
-     | TColonColon ident fullident_rest {()}
+     | TColonColon ident fullident_rest
+	 { $3 (Ast0_cocci.wrap(Ast0_cocci.QualName (None, Parse_aux.clt2mcode "::" $1, $2))) }
 
 fullident_rest:
 	 { fun front -> front }
@@ -3042,8 +3043,8 @@ fullident_rest:
      | TTemplateStart eexpr_list TTemplateEnd fullident_restcc
 	 { fun front ->
 	   $4 (Ast0_cocci.wrap
-		 (Ast0.TempName(front,Parse_aux.clt2mcode "<" $2,$2,
-				Parse_aux.clt2mcode ">" $4))) }
+		 (Ast0.TempName(front,Parse_aux.clt2mcode "<" $1,$2,
+				Parse_aux.clt2mcode ">" $3))) }
 
 fullident_restcc:
        { fun front -> front }
@@ -3059,11 +3060,11 @@ mfullident: TMeta { tmeta_to_ident $1 }
       | fullident { $1 }
 
 disj_ident:
-       mident { $1 }
+       TAnIdent mident { $2 }
      | s = close_disj_ident(disj_ident) { s }
 
 disj_fullident:
-       mfullident { $1 }
+       TAnIdent mfullident { $2 }
      | s = close_disj_ident(disj_fullident) { s }
 
 // ident for cases where someone else handles exprs, disjs
@@ -3111,8 +3112,8 @@ iter_ident:
          Ast0_cocci.wrap(Ast0_cocci.MetaId(Parse_aux.clt2mcode nm clt,constraints,Ast_cocci.NoVal,pure)) }
 
 typedef_ident:
-       ident
-         { Ast0_cocci.wrap(Ast0_cocci.NamedType $1) }
+       TATypeName ident
+         { Ast0_cocci.wrap(Ast0_cocci.NamedType $2) }
      | TMeta { tmeta_to_type $1 }
      | TMetaType
          { let (nm,cstr,pure,clt) = $1 in
