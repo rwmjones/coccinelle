@@ -1140,6 +1140,9 @@ and field d =
       print_attribute_list attr;
       mcode print_string sem
   | Ast.CppField(di) -> directive di
+  | Ast.PragmaField(prg,id,body,fld) ->
+      mcode print_string prg; pr_space(); ident id; pr_space();
+      pragmainfo body; annotated_field fld
   | Ast.AccSpec(decl,dd) -> mcode print_string_box decl; mcode print_string_box dd
 
 and pragmainfo pi =
@@ -1162,9 +1165,6 @@ and directive di =
       mcode print_string inc; print_text " "; mcode inc_file s
   | Ast.MetaInclude(inc,s) ->
       mcode print_string inc; print_text " "; expression s
-  | Ast.Pragma(prg,id,body) ->
-      mcode print_string prg; pr_space(); ident id; pr_space();
-      pragmainfo body
   | Ast.UsingNamespace(usng,nmspc,name,sem) ->
       mcode print_string usng; pr_space();
       mcode print_string nmspc; pr_space();
@@ -1443,6 +1443,10 @@ and rule_elem arity re =
   | Ast.TopId(id) -> pr_arity arity; ident id
   | Ast.TopInit(init) -> initialiser false init
   | Ast.CppTop(di) -> directive di
+  | Ast.Pragma(prg,id,body) ->
+      pr_arity arity;
+      mcode print_string prg; pr_space(); ident id; pr_space();
+      pragmainfo body
   | Ast.Undef(def,id) ->
       mcode print_string def; pr_space(); ident id
   | Ast.DefineHeader(def,id,params) ->
@@ -1587,6 +1591,10 @@ let rec statement arity s =
       dots force_newline (statement arity) decls;
       List.iter (function x -> case_line arity x; force_newline()) cases;
       rule_elem arity rb
+
+  | Ast.PragmaStmt(header,stmt) ->
+      rule_elem arity header;
+      statement arity stmt
 
   | Ast.Atomic(re) -> rule_elem arity re
 

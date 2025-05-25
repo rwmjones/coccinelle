@@ -404,6 +404,10 @@ and field context old_metas table minus d =
       List.iter (attribute old_metas table minus) attr
   | Ast0.CppField(di) ->
       directive old_metas table minus di
+  | Ast0.PragmaField(prg,id,body,fld) ->
+      ident GLOBAL old_metas table minus id;
+      pragmainfo old_metas table minus body;
+      field ID old_metas table minus fld
   | Ast0.DisjField(_,decls,_,_)
   | Ast0.ConjField(_,decls,_,_) ->
       List.iter (field ID old_metas table minus) decls
@@ -550,6 +554,13 @@ and statement old_metas table minus s =
   | Ast0.ReturnExpr(ret,exp,sem) -> expression ID old_metas table minus exp
   | Ast0.Exec(exec,lang,code,sem) ->
       dots (exec_code ID old_metas table minus) code
+  | Ast0.PragmaStmt(prg,id,body,stm) ->
+      ident GLOBAL old_metas table minus id;
+      pragmainfo old_metas table minus body;
+      statement old_metas table minus stm
+  | Ast0.PragmaTop(prg,id,body) ->
+      ident GLOBAL old_metas table minus id;
+      pragmainfo old_metas table minus body
   | Ast0.MetaStmt(name,cstr,_) ->
       check_table table minus name;
       constraints table minus cstr
@@ -611,9 +622,6 @@ and directive old_metas table minus di =
   match Ast0.unwrap di with
     Ast0.Include(inc,s) -> () (* no metavariables possible *)
   | Ast0.MetaInclude(inc,s) -> expression ID old_metas table minus s
-  | Ast0.Pragma(prg,id,body) ->
-      ident GLOBAL old_metas table minus id;
-      pragmainfo old_metas table minus body
   | Ast0.UsingNamespace(using,ns,nm,semi) ->
       ident GLOBAL old_metas table minus nm
   | Ast0.UsingTypename(using,nm,eq,tynm,ty,semi) ->

@@ -3483,9 +3483,47 @@ and initialiser_comma (x,xcomma) (y, commay) =
           (y, commay))))
   | _ -> raise (Impossible 38) (* unsplit_iicomma wrong *)
 
+and pragmainfo (prga,ida,pragmainfoa) ((idb, rest_iidb), ii) =
+  match ii with
+    [] -> failwith "tokens missing"
+  | prgb::ieol ->
+      ident_cpp DontKnow ida idb >>= (fun ida idb ->
+      tokenf prga prgb >>= (fun prga prgb ->
+      let wp x = A.rewrap pragmainfoa x  in
+      (match A.unwrap pragmainfoa with
+	A.PragmaString(sa) ->
+	  if A.unwrap_mcode sa = B.str_of_info rest_iidb
+	  then
+	    tokenf sa rest_iidb >>= (fun sa rest_iidb ->
+	      return(
+	      A.PragmaString(sa) +> wp,
+	      rest_iidb))
+	  else fail
+      | A.PragmaDots(mcode) ->
+	  tokenf mcode rest_iidb >>= (fun mcode rest_iidb ->
+	    return(
+	    A.PragmaDots(mcode) +> wp,
+	    rest_iidb))
+      | A.MetaPragmaInfo(mv, c, keep, inherited) ->
+	  let mv' = B.MetaPragmaInfoVal rest_iidb in
+	  let check_constraints cstr mida idb =
+	    X.check_constraints (A.unwrap_mcode mida) idb cstr in
+	  check_constraints c mv mv'
+	    (fun () ->
+	      let max_min _ = [rest_iidb] in
+	      X.envf keep inherited (mv,mv',max_min)
+		(fun () -> X.distrf_pragma_info mv rest_iidb >>=
+		  (fun mv rest_iidb ->
+		    return (A.MetaPragmaInfo(mv,c,keep,inherited) +> A.rewrap pragmainfoa,
+			    rest_iidb))))
+	    ) >>= (fun pragmainfoa rest_iidb ->
+              return (
+	      (prga,ida,pragmainfoa),
+	      ((idb, rest_iidb), prgb::ieol)))))
+    
 (* ------------------------------------------------------------------------- *)
 and (struct_fields: (A.annotated_field list, B.field list) matcher) =
- fun eas ebs ->
+  fun eas ebs ->
   let match_dots ea =
     match A.unwrap ea with
       A.Fdots(mcode, optexpr) -> Some (mcode, optexpr)
@@ -3531,6 +3569,7 @@ and (struct_fields: (A.annotated_field list, B.field list) matcher) =
 	   | Ast_c.MacroDeclField decl -> true
 	   | Ast_c.MacroDeclFieldInit decl -> true
 	   | Ast_c.CppDirectiveStruct cpp -> false
+	   | Ast_c.PragmaStruct(info, fld) -> true
 	   | Ast_c.IfdefStruct ifdef -> false
 	   (* C++ stuff; not supported in SmPL *)
 	   | Ast_c.FunctionField _ -> false
@@ -3556,10 +3595,10 @@ and (struct_field: (A.annotated_field, B.field) matcher) =
 		loop (decl::acc_decl) fb ds) in
 	loop [] fb declas
 
-   | A.DisjField declas -> failwith "DisjField should not arise"
+    | A.DisjField declas -> failwith "DisjField should not arise"
 
-   | A.OptField _ ->
-       failwith "not handling Opt Field"
+    | A.OptField _ ->
+	failwith "not handling Opt Field"
 
     | A.FElem(mckstart,allminus,ifa) ->
 
@@ -3685,6 +3724,16 @@ and (struct_field: (A.annotated_field, B.field) matcher) =
 		 +> A.rewrap fa),
 	      B.CppDirectiveStruct(dib)))
 
+	| A.PragmaField(prga,ida,pragmainfoa,flda),
+	    B.PragmaStruct(((idb, rest_iidb), ii),fldb) ->
+	      pragmainfo (prga,ida,pragmainfoa) ((idb, rest_iidb), ii) >>=
+	      (fun (prga,ida,pragmainfoa) ((idb, rest_iidb), ii) ->
+	      struct_field flda fldb >>= (fun flda fldb ->
+              return (A.FElem(mckstart,allminus,
+			      (A.PragmaField(prga,ida,pragmainfoa,flda)) +> A.rewrap ifa) +>
+		      A.rewrap fa,
+		      B.PragmaStruct(((idb, rest_iidb), ii),fldb))))
+
 	| A.AccSpec (deca,dda),
 	    B.AccSpec (ii) ->
 	        let decb, ddb = tuple_of_list2 ii in
@@ -3700,6 +3749,7 @@ and (struct_field: (A.annotated_field, B.field) matcher) =
 
         | _,B.MacroDeclField ((sb,ebs,attrs),ii) -> fail
 	| _,B.CppDirectiveStruct dib -> fail
+	| _,B.PragmaStruct(info,fld) -> fail
 	| _,B.IfdefStruct directive -> fail
 	| _,B.FunctionField _ -> fail
 	| _,B.AccSpec _ -> fail
@@ -5214,47 +5264,6 @@ and directive = fun dira dirb ->
                B.i_content = copt;
               }
 	)))
-  | A.Pragma(prga,ida,pragmainfoa),
-    B.Pragma ((idb, rest_iidb), ii) ->
-      let (prgb, ieol) = tuple_of_list2 ii in
-      ident_cpp DontKnow ida idb >>= (fun ida idb ->
-      tokenf prga prgb >>= (fun prga prgb ->
-      let wp x = A.rewrap pragmainfoa x  in
-      (match A.unwrap pragmainfoa with
-	A.PragmaString(sa) ->
-	  if A.unwrap_mcode sa = B.str_of_info rest_iidb
-	  then
-	    tokenf sa rest_iidb >>= (fun sa rest_iidb ->
-	    return(
-	      A.PragmaString(sa) +> wp,
-	      rest_iidb
-	    ))
-	  else fail
-      | A.PragmaDots(mcode) ->
-	  tokenf mcode rest_iidb >>= (fun mcode rest_iidb ->
-	  return(
-	    A.PragmaDots(mcode) +> wp,
-	    rest_iidb
-	  ))
-      | A.MetaPragmaInfo(mv, c, keep, inherited) ->
-	  let mv' = B.MetaPragmaInfoVal rest_iidb in
-	  let check_constraints cstr mida idb =
-	    X.check_constraints (A.unwrap_mcode mida) idb cstr in
-	  check_constraints c mv mv'
-	    (fun () ->
-	      let max_min _ = [rest_iidb] in
-	      X.envf keep inherited (mv,mv',max_min)
-		(fun () -> X.distrf_pragma_info mv rest_iidb >>=
-		  (fun mv rest_iidb ->
-		    return (A.MetaPragmaInfo(mv,c,keep,inherited) +> A.rewrap pragmainfoa,
-			    rest_iidb))))
-      ) >>= (fun pragmainfoa rest_iidb ->
-        return (
-	  A.Pragma(prga,ida,pragmainfoa),
-	  B.Pragma((idb, rest_iidb), [prgb;ieol])
-        ))
-      ))
-
   | A.UsingNamespace (usnga, nmspca, namea, sema),
     B.UsingNamespace (nameb, ii) ->
       assert ( (List.length ii) = 3);
@@ -6028,6 +6037,12 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
 	A.CppTop(dia),
 	F.CppTop(dib)))
 
+  | A.Pragma(prga,ida,pragmainfoa), F.Pragma((idb, rest_iidb), ii) ->
+      pragmainfo (prga,ida,pragmainfoa) ((idb, rest_iidb), ii) >>=
+      (fun (prga,ida,pragmainfoa) ((idb, rest_iidb), ii) ->
+	return (A.Pragma(prga,ida,pragmainfoa),
+		F.Pragma((idb, rest_iidb), ii)))
+
   | A.Default(def,colon), F.Default (st, ((),ii)) ->
       let (ib1, ib2) = tuple_of_list2 ii in
       tokenf def ib1 >>= (fun def ib1 ->
@@ -6118,7 +6133,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
     (F.Label (_, _, _)|F.Break (_, _, _)|F.Continue (_, _)|F.Default (_, _)|
     F.Case (_, _)|F.Include _|F.Goto _|F.ExprStatement _|F.Exec _|
     F.DefineType _|F.DefineExpr _|F.DefineInit _|F.DefineTodo|
-    F.DefineHeader (_, _)|F.CppTop _|
+    F.DefineHeader (_, _)|F.CppTop _|F.Pragma(_)|
     F.ReturnExpr (_, _)|F.Return (_, _)|
     F.MacroIterHeader (_, _)|
     F.SwitchHeader (_, _)|F.ForHeader (_, _)|F.DoWhileTail _|F.DoHeader (_, _)|

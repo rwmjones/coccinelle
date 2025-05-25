@@ -463,11 +463,14 @@ and disjfield d =
   | Ast.CppField di ->
       let di = disjdirective di in
       List.map (fun di -> Ast.rewrap d (Ast.CppField di)) di
+  | Ast.PragmaField(prg,id,body,fld) ->
+      let fld = anndisjfield fld in
+      List.map (fun d -> Ast.rewrap d (Ast.PragmaField(prg,id,body,d))) fld
   | Ast.AccSpec(_) -> [d]
 
 and disjdirective di =
   match Ast.unwrap di with
-    Ast.Include _ | Ast.MetaInclude _ | Ast.Pragma _ -> [di]
+    Ast.Include _ | Ast.MetaInclude _ -> [di]
   | Ast.UsingNamespace(usng,nmspc,name,sem) ->
       let name = disjident name in
       List.map
@@ -582,6 +585,7 @@ let rec disj_rule_elem r k re =
       orify_rule_elem re exp
 	(function exp -> Ast.rewrap re (Ast.ReturnExpr(ret,exp,sem)))
   | Ast.Exec _ -> re (* no ors possible *)
+  | Ast.Pragma(prg,id,body) -> re
   | Ast.MetaRuleElem(_,_,_,_) | Ast.MetaStmt(_,_,_,_,_)
   | Ast.MetaStmtList(_,_,_,_,_) -> re
   | Ast.Exp(exp) ->

@@ -442,21 +442,21 @@ let mark_end_define ii =
 (* put the TDefEOL at the right place *)
 let rec define_line_1 acc = function
   | [] -> List.rev acc
+  | ((TPrePragma(_,_,_,_,_,ii)) as token) :: tokens ->
+      (match Common.span TH.is_space tokens with
+	(ws,EOF _::rest) ->
+	  define_line_1 ((mark_end_define ii)::token::acc) tokens
+      | _ -> define_line_1 (token::acc) tokens)
   | token::tokens ->
-    begin match token with
-      | TDefine ii | TUndef ii ->
-        let line = Ast_c.line_of_info ii in
-        define_line_2 (token::acc) line ii tokens
-      | TPrePragma(_,_,_,_,_,ii) ->
-          (* need final ii for PrePragma, to match end of line *)
+      (match token with
+	TDefine ii | TUndef ii ->
           let line = Ast_c.line_of_info ii in
           define_line_2 (token::acc) line ii tokens
       | TCppEscapedNewline ii ->
-        pr2 ("SUSPICIOUS: a \\ character appears outside of a #define at");
-        pr2 (Ast_c.strloc_of_info ii);
-        define_line_1 ((TCommentSpace ii) :: acc) tokens
-      | _ -> define_line_1 (token::acc) tokens
-    end
+          pr2 ("SUSPICIOUS: a \\ character appears outside of a #define at");
+          pr2 (Ast_c.strloc_of_info ii);
+          define_line_1 ((TCommentSpace ii) :: acc) tokens
+      | _ -> define_line_1 (token::acc) tokens)
 
 and define_line_2 acc line lastinfo = function
   | [] ->

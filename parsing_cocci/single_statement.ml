@@ -549,6 +549,8 @@ let rec statement dots_before dots_after s =
   | Ast0.Return(ret,sem) -> do_one s
   | Ast0.ReturnExpr(ret,exp,sem) -> do_one s
   | Ast0.Exec(exec,lang,code,sem) -> do_one s
+  | Ast0.PragmaStmt(prg,id,body,stm) -> do_one s
+  | Ast0.PragmaTop(prg,id,body) -> do_one s
   | Ast0.MetaStmt(name,_,_) -> do_one s
   | Ast0.MetaStmtList(name,_,_,_) -> do_one s
   | Ast0.Disj(starter,statement_dots_list,mids,ender) ->
@@ -582,8 +584,7 @@ let rec statement dots_before dots_after s =
   | Ast0.Dots(d,whn) -> s
   | Ast0.CppTop(di) ->
       (match Ast0.unwrap di with
-	Ast0.Pragma(prg,id,body) -> s (* same as include *)
-      | Ast0.Include(inc,string) -> s (* doesn't affect the need for braces *)
+	Ast0.Include(inc,string) -> s (* doesn't affect the need for braces *)
       | Ast0.MetaInclude(inc,name) -> s (* doesn't affect the need for braces *)
       | _ -> do_one s)
   | Ast0.Undef(def,id) -> s (* same as include *)

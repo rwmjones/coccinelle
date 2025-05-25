@@ -62,6 +62,7 @@ type node = node1 * string (* For debugging. Used by print_graph *)
 
   | TemplateHeader of templateParameterType wrap2 list wrap
   | CppTop of cpp_directive
+  | Pragma of (name * info) wrap
 
   | MacroTop of string * argument wrap2 list * il
 

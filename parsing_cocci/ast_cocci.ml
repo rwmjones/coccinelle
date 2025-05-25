@@ -457,6 +457,7 @@ and base_field =
         expression dots * string mcode (* ) *) *
         attr list * string mcode (* ; *)
   | CppField  of directive
+  | PragmaField of string mcode (* #pragma *) * ident * pragmainfo * annotated_field
   | MetaField of meta_name mcode * constraints * keep_binding * inherited
   | MetaFieldList of meta_name mcode * listlen * constraints * keep_binding *
 	inherited
@@ -628,6 +629,7 @@ and base_rule_elem =
   | TopId         of ident (* only at top level *)
   | TopInit       of initialiser (* only at top level *)
   | CppTop        of directive
+  | Pragma        of string mcode (* #pragma *) * ident * pragmainfo
   | Undef         of string mcode (* #define *) * ident (* name *)
   | DefineHeader  of string mcode (* #define *) * ident (* name *) *
 	             define_parameters (*params*)
@@ -714,6 +716,7 @@ and base_statement =
   | Iterator      of rule_elem (* header *) * statement * end_info (*enditer*)
   | Switch        of rule_elem (* header *) * rule_elem (* { *) *
 	             statement (*decl*) dots * case_line list * rule_elem(*}*)
+  | PragmaStmt    of rule_elem (* header *) * statement
   | Atomic        of rule_elem
   | Disj          of statement dots list
   | Conj          of statement dots list
@@ -734,7 +737,6 @@ and base_statement =
 and base_directive =
     Include       of string mcode (*#include*) * inc_file mcode (*file *)
   | MetaInclude   of string mcode (* #include *) * expression (* file *)
-  | Pragma        of string mcode (* #pragma *) * ident * pragmainfo
   | UsingNamespace of string mcode (*using*) * string mcode (*namespace*) *
       ident (*name*) * string mcode (*;*)
   | UsingTypename of string mcode (*using*) * ident (*name*) *

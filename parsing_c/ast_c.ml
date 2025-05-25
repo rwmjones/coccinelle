@@ -272,6 +272,7 @@ and fullType = typeQualifier * attribute list * typeC
 
             (* cppext: *)
            | CppDirectiveStruct of cpp_directive
+           | PragmaStruct of (name * info) wrap * field
            | IfdefStruct of ifdef_directive (* * field list list *)
 
 
@@ -479,7 +480,9 @@ and statement = statementbis wrap3
   (* cppext: *)
   | MacroStmt
   | Exec of exec_code list
+  | PragmaStmt of (name * info) wrap * statement
   | IfdefStmt1 of ifdef_directive list * statement list
+
 
   and labeled = Label   of name * statement
               | Case    of expression * statement
@@ -700,7 +703,6 @@ and base_class = base_class_bis wrap
 and cpp_directive =
   | Define of define
   | Include of includ
-  | Pragma of (name * info) wrap
   | OtherDirective of il
 (*| Ifdef ? no, ifdefs are handled differently, cf ifdef_directive below *)
   (* C++ *)
@@ -843,6 +845,8 @@ and toplevel =
 
   (* cppext: *)
   | CppTop of cpp_directive
+  | PragmaTop of (name * info) wrap * toplevel
+  | Pragma of (name * info) wrap
   | IfdefTop of ifdef_directive (* * toplevel list *)
 
   (* cppext: *)

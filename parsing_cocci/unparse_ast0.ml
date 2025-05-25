@@ -546,6 +546,9 @@ and field d =
           print_attribute_list attr;
 	  mcode print_string sem
       | Ast0.CppField(di) -> directive di
+      | Ast0.PragmaField(prg,id,body,fld) ->
+	  mcode print_string prg; print_string " "; ident id;
+	  print_string " "; pragmainfo body; force_newline(); field fld
       | Ast0.DisjField(_,fields,_,_) ->
 	  do_disj fields field "|"
       | Ast0.ConjField(_,fields,_,_) ->
@@ -767,6 +770,13 @@ and statement arity s =
 	  mcode print_string lang; print_string " ";
 	  dots (function _ -> print_string " ") exec_code code;
 	  mcode print_string sem
+      | Ast0.PragmaStmt(prg,id,body,stm) ->
+	  mcode print_string prg; print_string " "; ident id;
+	  print_string " "; pragmainfo body; force_newline();
+	  statement arity stm
+      | Ast0.PragmaTop(prg,id,body) ->
+	  mcode print_string prg; print_string " "; ident id;
+	  print_string " "; pragmainfo body
       | Ast0.MetaStmt(name,_,pure) ->
 	  print_string arity; mcode print_meta name;(*
 	  print_string "^";
@@ -903,9 +913,6 @@ and directive d =
       mcode print_string inc; print_string " "; mcode U.inc_file s
   | Ast0.MetaInclude(inc,s) ->
       mcode print_string inc; print_string " "; expression s
-  | Ast0.Pragma(prg,id,body) ->
-      mcode print_string prg; print_string " "; ident id;
-      print_string " "; pragmainfo body
   | Ast0.UsingNamespace(usng,nmspc,s,sem) ->
       mcode print_string usng; print_string " ";
       mcode print_string nmspc; print_string " ";

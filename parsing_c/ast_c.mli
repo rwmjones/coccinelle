@@ -73,6 +73,7 @@ and field =
   | MacroDeclField of (string * argument wrap2 list * attribute list) wrap
   | MacroDeclFieldInit of (string * argument wrap2 list * attribute list * initialiser) wrap
   | CppDirectiveStruct of cpp_directive
+  | PragmaStruct of (name * info) wrap * field
   | IfdefStruct of ifdef_directive
 and field_declaration = FieldDeclList of fieldkind wrap2 list wrap
 and fieldkind =
@@ -184,6 +185,7 @@ and statementbis =
   | NestedFunc of definition
   | MacroStmt
   | Exec of exec_code list
+  | PragmaStmt of (name * info) wrap * statement
   | IfdefStmt1 of ifdef_directive list * statement list
 and labeled =
     Label of name * statement
@@ -303,7 +305,6 @@ and base_class = base_class_bis wrap
 and cpp_directive =
     Define of define
   | Include of includ
-  | Pragma of (name * info) wrap
   | OtherDirective of il
   | UsingTypename of (name * fullType) wrap
   | UsingNamespace of name wrap
@@ -360,6 +361,8 @@ and toplevel =
     Declaration of declaration
   | Definition of definition
   | CppTop of cpp_directive
+  | PragmaTop of (name * info) wrap * toplevel
+  | Pragma of (name * info) wrap
   | IfdefTop of ifdef_directive
   | MacroTop of string * argument wrap2 list * il
   | EmptyDef of il

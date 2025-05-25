@@ -694,7 +694,7 @@ and annotated_decl arity d =
 (* --------------------------------------------------------------------- *)
 (* Field declaration *)
 
-and field d =
+and field arity d =
   match Ast.unwrap d with
     Ast.MetaField(name,_,_,_)
   | Ast.MetaFieldList(name,_,_,_,_) ->
@@ -718,6 +718,9 @@ and field d =
       print_attribute_list attr;
       mcode print_string sem
   | Ast.CppField(di) -> directive di
+  | Ast.PragmaField(prg,id,body,fld) ->
+      mcode print_string prg; print_string " "; ident id; print_string " ";
+      pragmainfo body; force_newline(); annotated_field arity fld
   | Ast.AccSpec(decl,dd) -> mcode print_string decl; mcode print_string dd
 
 and annotated_field arity d =
@@ -725,9 +728,9 @@ and annotated_field arity d =
     Ast.FElem(bef,allminus,decl) ->
       mcode (function _ -> ()) ((),Ast.no_info,bef,[]);
       print_string arity;
-      field decl
+      field arity decl
   | Ast.Fdots(dots,Some whencode) ->
-      mcode print_string dots; print_string "   when != "; field whencode
+      mcode print_string dots; print_string "   when != "; field arity whencode
   | Ast.Fdots(dots,None) -> mcode print_string dots
   | Ast.DisjField(decls) -> print_disj_list (annotated_field arity) decls "|"
   | Ast.ConjField(decls) -> print_disj_list (annotated_field arity) decls "&"
@@ -925,6 +928,10 @@ and rule_elem arity re =
   | Ast.TopId(id) -> print_string arity; ident id
   | Ast.TopInit(init) -> initialiser init
   | Ast.CppTop(di) -> directive di
+  | Ast.Pragma(prg,id,body) ->
+      print_string arity;
+      mcode print_string prg; print_string " "; ident id; print_string " ";
+      pragmainfo body
   | Ast.Undef(def,id) ->
       mcode print_string def; print_string " "; ident id
   | Ast.DefineHeader(def,id,params) ->
@@ -1010,6 +1017,8 @@ and statement arity s =
       dots force_newline (statement arity) decls;
       List.iter (function x -> case_line arity x; force_newline()) cases;
       rule_elem arity rb
+  | Ast.PragmaStmt(header,stm) ->
+      rule_elem arity header; force_newline(); statement arity stm
   | Ast.Atomic(re) -> rule_elem arity re
   | Ast.FunDecl(header,lbrace,body,rbrace,(_,_,_,aft)) ->
       rule_elem arity header; rule_elem arity lbrace;
@@ -1073,9 +1082,6 @@ and directive di =
       mcode print_string inc; print_string " "; mcode inc_file s
   | Ast.MetaInclude(inc,s) ->
       mcode print_string inc; print_string " "; expression s
-  | Ast.Pragma(prg,id,body) ->
-      mcode print_string prg; print_string " "; ident id; print_string " ";
-      pragmainfo body
   | Ast.UsingNamespace(usng,nmspc,name,sem) ->
       mcode print_string usng; print_string " ";
       mcode print_string nmspc; print_string " ";
@@ -1321,7 +1327,7 @@ let _ =
     | Ast.LogicalOpTag(x) -> logicalOp x
     | Ast.InitTag(x) -> initialiser x
     | Ast.DeclarationTag(x) -> declaration x
-    | Ast.FieldTag(x) -> field x
+    | Ast.FieldTag(x) -> field "" x
     | Ast.EnumDeclTag(x) -> enum_decl x
     | Ast.StorageTag(x) -> storage x
     | Ast.IncFileTag(x) -> inc_file x
