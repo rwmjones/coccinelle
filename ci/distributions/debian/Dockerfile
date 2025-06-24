@@ -1,5 +1,4 @@
 FROM debian:stable
-RUN cat /etc/apt/sources.list
 RUN ping 8.8.8.8 -c 5
 RUN wget debian.map.fastlydns.net
 RUN lsof /var/lib/dpkg/lock-frontend
