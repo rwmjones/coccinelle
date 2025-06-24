@@ -1,6 +1,4 @@
 FROM debian:stable
-RUN ping 8.8.8.8 -c 5
-RUN wget debian.map.fastlydns.net
 RUN lsof /var/lib/dpkg/lock-frontend
 RUN date
 RUN apt-get update && apt-get install --yes autoconf automake unzip aspcud \
