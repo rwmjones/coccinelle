@@ -1,4 +1,9 @@
 FROM debian:stable
+RUN cat /etc/apt/sources.list
+RUN ping 8.8.8.8 -c 5
+RUN wget debian.map.fastlydns.net
+RUN lsof /var/lib/dpkg/lock-frontend
+RUN date
 RUN apt-get update && apt-get install --yes autoconf automake unzip aspcud \
   rsync git mercurial darcs build-essential sudo vim curl python3 \
   libpython3-dev hevea texlive-fonts-extra
