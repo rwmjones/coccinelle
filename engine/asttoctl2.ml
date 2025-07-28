@@ -706,9 +706,9 @@ and get_before_e s a =
   | Ast.While(header,body,aft) ->
       let (bd,_) = get_before_e body [] in
       (Ast.rewrap s (Ast.While(header,bd,aft)),[Ast.Other s])
-  | Ast.ScopedGuard(header,body,aft) ->
+  | Ast.Headed(header,body,aft) ->
       let (bd,_) = get_before_e body [] in
-      (Ast.rewrap s (Ast.ScopedGuard(header,bd,aft)),[Ast.Other s])
+      (Ast.rewrap s (Ast.Headed(header,bd,aft)),[Ast.Other s])
   | Ast.For(header,body,aft) ->
       let (bd,_) = get_before_e body [] in
       (Ast.rewrap s (Ast.For(header,bd,aft)),[Ast.Other s])
@@ -850,9 +850,9 @@ and get_after_e s a =
   | Ast.While(header,body,aft) ->
       let (bd,_) = get_after_e body ((Ast.Other s) :: a) in
       (Ast.rewrap s (Ast.While(header,bd,aft)),[Ast.Other s])
-  | Ast.ScopedGuard(header,body,aft) ->
+  | Ast.Headed(header,body,aft) ->
       let (bd,_) = get_after_e body ((Ast.Other s) :: a) in
-      (Ast.rewrap s (Ast.ScopedGuard(header,bd,aft)),[Ast.Other s])
+      (Ast.rewrap s (Ast.Headed(header,bd,aft)),[Ast.Other s])
   | Ast.For(header,body,aft) ->
       let (bd,_) = get_after_e body ((Ast.Other s) :: a) in
       (Ast.rewrap s (Ast.For(header,bd,aft)),[Ast.Other s])
@@ -2161,7 +2161,7 @@ and statement (pos : Ast.meta_name list) stmt top after quantified minus_quantif
       forwhile true header body aft after quantified minus_quantified
 	label (statement pos) make_match guard
 
-  | Ast.ScopedGuard(header,body,aft) ->
+  | Ast.Headed(header,body,aft) ->
       forwhile false header body aft after quantified minus_quantified
 	label (statement pos) make_match guard
 

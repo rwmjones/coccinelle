@@ -713,7 +713,7 @@ and statement arity s =
 	  whileinfo cond; close_box(); mcode print_string rp; print_string " ";
 	  statement arity body;
 	  mcode (function _ -> ()) ((),(),info,aft,ref [],adj)
-      | Ast0.ScopedGuard(sg,lp,exps,rp,body,(info,aft,adj)) ->
+      | Ast0.Headed(sg,lp,exps,rp,body,(info,aft,adj)) ->
 	  print_string arity;
 	  mcode print_string sg; print_string " "; mcode print_string_box lp;
 	  let _ = dots (function _ -> ()) expression exps in

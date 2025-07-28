@@ -297,7 +297,7 @@ module Ast_c :
       | DoWhile of statement * expression
       | For of declOrExpr * statement
       | MacroIteration of string * argument wrap2 list * statement
-      | ScopedGuard of argument wrap2 (* , *) list * statement
+      | Headed of argument wrap2 (* , *) list * statement
     and jump =
       Ast_c.jump =
         Goto of name
@@ -2841,7 +2841,7 @@ module Ast_cocci :
       | Iterator of rule_elem * statement * end_info
       | Switch of rule_elem * rule_elem * statement dots * case_line list *
           rule_elem
-      | ScopedGuard of rule_elem * statement * end_info
+      | Headed of rule_elem * statement * end_info
       | Atomic of rule_elem
       | Disj of statement dots list
       | Conj of statement dots list
@@ -3431,7 +3431,7 @@ module Ast0_cocci :
           statement * fake_mcode
       | Switch of string mcode * string mcode * expression * string mcode *
           string mcode * statement dots * case_line dots * string mcode
-      | ScopedGuard of string mcode (* scoped_guard *) * string mcode (* ( *) *
+      | Headed of string mcode (* scoped_guard *) * string mcode (* ( *) *
           expression dots * string mcode (* ) *) * statement *
           fake_mcode (* after info *)
       | Break of string mcode * string mcode

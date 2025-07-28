@@ -425,7 +425,7 @@ and base_statement =
 	             expression * string mcode (* ) *) * string mcode (* { *) *
 	             statement (*decl*) dots *
 	             case_line dots * string mcode (* } *)
-  | ScopedGuard   of string mcode (* scoped_guard *) * string mcode (* ( *) *
+  | Headed        of string mcode (* scoped_guard *) * string mcode (* ( *) *
 	             expression dots * string mcode (* ) *) * statement *
 	             fake_mcode (* after info *)
   | Break         of string mcode (* break *) * string mcode (* ; *)

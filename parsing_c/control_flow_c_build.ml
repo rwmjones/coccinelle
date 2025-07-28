@@ -507,7 +507,7 @@ let rec aux_statement : (nodei option * xinfo) -> statement -> nodei list -> nod
   | Selection (Ast_c.If _) -> snd (mk_If starti lbl xi_lbl stmt children)
 
    (* ------------------------- *)
-  | Iteration (Ast_c.ScopedGuard (es, st)) -> (* TODO verify implementation is correct *)
+  | Iteration (Ast_c.Headed (es, st)) -> (* TODO verify implementation is correct *)
       let (i1,i2,i3, iifakeend) = tuple_of_list4 ii in
       let ii = [i1;i2;i3] in
 

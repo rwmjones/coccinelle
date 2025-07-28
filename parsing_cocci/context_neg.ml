@@ -184,7 +184,7 @@ let collect_plus_lines top =
       | Ast0.IfThenElse(_,_,_,_,_,_,_,(info,aft,adj))
       | Ast0.Iterator(_,_,_,_,_,(info,aft,adj))
       | Ast0.While(_,_,_,_,_,(info,aft,adj))
-      | Ast0.ScopedGuard(_,_,_,_,_,(info,aft,adj))
+      | Ast0.Headed(_,_,_,_,_,(info,aft,adj))
       | Ast0.For(_,_,_,_,_,(info,aft,adj)) ->
 	  bind (k s) (mcode info aft)
       |	_ -> k s in
@@ -570,7 +570,7 @@ let classify is_minus all_marked table code =
       | Ast0.IfThenElse(start,_,_,_,_,_,_,(info,aft,adj))
       | Ast0.Iterator(_,start,_,_,_,(info,aft,adj))
       | Ast0.While(start,_,_,_,_,(info,aft,adj))
-      | Ast0.ScopedGuard(start,_,_,_,_,(info,aft,adj))
+      | Ast0.Headed(start,_,_,_,_,(info,aft,adj))
       | Ast0.For(start,_,_,_,_,(info,aft,adj)) ->
 	  let mcode_info (_,_,info,_,_,_) = info in
 	  bind (k s) (nc_mcode ((),(),mcode_info start,aft,(),adj))
@@ -1039,7 +1039,7 @@ let equal_statement s1 s2 =
   | (Ast0.Do(d1,_,whl1,lp1,_,rp1,sem1),Ast0.Do(d2,_,whl2,lp2,_,rp2,sem2)) ->
       equal_mcode whl1 whl2 && equal_mcode d1 d2 &&
       equal_mcode lp1 lp2 && equal_mcode rp1 rp2 && equal_mcode sem1 sem2
-  | (Ast0.ScopedGuard(sg1,lp1,_,rp1,_,_),Ast0.ScopedGuard(sg2,lp2,_,rp2,_,_)) ->
+  | (Ast0.Headed(sg1,lp1,_,rp1,_,_),Ast0.Headed(sg2,lp2,_,rp2,_,_)) ->
       equal_mcode sg1 sg2 && equal_mcode lp1 lp2 && equal_mcode rp1 rp2
   | (Ast0.For(fr1,lp1,first1,rp1,_,_),
      Ast0.For(fr2,lp2,first2,rp2,_,_)) ->

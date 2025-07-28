@@ -1355,8 +1355,8 @@ let match_maker checks_needed context_required whencode_allowed =
 		 [check_mcode w1 w; check_mcode lp1 lp;
 		   check_mcode rp1 rp; match_whileinfo conda condb;
 		   match_statement bodya bodyb]
-	  | (Ast0.ScopedGuard(sg1,lp1,expsa,rp1,bodya,_),
-	     Ast0.ScopedGuard(sg2,lp2,expsb,rp2,bodyb,_)) ->
+	  | (Ast0.Headed(sg1,lp1,expsa,rp1,bodya,_),
+	     Ast0.Headed(sg2,lp2,expsb,rp2,bodyb,_)) ->
 	       conjunct_many_bindings
 		 [check_mcode sg1 sg2; check_mcode lp1 lp2;
 		   check_mcode rp1 rp2;
@@ -1818,8 +1818,8 @@ let rebuild_mcode start_line =
 	       Ast0.While(whl,lp,exp,rp,body,(info,copy_mcodekind mc,adj))
 	   | Ast0.For(fr,lp,first,rp,body,(info,mc,adj)) ->
 	       Ast0.For(fr,lp,first,rp,body,(info,copy_mcodekind mc,adj))
-	   | Ast0.ScopedGuard(sg,lp,exps,rp,body,(info,mc,adj)) ->
-	       Ast0.ScopedGuard(sg,lp,exps,rp,body,(info,copy_mcodekind mc,adj))
+	   | Ast0.Headed(sg,lp,exps,rp,body,(info,mc,adj)) ->
+	       Ast0.Headed(sg,lp,exps,rp,body,(info,copy_mcodekind mc,adj))
 	   | Ast0.Iterator(nm,lp,args,rp,body,(info,mc,adj)) ->
 	       Ast0.Iterator(nm,lp,args,rp,body,(info,copy_mcodekind mc,adj))
 	   | Ast0.FunDecl
@@ -2512,14 +2512,14 @@ let extra_copy_stmt_plus model e =
     | Ast0.While(_,_,_,_,_,(_,aft,_))
     | Ast0.For(_,_,_,_,_,(_,aft,_))
     | Ast0.Iterator(_,_,_,_,_,(_,aft,_))
-    | Ast0.ScopedGuard(_,_,_,_,_,(_,aft,_)) ->
+    | Ast0.Headed(_,_,_,_,_,(_,aft,_)) ->
 	(match Ast0.unwrap e with
 	  Ast0.IfThen(_,_,_,_,_,(_,aft1,_))
 	| Ast0.IfThenElse(_,_,_,_,_,_,_,(_,aft1,_))
 	| Ast0.While(_,_,_,_,_,(_,aft1,_)) (* TODO add scoped guard case? *)
 	| Ast0.For(_,_,_,_,_,(_,aft1,_))
 	| Ast0.Iterator(_,_,_,_,_,(_,aft1,_))
-	| Ast0.ScopedGuard(_,_,_,_,_,(_,aft1,_))->
+	| Ast0.Headed(_,_,_,_,_,(_,aft1,_))->
 	    merge_plus_after aft aft1
 	| _ -> merge_plus_after aft (Ast0.get_mcodekind e))
     | _ -> ()));

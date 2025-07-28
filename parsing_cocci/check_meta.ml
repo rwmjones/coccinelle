@@ -525,7 +525,7 @@ and statement old_metas table minus s =
   | Ast0.Do(d,body,wh,lp,exp,rp,sem) ->
       statement old_metas table minus body;
       expression ID old_metas table minus exp
-  | Ast0.ScopedGuard(sg,lp,exps,rp,body,_) ->
+  | Ast0.Headed(sg,lp,exps,rp,body,_) ->
       dots (expression ID old_metas table minus) exps;
       statement old_metas table minus body
   | Ast0.For(fr,lp,first,rp,body,_) ->

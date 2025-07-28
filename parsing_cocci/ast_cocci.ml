@@ -717,7 +717,7 @@ and base_statement =
   | Iterator      of rule_elem (* header *) * statement * end_info (*enditer*)
   | Switch        of rule_elem (* header *) * rule_elem (* { *) *
 	             statement (*decl*) dots * case_line list * rule_elem(*}*)
-  | ScopedGuard   of rule_elem (* header *) * statement * end_info
+  | Headed        of rule_elem (* header *) * statement * end_info
   | Atomic        of rule_elem
   | Disj          of statement dots list
   | Conj          of statement dots list

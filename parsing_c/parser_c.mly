@@ -1326,7 +1326,7 @@ iteration:
  | Tdo statement Twhile TOPar expr TCPar TPtVirg
      { DoWhile ($2,$5),              [$1;$3;$4;$6;$7] }
  | Tscopedguard TOPar argument_list_ne TCPar statement
-     { ScopedGuard ($3,$5),     [$1;$2;$4] }
+     { Headed ($3,$5),     [$1;$2;$4] }
  | Tfor TOPar expr_statement expr_statement TCPar cpp_ifdef_statement
      { For (ForExp ($3,$4,(None, [])),$6),    [$1;$2;$5]}
  | Tfor TOPar expr_statement expr_statement expr TCPar cpp_ifdef_statement

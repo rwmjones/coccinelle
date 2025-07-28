@@ -1034,8 +1034,8 @@ and statement s =
 			 (mcode wh,mcode lp,whileinfo cond,mcode rp)),
 		    statement Ast.NotSequencible body,
 		    ([],[],[],convert_fake_mcode aft))
-      | Ast0.ScopedGuard(sg,lp,exps,rp,body,aft) ->
-	  Ast.ScopedGuard(rewrap_rule_elem s
+      | Ast0.Headed(sg,lp,exps,rp,body,aft) ->
+	  Ast.Headed(rewrap_rule_elem s
 			    (Ast.ScopedGuardHeader
 			       (mcode sg,mcode lp,dots expression exps,mcode rp)),
 			  statement Ast.NotSequencible body,

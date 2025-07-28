@@ -559,7 +559,7 @@ let switch s lp e rp lb d c rb =
 			Ast0.wrap d,Ast0.wrap c,tok2mcode rb))
 
 let scopedguard sg lp e rp s =
-  Ast0.wrap(Ast0.ScopedGuard(clt2mcode "scoped_guard" sg,
+  Ast0.wrap(Ast0.Headed(clt2mcode "scoped_guard" sg,
     clt2mcode "(" lp,e,clt2mcode ")" rp,s,make_fake_mcode()))
 
 let ret_exp r e pv =

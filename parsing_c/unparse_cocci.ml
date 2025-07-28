@@ -1587,7 +1587,7 @@ let rec statement arity s =
       rule_elem arity header;
       indent_if_needed body (function _ -> statement arity body);
       mcode (fun _ _ _ -> ()) ((),Ast.no_info,aft,[])
-  | Ast.ScopedGuard(header,body,_) ->
+  | Ast.Headed(header,body,_) ->
       rule_elem arity header;
       indent_if_needed body (function _ -> statement arity body)
 

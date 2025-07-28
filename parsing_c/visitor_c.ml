@@ -432,7 +432,7 @@ and vk_statement = fun bigf (st: Ast_c.statement) ->
         cal +> List.iter (fun ((param,st),ii) -> vk_param bigf param; statf st; iif ii)
     | Selection  (Switch (e, st)) ->
         vk_expr bigf e; statf st;
-    | Iteration  (ScopedGuard (es, st)) ->
+    | Iteration  (Headed (es, st)) ->
         vk_argument_list bigf es; statf st;
     | Iteration  (While (first, st)) ->
 	(match first with
@@ -1521,11 +1521,11 @@ and vk_statement_s = fun bigf st ->
                   ((vk_param_s bigf param, statf st), vk_ii_s bigf ii))))
       | Selection (Switch (e, st))   ->
           Selection  (Switch ((vk_expr_s bigf) e, statf st))
-      | Iteration (ScopedGuard (es, st)) ->
+      | Iteration (Headed (es, st)) ->
 	  let es =
 	    es +>
 	    List.map (fun (e,ii) -> vk_argument_s bigf e, vk_ii_s bigf ii) in
-          Iteration  (ScopedGuard (es, statf st))
+          Iteration  (Headed (es, statf st))
       | Iteration (While (first, st))    ->
 	(match first with
 	  WhileExp(e) ->

@@ -404,7 +404,7 @@ and pp_string_format (e,ii) =
     | Iteration  (While (WhileDecl (d), st)), [i1;i2;i3;iifakend] ->
 	pr_elem i1; pr_space(); pr_elem i2; pp_decl d; pr_elem i3;
 	indent_if_needed st (function _-> pp_statement st); pr_elem iifakend
-    | Iteration  (ScopedGuard (es, st)), [i1;i2;i3;iifakend] ->
+    | Iteration  (Headed (es, st)), [i1;i2;i3;iifakend] ->
 	pr_elem i1; pr_space(); pr_elem i2; pp_arg_list es; pr_elem i3;
 	indent_if_needed st (function _-> pp_statement st); pr_elem iifakend
     | Iteration  (DoWhile (st, e)), [i1;i2;i3;i4;i5;iifakend] ->
@@ -499,7 +499,7 @@ and pp_string_format (e,ii) =
     | Iteration  (While (_, _)) | Iteration  (DoWhile (_, _))
     | Iteration  (For (_, _))
     | Iteration  (MacroIteration (_,_,_))
-    | Iteration  (ScopedGuard (_, _))
+    | Iteration  (Headed (_, _))
     | Jump ((Continue|Break|Return)) | Jump (ReturnExpr _)
     | Jump (GotoComputed _)
     | Decl _ | Exec _ | IfdefStmt1 _
