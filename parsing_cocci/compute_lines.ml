@@ -942,6 +942,10 @@ and field d =
   | Ast0.CppField(di) ->
       let di = directive di in
       mkres d (Ast0.CppField(di)) di di
+  | Ast0.PragmaField(hd,fld) ->
+      let (pmc,hd,_) = pragmaheader hd in
+      let fld = field fld in
+      mkres d (Ast0.PragmaField(hd,fld)) pmc fld
   | Ast0.DisjField(starter,decls,mids,ender) ->
       do_disj d starter decls mids ender field
 	(fun starter decls mids ender ->
@@ -1000,6 +1004,17 @@ and pragmainfo pi =
       let ln = promote_mcode mv0 in
       mkres pi (Ast0.MetaPragmaInfo(mv0, c, pure)) ln ln
 
+and pragmaheader (prg,id,pi) =
+  let prg = normal_mcode prg in
+  let id = ident id in
+  let pi = pragmainfo pi in
+  let pmc2 =
+    match Ast0.unwrap pi with
+      Ast0.PragmaString(s) -> promote_mcode s
+    | Ast0.PragmaDots(dots) -> promote_mcode dots
+    | Ast0.MetaPragmaInfo(mv0, c, pure) -> promote_mcode mv0 in
+  (promote_mcode prg, (prg,id,pi), pmc2)
+
 and directive d =
   match Ast0.unwrap d with
     Ast0.Include(inc,stm) ->
@@ -1010,11 +1025,6 @@ and directive d =
       let inc = normal_mcode inc in
       let s = expression s in
       mkres d (Ast0.MetaInclude(inc,s)) (promote_mcode inc) s
-  | Ast0.Pragma(prg,id,body) ->
-      let prg = normal_mcode prg in
-      let id = ident id in
-      let body = pragmainfo body in
-      mkres d (Ast0.Pragma(prg,id,body)) (promote_mcode prg) body
   | Ast0.UsingNamespace(usng,nmspc,name,sem) ->
       let usng = normal_mcode usng in
       let nmspc = normal_mcode nmspc in
@@ -1611,7 +1621,9 @@ let rec statement s =
     | Ast0.CppTop(di) ->
 	let di = directive di in
 	mkres s (Ast0.CppTop(di)) di di
-
+    | Ast0.Pragma(hd) ->
+	let (pmc1,hd,pmc2) = pragmaheader hd in
+	mkres s (Ast0.Pragma(hd)) pmc1 pmc2
     | Ast0.Undef(def,id) ->
 	let def = normal_mcode def in
 	let id = ident id in
@@ -1674,6 +1686,9 @@ and header h =
       let rp = normal_mcode rp in
       mkres h (Ast0.ScopedGuardHeader(sg,lp,exps,rp))
 	(promote_mcode sg) (promote_mcode rp)
+  | Ast0.PragmaHeader(hd) ->
+      let (pmc1,hd,pmc2) = pragmaheader hd in
+      mkres h (Ast0.PragmaHeader(hd)) pmc1 pmc2
 
 and case_line c =
   match Ast0.unwrap c with

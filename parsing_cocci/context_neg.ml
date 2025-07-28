@@ -51,6 +51,7 @@ let set_mcodekind x mcodekind =
   | Ast0.AttributeTag(d) -> Ast0.set_mcodekind d mcodekind
   | Ast0.AttrArgTag(d) -> Ast0.set_mcodekind d mcodekind
   | Ast0.TopTag(d) -> Ast0.set_mcodekind d mcodekind
+  | Ast0.PragmaInfoTag(d) -> failwith "only within iso phase"
   | Ast0.IsoWhenTag(_) -> failwith "only within iso phase"
   | Ast0.IsoWhenTTag(_) -> failwith "only within iso phase"
   | Ast0.IsoWhenFTag(_) -> failwith "only within iso phase"
@@ -90,6 +91,7 @@ let set_index x index =
   | Ast0.AttributeTag(d) -> Ast0.set_index d index
   | Ast0.AttrArgTag(d) -> Ast0.set_index d index
   | Ast0.TopTag(d) -> Ast0.set_index d index
+  | Ast0.PragmaInfoTag(d) -> failwith "only within iso phase"
   | Ast0.IsoWhenTag(_) -> failwith "only within iso phase"
   | Ast0.IsoWhenTTag(_) -> failwith "only within iso phase"
   | Ast0.IsoWhenFTag(_) -> failwith "only within iso phase"
@@ -128,6 +130,7 @@ let get_index = function
   | Ast0.AttributeTag(d) -> Index.attribute d
   | Ast0.AttrArgTag(d) -> Index.attr_arg d
   | Ast0.TopTag(d) -> Index.top_level d
+  | Ast0.PragmaInfoTag(d) -> failwith "only within iso phase"
   | Ast0.IsoWhenTag(_) -> failwith "only within iso phase"
   | Ast0.IsoWhenTTag(_) -> failwith "only within iso phase"
   | Ast0.IsoWhenFTag(_) -> failwith "only within iso phase"
@@ -570,10 +573,12 @@ let classify is_minus all_marked table code =
       | Ast0.IfThenElse(start,_,_,_,_,_,_,(info,aft,adj))
       | Ast0.Iterator(_,start,_,_,_,(info,aft,adj))
       | Ast0.While(start,_,_,_,_,(info,aft,adj))
-      | Ast0.Headed(start,_,_,_,_,(info,aft,adj))
       | Ast0.For(start,_,_,_,_,(info,aft,adj)) ->
 	  let mcode_info (_,_,info,_,_,_) = info in
 	  bind (k s) (nc_mcode ((),(),mcode_info start,aft,(),adj))
+      | Ast0.Headed(_,_,(ainfo,aft,adj)) ->
+	  let a1 = nc_mcode ((),(),ainfo,aft,(),-1) in
+	  bind (k s) a1
       |	_ -> k s) in
 
   let string_fragment r k s =
@@ -898,8 +903,6 @@ let equal_directive di1 di2 =
       equal_mcode inc1 inc2 && equal_mcode name1 name2
   | (Ast0.MetaInclude(inc1,name1),Ast0.MetaInclude(inc2,name2)) ->
       equal_mcode inc1 inc2
-  | (Ast0.Pragma(prg1,id1,body1),Ast0.Pragma(prg2,id2,body2)) ->
-      equal_mcode prg1 prg2
   | (Ast0.UsingNamespace(usng1,nmspc1,s1,sem1),
      Ast0.UsingNamespace(usng2,nmspc2,s2,sem2)) ->
        equal_mcode usng1 usng2 && equal_mcode nmspc1 nmspc2 &&
@@ -1015,6 +1018,22 @@ let equal_templateParameterTypeDef p1 p2 =
   | (Ast0.VarNameParam(_,_,None),Ast0.VarNameParam(_,_,None)) -> true
   | _-> false
 
+let equal_header h1 h2 =
+  match (Ast0.unwrap h1,Ast0.unwrap h2) with
+    (Ast0.ScopedGuardHeader(sg1,lp1,_,rp1),Ast0.ScopedGuardHeader(sg2,lp2,_,rp2)) ->
+      equal_mcode sg1 sg2 && equal_mcode lp1 lp2 && equal_mcode rp1 rp2
+  | (Ast0.PragmaHeader(prg1,_,pi1),Ast0.PragmaHeader(prg2,_,pi2)) ->
+      (match (Ast0.unwrap pi1,Ast0.unwrap pi2) with
+	(Ast0.PragmaString(s1), Ast0.PragmaString(s2)) ->
+	  equal_mcode s1 s2
+      | (Ast0.PragmaDots (dots1),Ast0.PragmaDots (dots2)) ->
+	  equal_mcode dots1 dots2
+      | (Ast0.MetaPragmaInfo(name1,constraints1,pure1),
+	 Ast0.MetaPragmaInfo(name2,constraints2,pure2))  ->
+	  equal_mcode name1 name2
+      | _ -> false)
+  | _ -> false
+
 let equal_statement s1 s2 =
   match (Ast0.unwrap s1,Ast0.unwrap s2) with
     (Ast0.FunDecl(_,fninfo1,_,lp1,_,_,rp1,_,lbrace1,_,rbrace1,_),
@@ -1039,8 +1058,8 @@ let equal_statement s1 s2 =
   | (Ast0.Do(d1,_,whl1,lp1,_,rp1,sem1),Ast0.Do(d2,_,whl2,lp2,_,rp2,sem2)) ->
       equal_mcode whl1 whl2 && equal_mcode d1 d2 &&
       equal_mcode lp1 lp2 && equal_mcode rp1 rp2 && equal_mcode sem1 sem2
-  | (Ast0.Headed(sg1,lp1,_,rp1,_,_),Ast0.Headed(sg2,lp2,_,rp2,_,_)) ->
-      equal_mcode sg1 sg2 && equal_mcode lp1 lp2 && equal_mcode rp1 rp2
+  | (Ast0.Headed(h1,_,_),Ast0.Headed(h2,_,_)) ->
+      equal_header h1 h2
   | (Ast0.For(fr1,lp1,first1,rp1,_,_),
      Ast0.For(fr2,lp2,first2,rp2,_,_)) ->
        let first =

@@ -459,6 +459,9 @@ and disjfield d =
       disjmult3 (disjty ty) (disjoption disjident id) (disjoption disjbf bf)
 	(fun ty id bf ->
 	  Ast.rewrap d (Ast.Field(ty,id,bf,endattr,sem)))
+  | Ast.PragmaField(hd,fld) ->
+      let fld = anndisjfield fld in
+      List.map (fun d -> Ast.rewrap d (Ast.PragmaField(hd,d))) fld
   | Ast.MacroDeclField(name,lp,args,rp,attr,sem) ->
       disjmult2 (disjident name) (disjdots disjexp args)
 	(fun name args ->
@@ -470,7 +473,7 @@ and disjfield d =
 
 and disjdirective di =
   match Ast.unwrap di with
-    Ast.Include _ | Ast.MetaInclude _ | Ast.Pragma _ -> [di]
+    Ast.Include _ | Ast.MetaInclude _ -> [di]
   | Ast.UsingNamespace(usng,nmspc,name,sem) ->
       let name = disjident name in
       List.map
@@ -528,6 +531,7 @@ let rec disj_rule_elem r k re =
   | Ast.ScopedGuardHeader(sg,lp,exps,rp) ->
       generic_orify_rule_elem (disjdots disjexp) re exps
 	(function exp -> Ast.rewrap re (Ast.ScopedGuardHeader(sg,lp,exps,rp)))
+  | Ast.PragmaHeader _ -> re
   | Ast.Else(els) -> re
   | Ast.WhileHeader(whl,lp,Ast.WhileExp(exp),rp) ->
       orify_rule_elem re exp

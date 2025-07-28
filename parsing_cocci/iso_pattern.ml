@@ -1525,6 +1525,18 @@ let match_maker checks_needed context_required whencode_allowed =
       |	_ -> return false in
     loop (patterninfo,cinfo)
 
+  and match_pragmainfo pattern pi2 =
+    match Ast0.unwrap pattern with
+      Ast0.MetaPragmaInfo(name,_,pure) -> failwith "TODO: pragmainfo metavariable not supported"
+    | pi1 ->
+	if not(checks_needed) || not(context_required) || is_context pi2
+	then
+	  match (pi1,Ast0.unwrap pi2) with
+	    Ast0.PragmaString(s1),Ast0.PragmaString(s2) -> check_mcode s1 s2
+	  | Ast0.PragmaDots(s1),Ast0.PragmaDots(s2) -> check_mcode s1 s2
+	  | _ -> return false
+	else return_false (ContextRequired (Ast0.PragmaInfoTag pi2))
+
   and match_header h1 h2 =
     match (Ast0.unwrap h1, Ast0.unwrap h2) with
       (Ast0.ScopedGuardHeader(sg1,lp1,expsa,rp1),Ast0.ScopedGuardHeader(sg2,lp2,expsb,rp2)) ->
@@ -1532,6 +1544,10 @@ let match_maker checks_needed context_required whencode_allowed =
 	  [check_mcode sg1 sg2; check_mcode lp1 lp2;
 	    check_mcode rp1 rp2;
 	    match_dots match_expr is_elist_matcher do_elist_match expsa expsb]
+    | (Ast0.PragmaHeader(prg1,id1,pi1),Ast0.PragmaHeader(prg2,id2,pi2)) ->
+	conjunct_many_bindings
+	  [match_pragmainfo pi1 pi2; check_mcode prg1 prg2; match_ident id1 id2]
+    | _ -> return false
 
   and match_attr_arg pattern a =
     match Ast0.unwrap pattern with
@@ -1823,8 +1839,8 @@ let rebuild_mcode start_line =
 	       Ast0.While(whl,lp,exp,rp,body,(info,copy_mcodekind mc,adj))
 	   | Ast0.For(fr,lp,first,rp,body,(info,mc,adj)) ->
 	       Ast0.For(fr,lp,first,rp,body,(info,copy_mcodekind mc,adj))
-	   | Ast0.Headed(sg,lp,exps,rp,body,(info,mc,adj)) ->
-	       Ast0.Headed(sg,lp,exps,rp,body,(info,copy_mcodekind mc,adj))
+	   | Ast0.Headed(head,body,(info,mc,adj)) ->
+	       Ast0.Headed(head,body,(info,copy_mcodekind mc,adj))
 	   | Ast0.Iterator(nm,lp,args,rp,body,(info,mc,adj)) ->
 	       Ast0.Iterator(nm,lp,args,rp,body,(info,copy_mcodekind mc,adj))
 	   | Ast0.FunDecl
@@ -2517,14 +2533,14 @@ let extra_copy_stmt_plus model e =
     | Ast0.While(_,_,_,_,_,(_,aft,_))
     | Ast0.For(_,_,_,_,_,(_,aft,_))
     | Ast0.Iterator(_,_,_,_,_,(_,aft,_))
-    | Ast0.Headed(_,_,_,_,_,(_,aft,_)) ->
+    | Ast0.Headed(_,_,(_,aft,_)) ->
 	(match Ast0.unwrap e with
 	  Ast0.IfThen(_,_,_,_,_,(_,aft1,_))
 	| Ast0.IfThenElse(_,_,_,_,_,_,_,(_,aft1,_))
 	| Ast0.While(_,_,_,_,_,(_,aft1,_)) (* TODO add scoped guard case? *)
 	| Ast0.For(_,_,_,_,_,(_,aft1,_))
 	| Ast0.Iterator(_,_,_,_,_,(_,aft1,_))
-	| Ast0.Headed(_,_,_,_,_,(_,aft1,_))->
+	| Ast0.Headed(_,_,(_,aft1,_))->
 	    merge_plus_after aft aft1
 	| _ -> merge_plus_after aft (Ast0.get_mcodekind e))
     | _ -> ()));

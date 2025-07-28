@@ -548,6 +548,8 @@ and field d =
           print_attribute_list attr;
 	  mcode print_string sem
       | Ast0.CppField(di) -> directive di
+      | Ast0.PragmaField(hd,fld) ->
+	  pp_pragma_header hd; force_newline(); field fld
       | Ast0.DisjField(_,fields,_,_) ->
 	  do_disj fields field "|"
       | Ast0.ConjField(_,fields,_,_) ->
@@ -823,6 +825,7 @@ and statement arity s =
 	    (whencode (dots force_newline (statement "")) (statement ""))
 	    whn
       | Ast0.CppTop(di) -> directive di
+      | Ast0.Pragma hd -> pp_pragma_header hd
       | Ast0.Undef(def,id) ->
 	  mcode print_string def; print_string " "; ident id
       | Ast0.Define(def,id,params,body) ->
@@ -867,6 +870,7 @@ and header head =
       mcode print_string sg; print_string " "; mcode print_string_box lp;
       let _ = dots (function _ -> ()) expression exps in
       close_box(); mcode print_string rp
+  | Ast0.PragmaHeader hd -> pp_pragma_header hd
 
 and print_attribute_list ?(befspace=true) ?(aftspace=false) attrs =
   if befspace && not (attrs = []) then print_string " ";
@@ -911,15 +915,16 @@ and pragmainfo pi =
   | Ast0.PragmaDots(dots) -> mcode print_string dots
   | Ast0.MetaPragmaInfo(name,_,_) -> mcode print_meta name
 
+and pp_pragma_header (prg,id,pi) =
+  mcode print_string prg; print_string " "; ident id;
+  print_string " "; pragmainfo pi
+
 and directive d =
   match Ast0.unwrap d with
     Ast0.Include(inc,s) ->
       mcode print_string inc; print_string " "; mcode U.inc_file s
   | Ast0.MetaInclude(inc,s) ->
       mcode print_string inc; print_string " "; expression s
-  | Ast0.Pragma(prg,id,body) ->
-      mcode print_string prg; print_string " "; ident id;
-      print_string " "; pragmainfo body
   | Ast0.UsingNamespace(usng,nmspc,s,sem) ->
       mcode print_string usng; print_string " ";
       mcode print_string nmspc; print_string " ";

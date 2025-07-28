@@ -793,6 +793,10 @@ and field tgt decl =
   | Ast0.CppField(di) ->
       let di = directive tgt di in
       Ast0.rewrap decl (Ast0.CppField(di))
+  | Ast0.PragmaField(hd,fld) ->
+      let (arity,hd) = pragmaheader tgt hd in
+      let fld = field arity fld in
+      make_field decl tgt arity (Ast0.PragmaField(hd,fld))
   | Ast0.DisjField(starter,decls,mids,ender) ->
       let decls = List.map (field tgt) decls in
       (match List.rev decls with
@@ -1348,6 +1352,9 @@ and statement tgt stm =
   | Ast0.CppTop(di) ->
       let di = directive tgt di in
       Ast0.rewrap stm (Ast0.CppTop(di))
+  | Ast0.Pragma hd ->
+      let (arity,hd) = pragmaheader tgt hd in
+      make_rule_elem stm tgt arity (Ast0.Pragma hd)
   | Ast0.OptStm(_) | Ast0.AsStmt _ ->
       failwith "unexpected code"
 
@@ -1375,6 +1382,13 @@ and pragmainfo tgt pi =
       let name = mcode name in
       make_pragma pi tgt arity (Ast0.MetaPragmaInfo(name,constraints,pure))
 
+and pragmaheader tgt (prg,id,body) =
+  let arity = all_same true tgt (mcode2line prg) [mcode2arity prg] in
+  let prg = mcode prg in
+  let id = ident false arity id in
+  let body = pragmainfo arity body in
+  (arity, (prg,id,body))
+
 and make_directive =
   make_opt
     (function x -> failwith "opt not allowed for pragma")
@@ -1392,12 +1406,6 @@ and directive tgt di =
       let inc = mcode inc in
       let s = expression arity s in
       make_directive di tgt arity (Ast0.MetaInclude(inc,s))
-  | Ast0.Pragma(prg,id,body) ->
-      let arity = all_same true tgt (mcode2line prg) [mcode2arity prg] in
-      let prg = mcode prg in
-      let id = ident false arity id in
-      let body = pragmainfo arity body in
-      make_directive di tgt arity (Ast0.Pragma(prg,id,body))
   | Ast0.UsingNamespace(usng,nmspc,name,sem) ->
       let arity =
 	all_same true tgt (mcode2line usng) [mcode2arity usng; mcode2arity nmspc; mcode2arity sem] in
@@ -1501,6 +1509,9 @@ and header tgt head =
       let exps = dots (expression arity) exps in
       let rp = mcode rp in
       (arity,Ast0.rewrap head (Ast0.ScopedGuardHeader(sg,lp,exps,rp)))
+  | Ast0.PragmaHeader hd ->
+      let (arity,hd) = pragmaheader tgt hd in
+      (arity,Ast0.rewrap head (Ast0.PragmaHeader hd))
 
 and make_attribute =
   make_opt

@@ -303,6 +303,7 @@ and base_field =
         expression dots * string mcode (* ) *) *
         attr list * string mcode (* ; *)
   | CppField    of directive
+  | PragmaField  of pragmaheader * field
   | DisjField   of string mcode * field list * string mcode list *
 	          string mcode
   | ConjField   of string mcode * field list * string mcode list *
@@ -445,6 +446,7 @@ and base_statement =
   | TopId         of ident (* only at top level *)
   | TopInit       of initialiser (* only at top level *)
   | CppTop        of directive
+  | Pragma        of pragmaheader
   | Disj          of string mcode * statement dots list *
 	             string mcode list (* the |s *)  * string mcode
   | Conj          of string mcode * statement dots list *
@@ -506,6 +508,7 @@ and fninfo =
 and base_header =
     ScopedGuardHeader of string mcode (* scoped_guard *) * string mcode (* ( *) *
 	expression dots * string mcode (* ) *)
+  | PragmaHeader of pragmaheader
 and header = base_header wrap
 
 and cvattr =
@@ -546,7 +549,6 @@ and statement = base_statement wrap
 and base_directive = 
   | Include of string mcode (* #include *) * Ast.inc_file mcode (* file *)
   | MetaInclude of string mcode (* #include *) * expression (* file *)
-  | Pragma of string mcode (* #pragma *) * ident * pragmainfo
   | UsingNamespace of string mcode (*using*) * string mcode (*namespace*) *
       ident (*name*) * string mcode (*;*)
   | UsingTypename of string mcode (*using*) * ident (*name*) *
@@ -562,6 +564,8 @@ and base_pragmainfo =
   | MetaPragmaInfo of Ast_cocci.meta_name mcode * constraints * pure
 
 and pragmainfo = base_pragmainfo wrap
+
+and pragmaheader = string mcode (* #pragma *) * ident * pragmainfo
 
 and base_case_line =
     Default of string mcode (* default *) * string mcode (*:*) * statement dots
@@ -670,6 +674,7 @@ and anything =
   | AttributeTag of attr
   | AttrArgTag of attr_arg
   | TopTag of top_level
+  | PragmaInfoTag of pragmainfo
   | IsoWhenTag of Ast.when_modifier
   | IsoWhenTTag of expression
   | IsoWhenFTag of expression

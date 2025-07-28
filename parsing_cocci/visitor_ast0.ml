@@ -798,6 +798,10 @@ let visitor mode bind option_default
 	| Ast0.CppField(di) ->
 	    let (di_n,di) = directive di in
 	    (di_n, Ast0.CppField(di))
+	| Ast0.PragmaField (hd,fld) ->
+	    let (hd_n,hd) = pragma_header hd in
+	    let (fld_n,fld) = field fld in
+	    (bind hd_n fld_n, Ast0.PragmaField (hd,fld))
 	| Ast0.DisjField(starter,decls,mids,ender) ->
 	    do_disj starter decls mids ender field
 	      (fun starter decls mids ender ->
@@ -1198,6 +1202,9 @@ let visitor mode bind option_default
 	| Ast0.CppTop(di) ->
 	    let (di_n,di) = directive di in
 	    (di_n, Ast0.CppTop(di))
+	| Ast0.Pragma hd ->
+	    let (hd_n,hd) = pragma_header hd in
+	    (hd_n, Ast0.Pragma hd)
 	| Ast0.Undef(def,id) ->
 	    let (def_n,def) = string_mcode def in
 	    let (id_n,id) = ident id in
@@ -1300,7 +1307,10 @@ let visitor mode bind option_default
 	  let (exps_n,exps) = expression_dots exps in
 	  let (rp_n,rp) = string_mcode rp in
 	  (multibind [sg_n;lp_n;exps_n;rp_n],
-	   Ast0.ScopedGuardHeader(sg,lp,exps,rp)))
+	   Ast0.ScopedGuardHeader(sg,lp,exps,rp))
+	| Ast0.PragmaHeader hd ->
+	    let (hd_n,hd) = pragma_header hd in
+	    (hd_n, Ast0.PragmaHeader hd))
 
   and attribute a =
     let k a =
@@ -1383,11 +1393,6 @@ let visitor mode bind option_default
 	    let (inc_n,inc) = string_mcode inc in
 	    let (name_n,name) = expression name in
 	    (bind inc_n name_n, Ast0.MetaInclude(inc,name))
-	| Ast0.Pragma(prg,id,body) ->
-	    let (prg_n,prg) = string_mcode prg in
-	    let (id_n,id) = ident id in
-	    let (body_n,body) = pragmainfo body in
-	    (multibind [prg_n;id_n;body_n],Ast0.Pragma(prg,id,body))
 	| Ast0.UsingNamespace(usng,nmspc,name,sem) ->
 	    let (usng_n,usng) = string_mcode usng in
 	    let (nmspc_n,nmspc) = string_mcode nmspc in
@@ -1410,6 +1415,13 @@ let visitor mode bind option_default
 	    let (sem_n,sem) = string_mcode sem in
 	    (multibind [usng_n;name_n;sem_n],Ast0.UsingMember(usng,name,sem))) in
     k d
+
+  (* not parametrizable *)
+  and pragma_header (prg,id,pi) =
+    let (prg_n,prg) = string_mcode prg in
+    let (id_n,id) = ident id in
+    let (pi_n,pi) = pragmainfo pi in
+    (multibind [prg_n;id_n;pi_n], (prg,id,pi))
 
   (* we only include the when string mcode w because the parameterised
      string_mcodefn function might have side-effects *)

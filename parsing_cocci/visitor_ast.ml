@@ -685,6 +685,10 @@ let combiner bind option_default mcode donothing
 	  let lsem = string_mcode sem in
 	  multibind [lname; llp; largs; lrp; lattr; lsem]
       | Ast.CppField(di) -> directive di
+      | Ast.PragmaField (hd,fld) ->
+	  let lhd = pragma_header hd in
+	  let lfld = annotated_field fld in
+	  bind lhd lfld
       | Ast.AccSpec(decl,dd) ->
 	  let ldecl = string_mcode decl in
 	  let ldd = string_mcode dd in
@@ -878,6 +882,7 @@ let combiner bind option_default mcode donothing
 	  let lexps = expression_dots exps in
 	  let lrp = string_mcode rp in
 	  multibind [lsg; llp; lexps; lrp]
+      | Ast.PragmaHeader hd -> pragma_header hd
       | Ast.IteratorHeader(nm,lp,args,rp) ->
 	  let lnm = ident nm in
 	  let llp = string_mcode lp in
@@ -993,6 +998,12 @@ let combiner bind option_default mcode donothing
       | Ast.PragmaDots (dots) -> string_mcode dots
       | Ast.MetaPragmaInfo (mv,_,_,_) -> meta_mcode mv in
     pragmainfofn all_functions k pi
+
+  and pragma_header(prg,id,pi) =
+    let lprg = string_mcode prg in
+    let lid = ident id in
+    let lpi = pragmainfo pi in
+    multibind [lprg;lid;lpi]
 
   (* not parameterizable for now... *)
   and define_parameters p =
@@ -1170,11 +1181,6 @@ let combiner bind option_default mcode donothing
 	  let linc = string_mcode inc in
 	  let lname = expression name in
 	  bind linc lname
-      | Ast.Pragma(prg,id,body) ->
-	  let lprg = string_mcode prg in
-	  let lid = ident id in
-	  let lbody = pragmainfo body in
-	  multibind [lprg; lid; lbody]
       | Ast.UsingNamespace(usng,nmspc,name,sem) ->
           let lusng = string_mcode usng in
           let lnmspc = string_mcode nmspc in
@@ -1912,6 +1918,10 @@ let rebuilder mcode donothing
 	    let lsem = string_mcode sem in
 	    Ast.MacroDeclField(lname, llp, largs, lrp, lattr, lsem)
 	| Ast.CppField(di) -> Ast.CppField(directive di)
+	| Ast.PragmaField (hd,fld) ->
+	    let lhd = pragma_header hd in
+	    let lfld = annotated_field fld in
+	    Ast.PragmaField (lhd,lfld)
 	| Ast.AccSpec(decl,dd) ->
 	    Ast.AccSpec(string_mcode decl,string_mcode dd)) in
     fieldfn all_functions k d
@@ -2117,6 +2127,8 @@ let rebuilder mcode donothing
 	    let lexps = expression_dots exps in
 	    let lrp = string_mcode rp in
 	    Ast.ScopedGuardHeader(lsg, llp, lexps, lrp)
+	| Ast.PragmaHeader hd ->
+	    Ast.PragmaHeader(pragma_header hd)
 	| Ast.IteratorHeader(whl,lp,args,rp) ->
 	    let lnm = ident whl in
 	    let llp = string_mcode lp in
@@ -2235,6 +2247,12 @@ let rebuilder mcode donothing
 	| Ast.PragmaDots (dots) -> Ast.PragmaDots(string_mcode dots)
         | Ast.MetaPragmaInfo (mv,x,y,z) -> Ast.MetaPragmaInfo ((meta_mcode mv),x,y,z)) in
     pragmainfofn all_functions k pi
+
+  and pragma_header(prg,id,pi) =
+    let lprg = string_mcode prg in
+    let lid = ident id in
+    let lpi = pragmainfo pi in
+    (lprg,lid,lpi)
 
   (* not parameterizable for now... *)
   and define_parameters p =
@@ -2436,11 +2454,6 @@ let rebuilder mcode donothing
 	    let linc = string_mcode inc in
 	    let lname = expression name in
 	    Ast.MetaInclude(linc,lname)
-	| Ast.Pragma(prg,id,body) ->
-	    let lprg = string_mcode prg in
-	    let lid = ident id in
-	    let lbody = pragmainfo body in
-	    Ast.Pragma(lprg, lid, lbody)
 	| Ast.UsingNamespace(usng,nmspc,name,sem) ->
 	    let lusng = string_mcode usng in
 	    let lnmspc = string_mcode nmspc in

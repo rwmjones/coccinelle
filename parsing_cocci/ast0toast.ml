@@ -787,6 +787,8 @@ and field d =
 	let sem = mcode sem in
 	Ast.MacroDeclField(name,lp,args,rp,attr,sem)
     | Ast0.CppField(di) -> Ast.CppField(directive di)
+    | Ast0.PragmaField(hd,fld) ->
+	Ast.PragmaField(pragmaheader hd,annotated_field None fld)
     | Ast0.AccSpec(decl,dd) -> Ast.AccSpec(mcode decl,mcode dd)
     | Ast0.ConjField(_,_,_,_)
     | Ast0.DisjField(_,_,_,_)
@@ -970,8 +972,6 @@ and directive d =
     (match Ast0.unwrap d with
       Ast0.Include(inc,str) -> Ast.Include(mcode inc,mcode str)
     | Ast0.MetaInclude(inc,str) -> Ast.MetaInclude(mcode inc,expression str)
-    | Ast0.Pragma(prg,id,body) ->
-	Ast.Pragma(mcode prg,ident id,pragmainfo body)
     | Ast0.UsingNamespace(nmspc,usng,name,sem) ->
         Ast.UsingNamespace(mcode nmspc,mcode usng,ident name,mcode sem)
     | Ast0.UsingTypename(usng,name,eq,tn,ty,sem) ->
@@ -1171,6 +1171,9 @@ and statement s =
 	    (rewrap_rule_elem s (Ast.TemplateDefinitionHeader(tmpkw,lab,params,rab)),
 	     stmt)
       | Ast0.CppTop(di) -> Ast.Atomic(rewrap_rule_elem s (Ast.CppTop(directive di)))
+      | Ast0.Pragma hd ->
+	  let hd = pragmaheader hd in
+	  Ast.Atomic(rewrap_rule_elem s (Ast.PragmaHeader hd))
       |	Ast0.Undef(def,id) ->
 	  Ast.Atomic(rewrap_rule_elem s (Ast.Undef(mcode def,ident id)))
       | Ast0.Define(def,id,params,body) ->
@@ -1277,6 +1280,8 @@ and pragmainfo pi =
 	let cstr' = constraints cstr in
 	Ast.MetaPragmaInfo(mcode mv, cstr', unitary, false))
 
+and pragmaheader (prg,id,pi) = (mcode prg,ident id,pragmainfo pi)
+
 and define_parameters p =
   rewrap p no_isos
     (match Ast0.unwrap p with
@@ -1330,7 +1335,9 @@ and header h =
     (match Ast0.unwrap h with
       Ast0.ScopedGuardHeader(sg,lp,exps,rp) ->
 	Ast.ScopedGuardHeader
-	  (mcode sg,mcode lp,dots expression exps,mcode rp))
+	  (mcode sg,mcode lp,dots expression exps,mcode rp)
+    | Ast0.PragmaHeader hd ->
+	Ast.PragmaHeader (pragmaheader hd))
 
 and attribute a =
   rewrap a no_isos

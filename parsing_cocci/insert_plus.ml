@@ -133,6 +133,7 @@ let create_root_token_table minus =
 	  | Ast0.AttributeTag(d) -> Ast0.get_index d
 	  | Ast0.AttrArgTag(d) -> Ast0.get_index d
 	  | Ast0.TopTag(d) -> Ast0.get_index d
+	  | Ast0.PragmaInfoTag(_) -> failwith "only within iso phase"
 	  | Ast0.IsoWhenTag(_) -> failwith "only within iso phase"
 	  | Ast0.IsoWhenTTag(_) -> failwith "only within iso phase"
 	  | Ast0.IsoWhenFTag(_) -> failwith "only within iso phase"
@@ -489,6 +490,7 @@ let call_collect_minus context_nodes :
       | Ast0.TopTag(e) ->
 	  (Ast0.get_index e,
 	   (collect_minus_join_points e).VT0.combiner_rec_top_level e)
+      | Ast0.PragmaInfoTag(_) -> failwith "only within iso phase"
       | Ast0.IsoWhenTag(_) -> failwith "only within iso phase"
       | Ast0.IsoWhenTTag(_) -> failwith "only within iso phase"
       | Ast0.IsoWhenFTag(_) -> failwith "only within iso phase"
@@ -659,7 +661,7 @@ let collect_plus_nodes root =
 	do_nothing_extra [] (info aft) mk_statement r k e
     | Ast0.While(whl,lp,exp,rp,body,aft) ->
 	do_nothing_extra [] (info aft) mk_statement r k e
-    | Ast0.Headed(sg,lp,exps,rp,body,aft) ->
+    | Ast0.Headed(head,body,aft) ->
 	do_nothing_extra [] (info aft) mk_statement r k e
     | Ast0.For(fr,lp,first,rp,body,aft) ->
 	do_nothing_extra [] (info aft) mk_statement r k e
@@ -788,6 +790,7 @@ let call_collect_plus context_nodes :
       | Ast0.TopTag(e) ->
 	  (Ast0.get_index e,
 	   (collect_plus_nodes e).VT0.combiner_rec_top_level e)
+      | Ast0.PragmaInfoTag(_) -> failwith "only within iso phase"
       | Ast0.IsoWhenTag(_) -> failwith "only within iso phase"
       | Ast0.IsoWhenTTag(_) -> failwith "only within iso phase"
       | Ast0.IsoWhenFTag(_) -> failwith "only within iso phase"
@@ -1250,7 +1253,7 @@ let reevaluate_contextness =
 	 donothing_extra (info aft) r k e
      | Ast0.While(whl,lp,exp,rp,body,aft) ->
 	 donothing_extra (info aft) r k e
-     | Ast0.Headed(sg,lp,exps,rp,body,aft) ->
+     | Ast0.Headed(head,body,aft) ->
 	 donothing_extra (info aft) r k e
      | Ast0.For(fr,lp,first,rp,body,aft) ->
 	 donothing_extra (info aft) r k e

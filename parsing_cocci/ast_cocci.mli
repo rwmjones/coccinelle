@@ -440,6 +440,7 @@ and base_field =
         expression dots * string mcode (* ) *) *
         attr list * string mcode (* ; *)
   | CppField  of directive
+  | PragmaField  of pragmaheader * annotated_field
   | MetaField of meta_name mcode * constraints * keep_binding * inherited
   | MetaFieldList of meta_name mcode * listlen * constraints * keep_binding *
 	inherited
@@ -589,6 +590,7 @@ and base_rule_elem =
 	             expression * string mcode (* ) *)
   | ScopedGuardHeader     of string mcode (* scoped_guard *) * string mcode (* ( *) *
                      expression dots * string mcode (* ) *)
+  | PragmaHeader  of pragmaheader
   | Break         of string mcode (* break *) * string mcode (* ; *)
   | Continue      of string mcode (* continue *) * string mcode (* ; *)
   | Label         of ident * string mcode (* : *)
@@ -638,6 +640,8 @@ and base_pragmainfo =
   | MetaPragmaInfo of meta_name mcode * constraints * keep_binding * inherited
 
 and pragmainfo = base_pragmainfo wrap
+
+and pragmaheader = string mcode (* #pragma *) * ident * pragmainfo
 
 and forinfo =
     ForExp of expression option * string mcode (*;*) *
@@ -719,7 +723,6 @@ and base_statement =
 and base_directive =
     Include       of string mcode (*#include*) * inc_file mcode (*file*)
   | MetaInclude   of string mcode (* #include *) * expression (* file *)
-  | Pragma        of string mcode (* #pragma *) * ident * pragmainfo
   | UsingNamespace of string mcode (*using*) * string mcode (*namespace*) *
       ident (*name*) * string mcode (*;*)
   | UsingTypename of string mcode (*using*) * ident (*name*) *

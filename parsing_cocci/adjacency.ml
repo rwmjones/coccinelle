@@ -12,8 +12,8 @@ module VT0 = Visitor_ast0_types
 (* Negate counter of open brace when that is minus and preceding ) is context.
    In that case, the brace should somehow be like the preceding ) (from an
    if, while, etc) rather than like the rest of the statement. *)
-let redo (_,_,_,mc,_,_) stm =
-  match mc with
+let redo mc stm =
+  match Ast0.get_mcode_mcodekind mc with
     Ast0.CONTEXT _ ->
       (match Ast0.unwrap stm with
 	Ast0.Seq((a,b,c,mc_lbrace,d,adj),body,rbrace) ->
@@ -43,9 +43,6 @@ let compute_adjacency p =
 	| Ast0.CONTEXT _ -> counter := !counter + 1; x
 	| _ -> failwith "unexpected mcode for ...")
     | _ -> mcode x in
-  let header hd =
-    match Ast0.unwrap hd with
-      Ast0.ScopedGuardHeader(sg,lp,exps,rp) -> rp in
   let statement r k s =
     let s = k s in
     (* a case for each kind of term that has a fake node *)
@@ -71,8 +68,15 @@ let compute_adjacency p =
 	  prev := adj;
 	  Ast0.For(fr,lp,first,rp,body,(info,mc,get_adj()))
       | Ast0.Headed(head,body,(info,mc,_)) ->
-	  let rp = header head in
-	  let body = redo rp body in
+	  let body =
+	    (* must be inlined due to type issue *)
+	    match Ast0.unwrap head with
+	      Ast0.ScopedGuardHeader(sg,lp,exps,rp) -> redo rp body
+	    | Ast0.PragmaHeader(prg,id,pi) ->
+		match Ast0.unwrap pi with
+		  Ast0.PragmaString(s) -> redo s body
+		| Ast0.PragmaDots(s) -> redo s body
+		| Ast0.MetaPragmaInfo(nm,_,_) -> redo nm body in
 	  let adj = { Ast.counter = !counter; Ast.ender = false } in
 	  prev := adj;
 	  Ast0.Headed(head,body,(info,mc,get_adj()))
