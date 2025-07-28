@@ -1355,13 +1355,10 @@ let match_maker checks_needed context_required whencode_allowed =
 		 [check_mcode w1 w; check_mcode lp1 lp;
 		   check_mcode rp1 rp; match_whileinfo conda condb;
 		   match_statement bodya bodyb]
-	  | (Ast0.Headed(sg1,lp1,expsa,rp1,bodya,_),
-	     Ast0.Headed(sg2,lp2,expsb,rp2,bodyb,_)) ->
-	       conjunct_many_bindings
-		 [check_mcode sg1 sg2; check_mcode lp1 lp2;
-		   check_mcode rp1 rp2;
-		   match_dots match_expr is_elist_matcher do_elist_match expsa expsb;
-		   match_statement bodya bodyb]
+	  | (Ast0.Headed(h1,bodya,_),Ast0.Headed(h2,bodyb,_)) ->
+	       conjunct_bindings
+		 (match_header h1 h2)
+		 (match_statement bodya bodyb)
 	  | (Ast0.Do(d1,bodya,w1,lp1,expa,rp1,_),
 	     Ast0.Do(d,bodyb,w,lp,expb,rp,_)) ->
 	       conjunct_many_bindings
@@ -1527,6 +1524,14 @@ let match_maker checks_needed context_required whencode_allowed =
 	  | _ -> failwith "not possible")
       |	_ -> return false in
     loop (patterninfo,cinfo)
+
+  and match_header h1 h2 =
+    match (Ast0.unwrap h1, Ast0.unwrap h2) with
+      (Ast0.ScopedGuardHeader(sg1,lp1,expsa,rp1),Ast0.ScopedGuardHeader(sg2,lp2,expsb,rp2)) ->
+	conjunct_many_bindings
+	  [check_mcode sg1 sg2; check_mcode lp1 lp2;
+	    check_mcode rp1 rp2;
+	    match_dots match_expr is_elist_matcher do_elist_match expsa expsb]
 
   and match_attr_arg pattern a =
     match Ast0.unwrap pattern with
