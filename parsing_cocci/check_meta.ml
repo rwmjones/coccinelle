@@ -525,8 +525,8 @@ and statement old_metas table minus s =
   | Ast0.Do(d,body,wh,lp,exp,rp,sem) ->
       statement old_metas table minus body;
       expression ID old_metas table minus exp
-  | Ast0.Headed(sg,lp,exps,rp,body,_) ->
-      dots (expression ID old_metas table minus) exps;
+  | Ast0.Headed(head,body,_) ->
+      header old_metas table minus head;
       statement old_metas table minus body
   | Ast0.For(fr,lp,first,rp,body,_) ->
       (match Ast0.unwrap first with
@@ -646,6 +646,11 @@ and fninfo old_metas table minus = function
     Ast0.FStorage(stg) -> ()
   | Ast0.FType(ty) -> typeC old_metas table minus ty
   | Ast0.FInline(inline) -> ()
+
+and header old_metas table minus h =
+  match Ast0.unwrap h with
+    Ast0.ScopedGuardHeader(sg,lp,exps,rp) ->
+      dots (expression ID old_metas table minus) exps
 
 and attribute old_metas table minus x =
   match Ast0.unwrap x with

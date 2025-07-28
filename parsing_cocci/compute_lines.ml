@@ -1361,15 +1361,12 @@ let rec statement s =
 	let (rightinfo,right,body) = promote_to_statement_end body aft in
 	mkres s (Ast0.While(wh,lp,cond,rp,body,(rightinfo,aft,adj)))
 	  (promote_mcode wh) right
-    | Ast0.Headed(sg,lp,exps,rp,body,(_,aft,adj)) ->
-	let sg = normal_mcode sg in
-	let lp = normal_mcode lp in
-	let exps = dots is_exp_dots (Some(promote_mcode lp)) expression exps in
-	let rp = normal_mcode rp in
+    | Ast0.Headed(head,body,(_,aft,adj)) ->
+	let head = header head in
 	let body = statement body in
 	let (rightinfo,right,body) = promote_to_statement_end body aft in
-	mkres s (Ast0.Headed(sg,lp,exps,rp,body,(rightinfo,aft,adj)))
-	  (promote_mcode sg) right
+	mkres s (Ast0.Headed(head,body,(rightinfo,aft,adj)))
+	  head right
     | Ast0.Do(d,body,wh,lp,exp,rp,sem) ->
 	let d = normal_mcode d in
 	let body = statement body in
@@ -1667,6 +1664,16 @@ and leftfninfo fninfo name bef = (* cases on what is leftmost *)
       (leftinfo,
        Ast0.FInline(set_mcode_info inline (Ast0.get_info inlinfo))::rest,
        name)
+
+and header h =
+  match Ast0.unwrap h with
+    Ast0.ScopedGuardHeader(sg,lp,exps,rp) ->
+      let sg = normal_mcode sg in
+      let lp = normal_mcode lp in
+      let exps = dots is_exp_dots (Some(promote_mcode lp)) expression exps in
+      let rp = normal_mcode rp in
+      mkres h (Ast0.ScopedGuardHeader(sg,lp,exps,rp))
+	(promote_mcode sg) (promote_mcode rp)
 
 and case_line c =
   match Ast0.unwrap c with

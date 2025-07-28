@@ -1034,12 +1034,9 @@ and statement s =
 			 (mcode wh,mcode lp,whileinfo cond,mcode rp)),
 		    statement Ast.NotSequencible body,
 		    ([],[],[],convert_fake_mcode aft))
-      | Ast0.Headed(sg,lp,exps,rp,body,aft) ->
-	  Ast.Headed(rewrap_rule_elem s
-			    (Ast.ScopedGuardHeader
-			       (mcode sg,mcode lp,dots expression exps,mcode rp)),
-			  statement Ast.NotSequencible body,
-			  ([],[],[],convert_fake_mcode aft))
+      | Ast0.Headed(head,body,aft) ->
+	  Ast.Headed(header head, statement Ast.NotSequencible body,
+		     ([],[],[],convert_fake_mcode aft))
       | Ast0.Do(d,body,wh,lp,exp,rp,sem) ->
 	  let wh = mcode wh in
 	  Ast.Do(rewrap_rule_elem s (Ast.DoHeader(mcode d)),
@@ -1325,6 +1322,15 @@ and fninfo = function
     Ast0.FStorage(stg) -> Ast.FStorage(mcode stg)
   | Ast0.FType(ty) -> Ast.FType(typeC false ty)
   | Ast0.FInline(inline) -> Ast.FInline(mcode inline)
+
+and header h =
+  let rewrap_rule_elem ast0 ast =
+    rewrap ast0 (do_isos (Ast0.get_iso ast0)) ast in
+  rewrap_rule_elem h
+    (match Ast0.unwrap h with
+      Ast0.ScopedGuardHeader(sg,lp,exps,rp) ->
+	Ast.ScopedGuardHeader
+	  (mcode sg,mcode lp,dots expression exps,mcode rp))
 
 and attribute a =
   rewrap a no_isos

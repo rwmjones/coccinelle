@@ -1079,14 +1079,10 @@ let visitor mode bind option_default
 	    let (body_n,body) = statement body in
 	    (multibind [whl_n;lp_n;cond_n;rp_n;body_n],
 	     Ast0.While(whl,lp,cond,rp,body,aft))
-	| Ast0.Headed(sg,lp,exps,rp,body,aft) ->
-	    let (sg_n,sg) = string_mcode sg in
-	    let (lp_n,lp) = string_mcode lp in
-	    let (exps_n,exps) = expression_dots exps in
-	    let (rp_n,rp) = string_mcode rp in
+	| Ast0.Headed(head,body,aft) ->
+	    let (head_n,head) = header head in
 	    let (body_n,body) = statement body in
-	    (multibind [sg_n;lp_n;exps_n;rp_n;body_n],
-	     Ast0.Headed(sg,lp,exps,rp,body,aft))
+	    (multibind [head_n;body_n],Ast0.Headed(head,body,aft))
 	| Ast0.Do(d,body,whl,lp,exp,rp,sem) ->
 	    let (d_n,d) = string_mcode d in
 	    let (body_n,body) = statement body in
@@ -1294,6 +1290,17 @@ let visitor mode bind option_default
     | Ast0.FType(ty) -> let (n,ty) = typeC ty in (n,Ast0.FType(ty))
     | Ast0.FInline(inline) ->
 	let (n,inline) = string_mcode inline in (n,Ast0.FInline(inline))
+
+  and header s =
+    rewrap s
+      (match Ast0.unwrap s with
+	Ast0.ScopedGuardHeader(sg,lp,exps,rp) ->
+	  let (sg_n,sg) = string_mcode sg in
+	  let (lp_n,lp) = string_mcode lp in
+	  let (exps_n,exps) = expression_dots exps in
+	  let (rp_n,rp) = string_mcode rp in
+	  (multibind [sg_n;lp_n;exps_n;rp_n],
+	   Ast0.ScopedGuardHeader(sg,lp,exps,rp)))
 
   and attribute a =
     let k a =

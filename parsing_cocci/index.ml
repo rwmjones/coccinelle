@@ -203,7 +203,7 @@ let statement s =
   | Ast0.Break(br,sem) -> [100]
   | Ast0.Continue(cont,sem) -> [101]
   | Ast0.Label(l,dd) -> [144]
-  | Ast0.Headed(sg,lp,exp,rp,body,_) -> [204]
+  | Ast0.Headed(head,body,_) -> [204]
   | Ast0.Goto(goto,l,sem) -> [145]
   | Ast0.Return(ret,sem) -> [77]
   | Ast0.ReturnExpr(ret,exp,sem) -> [78]

@@ -713,11 +713,9 @@ and statement arity s =
 	  whileinfo cond; close_box(); mcode print_string rp; print_string " ";
 	  statement arity body;
 	  mcode (function _ -> ()) ((),(),info,aft,ref [],adj)
-      | Ast0.Headed(sg,lp,exps,rp,body,(info,aft,adj)) ->
-	  print_string arity;
-	  mcode print_string sg; print_string " "; mcode print_string_box lp;
-	  let _ = dots (function _ -> ()) expression exps in
-	  close_box(); mcode print_string rp; print_string " ";
+      | Ast0.Headed(head,body,(info,aft,adj)) ->
+	  print_string arity; header head;
+	  print_string " ";
 	  statement arity body;
 	  mcode (function _ -> ()) ((),(),info,aft,ref [],adj)
       | Ast0.Do(d,body,whl,lp,exp,rp,sem) ->
@@ -862,6 +860,13 @@ and print_fninfo = function
     Ast0.FStorage(stg) -> mcode U.storage stg
   | Ast0.FType(ty) -> typeC ty
   | Ast0.FInline(inline) -> mcode print_string inline
+
+and header head =
+  match Ast0.unwrap head with
+    Ast0.ScopedGuardHeader(sg,lp,exps,rp) ->
+      mcode print_string sg; print_string " "; mcode print_string_box lp;
+      let _ = dots (function _ -> ()) expression exps in
+      close_box(); mcode print_string rp
 
 and print_attribute_list ?(befspace=true) ?(aftspace=false) attrs =
   if befspace && not (attrs = []) then print_string " ";

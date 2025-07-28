@@ -184,7 +184,7 @@ let collect_plus_lines top =
       | Ast0.IfThenElse(_,_,_,_,_,_,_,(info,aft,adj))
       | Ast0.Iterator(_,_,_,_,_,(info,aft,adj))
       | Ast0.While(_,_,_,_,_,(info,aft,adj))
-      | Ast0.Headed(_,_,_,_,_,(info,aft,adj))
+      | Ast0.Headed(_,_,(info,aft,adj))
       | Ast0.For(_,_,_,_,_,(info,aft,adj)) ->
 	  bind (k s) (mcode info aft)
       |	_ -> k s in

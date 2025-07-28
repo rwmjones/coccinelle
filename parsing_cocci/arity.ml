@@ -1151,14 +1151,10 @@ and statement tgt stm =
       let l = ident false tgt l in
       let dd = mcode dd in
       make_rule_elem stm tgt arity (Ast0.Label(l,dd))
-  | Ast0.Headed(sg,lp,exps,rp,body,aft) ->
-      let arity = stm_same (mcode2line sg) (List.map mcode2arity [sg;lp;rp]) in
-      let sg = mcode sg in
-      let lp = mcode lp in
-      let exps = dots (expression arity) exps in
-      let rp = mcode rp in
+  | Ast0.Headed(head,body,aft) ->
+      let (arity,head) = header tgt head in
       let body = statement arity body in
-      make_rule_elem stm tgt arity (Ast0.Headed(sg,lp,exps,rp,body,aft))
+      make_rule_elem stm tgt arity (Ast0.Headed(head,body,aft))
   | Ast0.Goto(goto,l,sem) ->
       let arity =
 	stm_same (mcode2line goto) (List.map mcode2arity [goto;sem]) in
@@ -1495,6 +1491,16 @@ and fninfo2arity fninfo =
 	 | Ast0.FType(ty) -> []
 	 | Ast0.FInline(inline) -> [mcode2arity inline])
        fninfo)
+
+and header tgt head =
+  match Ast0.unwrap head with
+    Ast0.ScopedGuardHeader(sg,lp,exps,rp) ->
+      let arity = all_same true tgt (mcode2line sg) (List.map mcode2arity [sg;lp;rp]) in
+      let sg = mcode sg in
+      let lp = mcode lp in
+      let exps = dots (expression arity) exps in
+      let rp = mcode rp in
+      (arity,Ast0.rewrap head (Ast0.ScopedGuardHeader(sg,lp,exps,rp)))
 
 and make_attribute =
   make_opt

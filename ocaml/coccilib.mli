@@ -3431,9 +3431,7 @@ module Ast0_cocci :
           statement * fake_mcode
       | Switch of string mcode * string mcode * expression * string mcode *
           string mcode * statement dots * case_line dots * string mcode
-      | Headed of string mcode (* scoped_guard *) * string mcode (* ( *) *
-          expression dots * string mcode (* ) *) * statement *
-          fake_mcode (* after info *)
+      | Headed        of header * statement * fake_mcode (* after info *)
       | Break of string mcode * string mcode
       | Continue of string mcode * string mcode
       | Label of ident * string mcode
@@ -3519,6 +3517,11 @@ module Ast0_cocci :
         FStorage of Ast_cocci.storage mcode
       | FType of typeC
       | FInline of string mcode
+    and base_header =
+	Ast0_cocci.base_header =
+	ScopedGuardHeader of string mcode (* scoped_guard *) * string mcode (* ( *) *
+	    expression dots * string mcode (* ) *)
+    and header = base_header wrap
     and cvattr =
       Ast0_cocci.cvattr =
 	CV of Ast_cocci.const_vol mcode

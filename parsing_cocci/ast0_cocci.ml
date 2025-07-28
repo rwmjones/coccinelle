@@ -425,9 +425,7 @@ and base_statement =
 	             expression * string mcode (* ) *) * string mcode (* { *) *
 	             statement (*decl*) dots *
 	             case_line dots * string mcode (* } *)
-  | Headed        of string mcode (* scoped_guard *) * string mcode (* ( *) *
-	             expression dots * string mcode (* ) *) * statement *
-	             fake_mcode (* after info *)
+  | Headed        of header * statement * fake_mcode (* after info *)
   | Break         of string mcode (* break *) * string mcode (* ; *)
   | Continue      of string mcode (* continue *) * string mcode (* ; *)
   | Label         of ident * string mcode (* : *)
@@ -504,6 +502,11 @@ and fninfo =
     FStorage of Ast.storage mcode
   | FType of typeC
   | FInline of string mcode
+
+and base_header =
+    ScopedGuardHeader of string mcode (* scoped_guard *) * string mcode (* ( *) *
+	expression dots * string mcode (* ) *)
+and header = base_header wrap
 
 and cvattr =
     CV of Ast.const_vol mcode
