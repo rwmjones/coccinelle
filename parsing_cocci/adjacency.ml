@@ -43,6 +43,9 @@ let compute_adjacency p =
 	| Ast0.CONTEXT _ -> counter := !counter + 1; x
 	| _ -> failwith "unexpected mcode for ...")
     | _ -> mcode x in
+  let header hd =
+    match Ast0.unwrap hd with
+      Ast0.ScopedGuardHeader(sg,lp,exps,rp) -> rp in
   let statement r k s =
     let s = k s in
     (* a case for each kind of term that has a fake node *)
@@ -67,11 +70,12 @@ let compute_adjacency p =
 	  let adj = { Ast.counter = !counter; Ast.ender = false } in
 	  prev := adj;
 	  Ast0.For(fr,lp,first,rp,body,(info,mc,get_adj()))
-      | Ast0.Headed(sg,lp,exps,rp,body,(info,mc,_)) ->
+      | Ast0.Headed(head,body,(info,mc,_)) ->
+	  let rp = header head in
 	  let body = redo rp body in
 	  let adj = { Ast.counter = !counter; Ast.ender = false } in
 	  prev := adj;
-	  Ast0.Headed(sg,lp,exps,rp,body,(info,mc,get_adj()))
+	  Ast0.Headed(head,body,(info,mc,get_adj()))
       | Ast0.Iterator(nm,lp,args,rp,body,(info,mc,_)) ->
 	  let body = redo rp body in
 	  let adj = { Ast.counter = !counter; Ast.ender = false } in
