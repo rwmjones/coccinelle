@@ -239,6 +239,9 @@ val switch :
 val scopedguard :
   Data.clt -> Data.clt -> Ast0_cocci.expression Ast0_cocci.dots ->
   Data.clt -> Ast0_cocci.statement -> Ast0_cocci.base_statement Ast0_cocci.wrap
+val pragmastmt :
+  string Ast0_cocci.mcode -> Ast0_cocci.ident -> Ast0_cocci.pragmainfo ->
+  Ast0_cocci.statement -> Ast0_cocci.base_statement Ast0_cocci.wrap
 val ret_exp :
   (string * Data.clt) -> Ast0_cocci.expression ->
   Data.clt -> Ast0_cocci.base_statement Ast0_cocci.wrap

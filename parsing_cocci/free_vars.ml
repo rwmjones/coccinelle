@@ -994,6 +994,7 @@ let astfvs metavars bound =
     | Ast.ForHeader _ -> "ForHeader"
     | Ast.IteratorHeader _ -> "IteratorHeader"
     | Ast.ScopedGuardHeader _ -> "ScopedGuardHeader"
+    | Ast.PragmaHeader _ -> "PragmaHeader"
     | Ast.SwitchHeader _ -> "SwitchHeader"
     | Ast.Break _ -> "Break"
     | Ast.Continue _ -> "Continue"

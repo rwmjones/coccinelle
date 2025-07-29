@@ -1447,6 +1447,7 @@ and anything = function
   | Ast0.AttributeTag(d) -> Ast.AttributeTag(attribute d)
   | Ast0.AttrArgTag(d) -> Ast.AttrArgTag(attr_arg d)
   | Ast0.TopTag(d) -> Ast.Code(top_level d)
+  | Ast0.PragmaInfoTag(_) -> failwith "not possible"
   | Ast0.IsoWhenTag(_) -> failwith "not possible"
   | Ast0.IsoWhenTTag(_) -> failwith "not possible"
   | Ast0.IsoWhenFTag(_) -> failwith "not possible"

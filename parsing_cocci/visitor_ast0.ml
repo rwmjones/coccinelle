@@ -1614,6 +1614,9 @@ let visitor mode bind option_default
       | Ast0.TopTag(top) ->
 	  let (top_n,top) = top_level top in
 	  (top_n,Ast0.TopTag(top))
+      | Ast0.PragmaInfoTag(pi) ->
+	  let (pi_n,pi) = pragmainfo pi in
+	  (pi_n,Ast0.PragmaInfoTag(pi))
       | Ast0.IsoWhenTag(x) -> (option_default,Ast0.IsoWhenTag(x))
       | Ast0.IsoWhenTTag(e) ->
 	  let (e_n,e) = expression e in

@@ -1579,9 +1579,7 @@ parsepragma:
 	    let op' = Parse_aux.clt2mcode mv clt in
 	    Ast0_cocci.wrap (Ast0_cocci.MetaPragmaInfo (op', cstrt, pure))
 	| _ -> failwith "unexpected pragma token" in
-      Ast0_cocci.wrap
-	(Ast0_cocci.Pragma
-	   (Parse_aux.clt2mcode "#pragma" clt, inline_id aft ident,body)) }
+      (Parse_aux.clt2mcode "#pragma" clt, inline_id aft ident,body) }
 
 defineop:
   TDefine
@@ -1879,8 +1877,7 @@ statement:
 | TScopedguard TOPar eexpr_list TCPar single_statement
     { Parse_aux.scopedguard $1 $2 $3 $4 $5 }
 | parsepragma single_statement
-    { let (prg,id,body) = $1 in
-    Ast0_cocci.wrap(Ast0_cocci.PragmaHeader(prg,id,body,$2)) }
+    { let (prg,id,body) = $1 in Parse_aux.pragmastmt prg id body $2 }
 | TReturn eexpr TPtVirg { Parse_aux.ret_exp $1 $2 (snd $3) }
 | TReturn initialize_metalist_or_list(TOBrace) TPtVirg
   { Parse_aux.ret_exp $1 (Ast0.wrap(Ast0.TupleExpr $2)) (snd $3) }
@@ -3312,7 +3309,7 @@ minus_fun_or_type:
 | ctype                  { Ast0_cocci.wrap(Ast0_cocci.Ty($1)) }
 | parsepragma
     { let (prg,id,body) = $1 in
-    Ast0_cocci.wrap(Ast0_cocci.PragmaTop(prg,id,body)) }
+    Ast0_cocci.wrap(Ast0_cocci.Pragma(prg,id,body)) }
 
 toplevel_seq_startne(after_dots_init):
   a=stm_dots_ell b=after_dots_init           { a::b }
@@ -3369,7 +3366,7 @@ plus_start:
     { Ast0_cocci.wrap(Ast0_cocci.OTHER($1))::$2 }
 | parsepragma
     { let (prg,id,body) = $1 in
-    [Ast0_cocci.wrap(Ast0_cocci.OTHER(Ast0_cocci.wrap(Ast0_cocci.PragmaTop(prg,id,body))))] }
+    [Ast0_cocci.wrap(Ast0_cocci.OTHER(Ast0_cocci.wrap(Ast0_cocci.Pragma(prg,id,body))))] }
 | decl_statement_expr plus_after_stm
     { (List.map (function x -> Ast0_cocci.wrap(Ast0_cocci.OTHER(x))) $1)@$2 }
 

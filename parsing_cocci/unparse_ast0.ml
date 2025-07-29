@@ -1059,6 +1059,7 @@ let rec unparse_anything x =
   | Ast0.AttributeTag(d) -> print_attribute d
   | Ast0.AttrArgTag(d)   -> print_attr_arg d
   | Ast0.TopTag(d)       -> top_level d
+  | Ast0.PragmaInfoTag(x)-> pragmainfo x
   | Ast0.IsoWhenTag(x)   -> U.print_when_modif x
   | Ast0.IsoWhenTTag(e)  -> expression e
   | Ast0.IsoWhenFTag(e)  -> expression e

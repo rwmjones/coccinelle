@@ -5,7 +5,7 @@
  *)
 
 (* create an index for each constructor *)
-(* current max is 204, also unused: {9,163, 164}
+(* current max is 204, also unused: {9}
 *)
 
 (* doesn't really work - requires that identical terms with no token
@@ -144,6 +144,7 @@ let field d =
   | Ast0.Field(ty,id,_bf,_endattr,sem) -> [55]
   | Ast0.MacroDeclField(name,lp,args,rp,attr,sem) -> [59]
   | Ast0.CppField(_) -> [202]
+  | Ast0.PragmaField(_) -> [164]
   | Ast0.DisjField(_,decls,_,_) -> [189] (* added after *)
   | Ast0.ConjField(_,decls,_,_) -> [190] (* added after *)
   | Ast0.AccSpec(_) -> [203]
@@ -219,6 +220,7 @@ let statement s =
   | Ast0.TopId(ty) -> [186]
   | Ast0.TopInit(init) -> [146]
   | Ast0.CppTop(di) -> [194]
+  | Ast0.Pragma _ -> [163]
   | Ast0.Dots(d,whencode) -> [84]
   | Ast0.Undef(def,id) -> [151]
   | Ast0.Define(def,id,params,body) -> [119]

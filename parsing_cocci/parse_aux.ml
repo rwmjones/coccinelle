@@ -565,6 +565,10 @@ let scopedguard sg lp e rp s =
 	 (clt2mcode "scoped_guard" sg, clt2mcode "(" lp,e,clt2mcode ")" rp)) in
   Ast0.wrap(Ast0.Headed(header,s,make_fake_mcode()))
 
+let pragmastmt prg id pi s =
+  let header = Ast0.wrap (Ast0.PragmaHeader(prg,id,pi)) in
+  Ast0.wrap(Ast0.Headed(header,s,make_fake_mcode()))
+
 let ret_exp r e pv =
   Ast0.wrap(Ast0.ReturnExpr(clt2mcode (fst r) (snd r),e,clt2mcode ";" pv))
 

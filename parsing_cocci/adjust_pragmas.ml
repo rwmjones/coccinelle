@@ -138,6 +138,20 @@ let rec right_statement s =
   | Ast0.TopInit(init) -> None
   | Ast0.Dots(d,whn) -> None
   | Ast0.CppTop(di) -> None
+  | Ast0.Pragma(prg,id,pi) ->
+      (match Ast0.unwrap pi with
+	Ast0.PragmaString(str) ->
+	  call_right right_mcode str s
+	    (function str ->
+	      Ast0.Pragma(prg,id,Ast0.rewrap pi (Ast0.PragmaString(str))))
+      | Ast0.PragmaDots(str) ->
+	  call_right right_mcode str s
+	    (function str ->
+	      Ast0.Pragma(prg,id,Ast0.rewrap pi (Ast0.PragmaString(str))))
+      | Ast0.MetaPragmaInfo(nm,a,b) ->
+	  call_right right_mcode nm s
+	    (function nm ->
+	      Ast0.Pragma(prg,id,Ast0.rewrap pi (Ast0.MetaPragmaInfo(nm,a,b)))))
   | Ast0.Undef(def,id) ->
       (* nothing available for ident, and not sure code can appear
 	 here anyway *)
