@@ -938,6 +938,7 @@ and pp_string_format (e,ii) =
         pr_elem iipttvirg_when_emptyfield
 
     | CppDirectiveStruct cpp -> pp_directive cpp
+    | PragmaField(hd,fld) -> pp_pragmaheader hd; pp_field fld
     | IfdefStruct ifdef -> pp_ifdef ifdef
 
     (* C++ *)
@@ -1358,6 +1359,11 @@ and pp_init (init, iinit) =
 	pp_arg_list args;
         pr_elem i3;
 
+  and pp_prgmaheader ((name,rest),ii) =
+    let (ipragma,ieol) = Common.tuple_of_list2 ii in
+    pr_elem ipragma; pr_space();
+    pp_name name; pr_space(); pr_elem rest; pr_elem ieol
+
 (* ---------------------- *)
   and pp_def_start defbis iifunc1 iifunc2 ifakestart isto =
     let {f_name = name;
@@ -1509,11 +1515,6 @@ and pp_init (init, iinit) =
 	);
 	define_val defval;
 	pr_elem ieol
-
-    | Pragma((name,rest), ii) ->
-	let (ipragma,ieol) = Common.tuple_of_list2 ii in
-	pr_elem ipragma; pr_space();
-	pp_name name; pr_space(); pr_elem rest; pr_elem ieol
 
     | OtherDirective (ii) ->
 	List.iter pr_elem ii

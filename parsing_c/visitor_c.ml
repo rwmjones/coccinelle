@@ -432,8 +432,8 @@ and vk_statement = fun bigf (st: Ast_c.statement) ->
         cal +> List.iter (fun ((param,st),ii) -> vk_param bigf param; statf st; iif ii)
     | Selection  (Switch (e, st)) ->
         vk_expr bigf e; statf st;
-    | Iteration  (Headed (es, st)) ->
-        vk_argument_list bigf es; statf st;
+    | Iteration  (Headed (hd, st)) ->
+        vk_header bigf hd; statf st;
     | Iteration  (While (first, st)) ->
 	(match first with
 	  WhileExp(e) ->
@@ -501,7 +501,11 @@ and vk_statement_sequencable = fun bigf stseq ->
 
   in f (k, bigf) stseq
 
-
+and vk_header = fun bigf hd ->
+  let iif ii = vk_ii bigf ii in
+  match hd with
+    ScopedGuardHeader((s,es),ii) -> vk_argument_list bigf es; iif ii
+  | PragmaHeader(hd) -> vk_pragmaheader bigf hd
 
 and vk_type = fun bigf t ->
   let iif ii = vk_ii bigf ii in
@@ -721,6 +725,9 @@ and vk_struct_field = fun bigf field ->
 
     | CppDirectiveStruct directive ->
         vk_cpp_directive bigf directive
+    | PragmaField (hd,fld) ->
+	vk_pragmaheader bigf hd;
+	vk_struct_field bigf fld;
     | IfdefStruct ifdef ->
         vk_ifdef_directive bigf ifdef
 
@@ -730,9 +737,6 @@ and vk_struct_field = fun bigf field ->
     | ConstructDestructField cd -> vk_constr_destr bigf cd
   in
   f (k, bigf) field
-
-
-
 
 and vk_struct_fieldkinds = fun bigf onefield_multivars ->
   let iif ii = vk_ii bigf ii in
@@ -859,6 +863,13 @@ and vk_base_class = fun bigf bc -> (* not parametrizable *)
   | CProtected name -> vk_name bigf name
   | CPrivate name -> vk_name bigf name
 
+and vk_pragmaheader = fun bigf hd -> (* not parametrizable *)
+  let iif ii = vk_ii bigf ii in
+  let ((name, info), ii) = hd in
+  vk_name bigf name;
+  vk_info bigf info;
+  iif ii
+
 and vk_base_class_list = fun bigf ts ->
   let iif ii = vk_ii bigf ii in
   ts +> List.iter (fun (base_class,iicomma) ->
@@ -879,6 +890,8 @@ and vk_toplevel = fun bigf p ->
         iif ii
 
     | CppTop top -> vk_cpp_directive bigf top
+    | PragmaTop(hd,top) -> vk_pragmaheader bigf hd; vk_toplevel bigf top
+    | Pragma(hd) -> vk_pragmaheader bigf hd
     | IfdefTop ifdefdir -> vk_ifdef_directive bigf ifdefdir
 
     | NotParsedCorrectly ii -> iif ii
@@ -964,10 +977,6 @@ and vk_cpp_directive bigf directive =
         iif ii;
         vk_define_kind bigf defkind;
         vk_define_val bigf defval
-    | Pragma ((id,rest),ii) ->
-	vk_name bigf id;
-	vk_info bigf rest;
-	iif ii
     | OtherDirective (ii) ->
         iif ii
     | UsingTypename((name,def),ii) ->
@@ -1521,11 +1530,9 @@ and vk_statement_s = fun bigf st ->
                   ((vk_param_s bigf param, statf st), vk_ii_s bigf ii))))
       | Selection (Switch (e, st))   ->
           Selection  (Switch ((vk_expr_s bigf) e, statf st))
-      | Iteration (Headed (es, st)) ->
-	  let es =
-	    es +>
-	    List.map (fun (e,ii) -> vk_argument_s bigf e, vk_ii_s bigf ii) in
-          Iteration  (Headed (es, statf st))
+      | Iteration (Headed (hd, st)) ->
+	  let hd = hd +> vk_header_s bigf in
+          Iteration  (Headed (hd, statf st))
       | Iteration (While (first, st))    ->
 	(match first with
 	  WhileExp(e) ->
@@ -1650,8 +1657,13 @@ and vk_asmbody_s = fun bigf (string_list, colon_list) ->
     iif ii
   )
 
-
-
+and vk_header_s = fun bigf hd ->
+  let iif ii = vk_ii_s bigf ii in
+  match hd with
+    ScopedGuardHeader((s,es),ii) ->
+      let es = es +> List.map (fun (e,ii) -> vk_argument_s bigf e, iif ii) in
+      ScopedGuardHeader((s,es), iif ii)
+  | PragmaHeader(hd) -> PragmaHeader(vk_pragmaheader_s bigf hd)
 
 (* todo? a visitor for qualifier *)
 and vk_type_s = fun bigf t ->
@@ -1902,6 +1914,8 @@ and vk_struct_field_s = fun bigf field ->
 
   | CppDirectiveStruct directive ->
       CppDirectiveStruct (vk_cpp_directive_s bigf directive)
+    | PragmaField (hd,fld) ->
+	PragmaField (vk_pragmaheader_s bigf hd, vk_struct_field_s bigf fld)
   | IfdefStruct ifdef ->
       IfdefStruct (vk_ifdef_directive_s bigf ifdef)
   | FunctionField def -> FunctionField (vk_def_s bigf def)
@@ -1992,6 +2006,11 @@ and vk_constr_destr_s = fun bigf d ->
 	   iif ii)
   in f (k, bigf) d
 
+and vk_pragmaheader_s = fun bigf hd -> (* not parametrizable *)
+  let iif ii = vk_ii_s bigf ii in
+  let ((name, info), ii) = hd in
+  ((vk_name_s bigf name, vk_info_s bigf info), iif ii)
+
 and vk_base_class_s = fun bigf bc -> (* not parametrizable *)
   let iif ii = vk_ii_s bigf ii in
   let (unwrap_bc, ii) = bc in
@@ -2027,6 +2046,9 @@ and vk_toplevel_s = fun bigf p ->
           iif ii
           )
     | CppTop top -> CppTop (vk_cpp_directive_s bigf top)
+    | PragmaTop(hd,top) ->
+	PragmaTop(vk_pragmaheader_s bigf hd, vk_toplevel_s bigf top)
+    | Pragma(hd) -> Pragma(vk_pragmaheader_s bigf hd)
     | IfdefTop ifdefdir -> IfdefTop (vk_ifdef_directive_s bigf ifdefdir)
 
     | NotParsedCorrectly ii -> NotParsedCorrectly (iif ii)
@@ -2085,8 +2107,6 @@ and vk_cpp_directive_s = fun bigf top ->
     | Define ((s,ii), (defkind, defval)) ->
         Define ((s, iif ii),
                (vk_define_kind_s bigf defkind, vk_define_val_s bigf defval))
-    | Pragma((id,rest),ii) ->
-	Pragma((vk_name_s bigf id, vk_info_s bigf rest),iif ii)
     | OtherDirective (ii) -> OtherDirective (iif ii)
     | UsingTypename((name,def),ii) ->
 	UsingTypename((vk_name_s bigf name,vk_type_s bigf def),iif ii)

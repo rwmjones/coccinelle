@@ -75,6 +75,7 @@ and field =
       (string * argument wrap2 list * attribute list * initialiser) wrap
   | MacroDeclFieldMarker of string wrap
   | CppDirectiveStruct of cpp_directive
+  | PragmaField of pragmaheader * field
   | IfdefStruct of ifdef_directive
 and field_declaration = FieldDeclList of fieldkind wrap2 list wrap
 and fieldkind =
@@ -219,7 +220,7 @@ and iteration =
   | DoWhile of statement * expression
   | For of declOrExpr * statement
   | MacroIteration of string * argument wrap2 list * statement
-  | Headed of argument wrap2 (* , *) list * statement
+  | Headed of header * statement
 and jump =
     Goto of name
   | Continue
@@ -233,6 +234,10 @@ and colon_option = colon_option_bis wrap
 and colon_option_bis = ColonMisc | ColonExpr of expression
 and exec_code_bis = ExecEval of expression | ExecToken
 and exec_code = exec_code_bis wrap
+and header =
+  ScopedGuardHeader of (string * argument wrap2 (* , *) list) wrap
+| PragmaHeader of pragmaheader
+and pragmaheader = (name * info) wrap
 and declaration =
     DeclList of (onedecl wrap2 list * bool) wrap
   | MacroDecl of
@@ -307,7 +312,6 @@ and base_class = base_class_bis wrap
 and cpp_directive =
     Define of define
   | Include of includ
-  | Pragma of (name * info) wrap
   | OtherDirective of il
   | UsingTypename of (name * fullType) wrap
   | UsingNamespace of name wrap
@@ -364,6 +368,8 @@ and toplevel =
     Declaration of declaration
   | Definition of definition
   | CppTop of cpp_directive
+  | PragmaTop of pragmaheader * toplevel
+  | Pragma of pragmaheader
   | IfdefTop of ifdef_directive
   | MacroTop of string * argument wrap2 list * il
   | EmptyDef of il

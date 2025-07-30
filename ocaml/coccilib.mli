@@ -105,6 +105,7 @@ module Ast_c :
       | MacroDeclFieldInit of (string * argument wrap2 list * attribute list * initialiser) wrap
       | MacroDeclFieldMarker of string wrap
       | CppDirectiveStruct of cpp_directive
+      | PragmaField of pragmaheader * field
       | IfdefStruct of ifdef_directive
     and field_declaration =
       Ast_c.field_declaration =
@@ -297,7 +298,7 @@ module Ast_c :
       | DoWhile of statement * expression
       | For of declOrExpr * statement
       | MacroIteration of string * argument wrap2 list * statement
-      | Headed of argument wrap2 (* , *) list * statement
+      | Headed of header * statement
     and jump =
       Ast_c.jump =
         Goto of name
@@ -318,6 +319,10 @@ module Ast_c :
         ExecEval of expression
       | ExecToken
     and exec_code = exec_code_bis wrap
+    and header =
+	ScopedGuardHeader of (string * argument wrap2 (* , *) list) wrap
+      | PragmaHeader of pragmaheader
+    and pragmaheader = (name * info) wrap
     and declaration =
       Ast_c.declaration =
         DeclList of (onedecl wrap2 list * bool) wrap
@@ -474,6 +479,8 @@ module Ast_c :
         Declaration of declaration
       | Definition of definition
       | CppTop of cpp_directive
+      | PragmaTop of pragmaheader * toplevel
+      | Pragma of pragmaheader
       | IfdefTop of ifdef_directive
       | MacroTop of string * argument wrap2 list * il
       | EmptyDef of il

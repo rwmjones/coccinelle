@@ -274,6 +274,7 @@ and fullType = typeQualifier * attribute list * typeC
 
             (* cppext: *)
            | CppDirectiveStruct of cpp_directive
+	   | PragmaField of pragmaheader * field
            | IfdefStruct of ifdef_directive (* * field list list *)
 
 
@@ -558,7 +559,7 @@ and statement = statementbis wrap3
     | For     of declOrExpr * statement
     (* cppext: *)
     | MacroIteration of string * argument wrap2 list * statement
-    | Headed of argument wrap2 (* , *) list * statement
+    | Headed of header * statement
 
   and jump  = Goto of name
             | Continue | Break
@@ -577,6 +578,12 @@ and statement = statementbis wrap3
   | ExecToken
 
   and exec_code = exec_code_bis wrap
+
+  and header =
+    ScopedGuardHeader of (string * argument wrap2 (* , *) list) wrap
+  | PragmaHeader of pragmaheader
+
+  and pragmaheader = (name * info) wrap
 
 (* ------------------------------------------------------------------------- *)
 (* Declaration *)
@@ -704,7 +711,6 @@ and base_class = base_class_bis wrap
 and cpp_directive =
   | Define of define
   | Include of includ
-  | Pragma of (name * info) wrap
   | OtherDirective of il
 (*| Ifdef ? no, ifdefs are handled differently, cf ifdef_directive below *)
   (* C++ *)
@@ -847,6 +853,9 @@ and toplevel =
 
   (* cppext: *)
   | CppTop of cpp_directive
+  | PragmaTop of pragmaheader * toplevel
+  | Pragma of pragmaheader
+
   | IfdefTop of ifdef_directive (* * toplevel list *)
 
   (* cppext: *)
