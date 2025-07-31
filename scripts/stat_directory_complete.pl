@@ -268,18 +268,6 @@ foreach my $c (@cfiles) {
   my $found = 0;
   my $time = 0;
   while(<TMP>) {
-# before -test_okfailed
-#    if (/real[ \t]+([0-9])+m([0-9]+)[.]([0-9]+)/) {
-#      $found++;
-#
-#      $time = $1 * 60.0;   # minutes
-#      $time += $2;         # seconds
-#      $time += $3 / 1000.0; # 1/1000th sec.
-#
-#      pr2 (sprintf "%4.1fs\n", $time);
-#      printf "I: %15s  & %4.1fs\n", $c, $time;
-#
-#    }
     if (/time: (.*)/) {
       $found++;
 

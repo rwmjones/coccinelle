@@ -103,7 +103,6 @@ let compare_one score expected =
     Hashtbl.add score hashkey (Common.Pb s)
 
 (* Prints regression test statistics and information + updates score files.
- * (perhaps split, but then also have to refactor Common.regression_testing_vs)
  *
  * <test_dir> The directory in which the regression test files are stored
  * <score>    The new test information

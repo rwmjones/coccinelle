@@ -4470,87 +4470,6 @@ type score_list = (string (* usually a filename *) * score_result) list
 
 let empty_score () = (Hashtbl.create 101 : score)
 
-(* be insensitive to newlines, to allow improvements in the error message
-formatting *)
-let close_enough s1 s2 =
-  let first = String.concat " " (Str.split (Str.regexp "\n") s1) in
-  let second = String.concat " " (Str.split (Str.regexp "\n") s2) in
-  let first = String.concat " " (Str.split (Str.regexp "  +") first) in
-  let second = String.concat " " (Str.split (Str.regexp "  +") second) in
-  first = second
-
-let regression_testing_vs newscore bestscore =
-
-  let newbestscore = empty_score () in
-
-  let allres =
-    (hash_to_list newscore +> List.map fst)
-      $+$
-    (hash_to_list bestscore +> List.map fst)
-  in
-  begin
-    allres +> List.iter (fun res ->
-      match
-        optionise (fun () -> Hashtbl.find newscore res),
-        optionise (fun () -> Hashtbl.find bestscore res)
-      with
-      | None, None -> raise (Impossible 5)
-      | Some x, None ->
-          Printf.printf "new test file appeared: %s\n" res;
-          Hashtbl.add newbestscore res x;
-      | None, Some x ->
-          Printf.printf "old test file disappeared: %s\n" res;
-      | Some newone, Some bestone ->
-          (match newone, bestone with
-          | Ok, Ok ->
-              Hashtbl.add newbestscore res Ok
-          | Pb x, Ok | PbKnown x, Ok ->
-              Printf.printf
-		"PBBBBBBBB: a test file does not work anymore!!! : %s\n" res;
-              Printf.printf "Error : %s\n" x;
-              Hashtbl.add newbestscore res Ok
-          | Ok, Pb x | Ok, PbKnown x ->
-              Printf.printf "Great: a test file now works: %s\n" res;
-              Hashtbl.add newbestscore res Ok
-          | Pb x, Pb y | PbKnown x, PbKnown y ->
-              Hashtbl.add newbestscore res (Pb x);
-              if not (close_enough x y)
-              then begin
-                Printf.printf
-		  "Semipb: still error but not same error : %s\n" res;
-                Printf.printf "%s\n" (chop ("Old error: " ^ y));
-                Printf.printf "New error: %s\n" x;
-              end
-          | Pb x, PbKnown y ->
-              (* as long as known failures keep being defined by filenames,
-              this can't happen *)
-              Printf.printf "a test failure is no longer marked as known: %s\n" res;
-              Printf.printf "New error: %s\n" x;
-              Hashtbl.add newbestscore res (Pb x);
-          | PbKnown x, Pb y ->
-              (* same caveat as previous case *)
-              Printf.printf "a test failure is now marked as known: %s\n" res;
-              Printf.printf "New error: %s\n" x;
-              Hashtbl.add newbestscore res (Pb x);
-          )
-    );
-    flush stdout; flush stderr;
-    newbestscore
-  end
-
-let regression_testing newscore best_score_file =
-
-  pr2 ("regression file: "^ best_score_file);
-  let (bestscore : score) =
-    if not (Sys.file_exists best_score_file)
-    then write_value (empty_score()) best_score_file;
-    get_value best_score_file
-  in
-  let newbestscore = regression_testing_vs newscore bestscore in
-  write_value newbestscore (best_score_file ^ ".old");
-  write_value newbestscore best_score_file;
-  ()
-
 let total_scores score =
   let apparent_total = hash_to_list score +> List.length in
   let known_failures = hash_to_list score +> List.filter
@@ -4561,7 +4480,6 @@ let total_scores score =
   let good  = hash_to_list score +> List.filter
     (fun (s, v) -> v = Ok) +> List.length in
   good, apparent_total - known_failures, known_failures
-
 
 let print_total_score score =
   pr2 "total score";

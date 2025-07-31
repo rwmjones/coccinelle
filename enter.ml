@@ -42,8 +42,6 @@ let c_test_all = ref false
 let cpp_test_all = ref false
 let test_all = ref false
 let test_spacing = ref false
-let test_okfailed = ref false
-let test_regression_okfailed = ref false
 
 (* action mode *)
 let action = ref ""
@@ -796,10 +794,6 @@ let other_options = [
     "   launch spatch on all files in tests/ and cpptests/ having a .res";
     "--test-spacing", Arg.Set test_spacing,
     "    check that the result matches the .res file exactly";
-    "--test-okfailed", Arg.Set test_okfailed,
-    "    generates .{ok,failed,spatch_ok} files using .res files";
-    "--test-regression-okfailed", Arg.Set test_regression_okfailed,
-    "    process the .{ok,failed,spatch_ok} files in current dir";
 
     "--compare-with-expected",
     Arg.Unit (fun _ -> compare_with_expected := Some ".res"),
@@ -1560,8 +1554,7 @@ let main arglist =
 	&& not (List.mem "--rule-dependencies" arglist) in
     if (Common.inter_set arglist
 	            ["--cocci-file";"--sp-file";"--sp";"--test";"--ctestall";
-                      "--cpptestall";"--testall";"--test-okfailed";
-                      "--test-regression-okfailed"]) <> []
+                      "--cpptestall";"--testall"]) <> []
          || contains_cocci
     then run_profile quiet_profile;
 
@@ -1744,16 +1737,6 @@ let main arglist =
 	      Cocci_args.read_args [file] +> normalize_args in
 	    arg_parse cocci_args "in the cocci file")
 
-    | [] when !test_regression_okfailed ->
-        Testing.test_regression_okfailed ()
-
-    | ((x::xs) as cfiles) when !test_okfailed ->
-        (* do its own timeout on FC.timeout internally *)
-        Inc.for_tests := true;
-        adjust_stdin (List.map (fun x -> (x,None)) cfiles) (fun () ->
-          Testing.test_okfailed !cocci_file cfiles
-          )
-
     (* --------------------------------------------------------- *)
     (* Actions, useful to debug subpart of coccinelle *)
     (* --------------------------------------------------------- *)
@@ -1834,8 +1817,6 @@ let __init_macro_file = !macro_file
 let __init_test_mode = !test_mode
 let __init_test_all = !c_test_all
 let __init_test_spacing = !test_spacing
-let __init_test_okfailed = !test_okfailed
-let __init_test_regression_okfailed = !test_regression_okfailed
 let __init_action = !action
 let __init_compare_with_expected = !compare_with_expected
 let __init_distrib_index = !distrib_index
@@ -1865,8 +1846,6 @@ let reinitialize _ = (* clean start for invocation from OCaml *)
   test_mode := __init_test_mode;
   c_test_all := __init_test_all;
   test_spacing := __init_test_spacing;
-  test_okfailed := __init_test_okfailed;
-  test_regression_okfailed := __init_test_regression_okfailed;
   action := __init_action;
   compare_with_expected := __init_compare_with_expected;
   distrib_index := __init_distrib_index;

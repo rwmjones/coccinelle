@@ -17,14 +17,6 @@ val testall : (string -> unit) -> unit
 val test_spacing : (string -> unit) -> unit
 
 (*****************************************************************************)
-(* works with tests-big/. The .res, .ok, .spatch_ok, .failed, .var *)
-(*****************************************************************************)
-val test_okfailed : filename (*cocci*) -> filename (*c*) list -> unit
-val test_regression_okfailed : unit -> unit
-
-
-
-(*****************************************************************************)
 (* the parameter is the result of Cocci.full_engine *)
 (*****************************************************************************)
 val compare_with_expected : (filename * filename option) list -> string -> unit

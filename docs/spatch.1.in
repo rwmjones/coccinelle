@@ -486,12 +486,6 @@ launch spatch on all files in cpptests/ (C++) having a .res
 .TP
 \fB\-\-testall\fR
 launch spatch on all files in tests/ and cpptests/ having a .res
-.TP
-\fB\-\-test\-okfailed\fR
-generates .{ok,failed,spatch_ok} files using .res files
-.TP
-\fB\-\-test\-regression\-okfailed\fR
-process the .{ok,failed,spatch_ok} files in current dir
 .HP
 \fB\-\-relax\-include\-path\fR
 .PP
