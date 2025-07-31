@@ -25,9 +25,6 @@ let output = ref ""
 (* hide resulting generated file *)
 let hide = ref false
 
-(* path to directory with spgen tests *)
-let test_dir = ref ""
-
 let set_config x = config := x; interactive := false
 
 let anonymous s = if !file = "" then file := s
@@ -62,8 +59,6 @@ let speclist =
   ("--no-output", Arg.Set hide,
    " Don't print the result.");
 
-  ("--test", Arg.Set_string test_dir,
-   "<path_to_tests_dir> Run the regression tests.");
 ]
 
 (* ------------------------------------------------------------------------- *)
@@ -73,11 +68,7 @@ let main _ =
 
   Arg.parse (Arg.align speclist) anonymous usage;
 
-  if !test_dir <> "" then
-
-    Spgen_test.regression_test ~test_dir:(!test_dir)
-
-  else begin
+  begin
 
     if !file = "" then (Arg.usage (Arg.align speclist) usage; exit 1);
     let options =

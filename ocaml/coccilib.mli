@@ -1595,7 +1595,6 @@ module Common :
     val test_all : unit -> unit
     type score_result = Common.score_result = Ok | Pb of string | PbKnown of string
     type score = (string, score_result) Hashtbl.t
-    type score_list = (string * score_result) list
     val empty_score : unit -> score
     val total_scores : score -> int * int * int
     val print_total_score : score -> unit

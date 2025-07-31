@@ -214,7 +214,6 @@ val test_all : unit -> unit
 (* regression testing *)
 type score_result = Ok | Pb of string | PbKnown of string
 type score =      (string (* usually a filename *), score_result) Hashtbl.t
-type score_list = (string (* usually a filename *) * score_result) list
 val empty_score : unit -> score
 val total_scores : score -> int (* good *) * int (* total *) * int (* known failures *)
 val print_total_score: score -> unit

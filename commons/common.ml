@@ -4465,8 +4465,6 @@ type score_result = Ok | Pb of string | PbKnown of string
  (* with sexp *)
 type score = (string (* usually a filename *), score_result) Hashtbl.t
  (* with sexp *)
-type score_list = (string (* usually a filename *) * score_result) list
- (* with sexp *)
 
 let empty_score () = (Hashtbl.create 101 : score)
 
