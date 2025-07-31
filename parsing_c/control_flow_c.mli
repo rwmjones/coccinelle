@@ -30,6 +30,7 @@ type node = node1 * string (* For debugging. Used by print_graph *)
   | ForHeader     of statement * declOrExpr wrap
   | SwitchHeader  of statement * expression wrap
   | ScopedGuardHeader of statement * argument wrap2 list wrap
+  | PragmaHeader of pragmaheader
   | MacroIterHeader of statement * (string * argument wrap2 list) wrap
 
   | EndStatement  of info option

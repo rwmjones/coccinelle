@@ -404,8 +404,8 @@ and pp_string_format (e,ii) =
     | Iteration  (While (WhileDecl (d), st)), [i1;i2;i3;iifakend] ->
 	pr_elem i1; pr_space(); pr_elem i2; pp_decl d; pr_elem i3;
 	indent_if_needed st (function _-> pp_statement st); pr_elem iifakend
-    | Iteration  (Headed (es, st)), [i1;i2;i3;iifakend] ->
-	pr_elem i1; pr_space(); pr_elem i2; pp_arg_list es; pr_elem i3;
+    | Iteration  (Headed (hd, st)), [iifakend] ->
+	pp_header hd;
 	indent_if_needed st (function _-> pp_statement st); pr_elem iifakend
     | Iteration  (DoWhile (st, e)), [i1;i2;i3;i4;i5;iifakend] ->
 	pr_elem i1;
@@ -579,6 +579,12 @@ and pp_string_format (e,ii) =
 		pr_elem icpar
 	    | _ -> raise (Impossible 100)))
         ))
+
+  and pp_header = function
+      ScopedGuardHeader (_, (es,ii)) ->
+	let (i1,i2,i3) = tuple_of_list3 ii in
+	pr_elem i1; pr_space(); pr_elem i2; pp_arg_list es; pr_elem i3
+    | PragmaHeader hd -> pp_pragmaheader hd
 
   and pp_exec_code = function
     ExecEval name, [colon] -> pr_elem colon; pp_expression name
@@ -1648,6 +1654,7 @@ and pp_init (init, iinit) =
     | F.ScopedGuardHeader (_, (es,ii)) ->
 	let (i1,i2,i3) = tuple_of_list3 ii in
 	pr_elem i1; pr_space(); pr_elem i2; pp_arg_list es; pr_elem i3
+    | F.PragmaHeader hd -> pp_pragmaheader hd
 
     | F.ForHeader (_st, ((first), ii)) ->
 	let (i1,i2,i3) = tuple_of_list3 ii in

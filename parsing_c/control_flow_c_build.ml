@@ -507,11 +507,11 @@ let rec aux_statement : (nodei option * xinfo) -> statement -> nodei list -> nod
   | Selection (Ast_c.If _) -> snd (mk_If starti lbl xi_lbl stmt children)
 
    (* ------------------------- *)
-  | Iteration (Ast_c.Headed (es, st)) -> (* TODO verify implementation is correct *)
+  | Iteration (Ast_c.Headed (hd, st)) -> (* TODO verify implementation is correct *)
       let (i1,i2,i3, iifakeend) = tuple_of_list4 ii in
       let ii = [i1;i2;i3] in
 
-      let newi = !g +> add_node (ScopedGuardHeader (stmt, (es,ii))) lbl "scoped_guard" children in
+      let newi = !g +> add_node (header hd) lbl "scoped_guard" children in
       !g +> add_arc_opt (starti, newi);
       let afteri = !g +>
         add_node (AfterNode NormalAfterNode) lbl "[after]" nochildren in
@@ -1206,6 +1206,10 @@ and mk_If (starti :nodei option) (labels :int list) (xi_lbl :xinfo)
       end
     end
   | x -> error_cant_have x
+
+and header = function
+    Ast_c.ScopedGuardHeader hd -> ScopedGuardHeader hd
+  | Ast_c.PragmaHeader hd -> PragmaHeader hd
 
 (* Builds the CFG for an Ifdef_Ite selection statement, i.e.
  *
