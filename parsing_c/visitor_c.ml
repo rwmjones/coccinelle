@@ -1091,9 +1091,11 @@ and vk_node = fun bigf node ->
     | F.DoWhileTail (e,ii) ->
         iif ii;
         vk_expr bigf e
-    | F.ScopedGuardHeader (_, (es,ii)) ->
+    | F.ScopedGuardHeader (_, ((s,es),ii)) ->
         iif ii;
 	vk_argument_list bigf es
+    | F.PragmaHeader (_, hd) ->
+	vk_pragmaheader bigf hd
     | F.WhileHeader (_, (WhileDecl (d), ii)) ->
         iif ii;
         d +> (vk_decl bigf);
@@ -2241,11 +2243,13 @@ and vk_node_s = fun bigf node ->
         F.IfHeader    (st, (vk_expr_s bigf e, iif ii))
     | F.SwitchHeader (st, (e,ii)) ->
         F.SwitchHeader(st, (vk_expr_s bigf e, iif ii))
-    | F.ScopedGuardHeader (st, (es,ii)) ->
+    | F.ScopedGuardHeader (st, ((s,es),ii)) ->
 	let es =
 	  es +>
 	  List.map (fun (e,ii) -> vk_argument_s bigf e, iif ii) in
-	F.ScopedGuardHeader (st, (es, iif ii))
+	F.ScopedGuardHeader (st, ((s,es), iif ii))
+    | F.PragmaHeader (st,hd) ->
+	F.PragmaHeader (st,vk_pragmaheader_s bigf hd)
     | F.TryHeader (st,info) ->
         F.TryHeader (st, infof info)
     | F.CatchHeader (param,ii) ->

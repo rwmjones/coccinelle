@@ -256,13 +256,13 @@ let inline_id aft = function
 %token<string * Data.clt> Tattr TAttrArg
 
 %token <Data.clt> TVAEllipsis
-%token <Data.clt> TIf TElse TWhile TFor TDo TSwitch TCase TDefault TScopedguard
+%token <Data.clt> TIf TElse TWhile TFor TDo TSwitch TCase TDefault
 %token <string * Data.clt> TReturn
 %token <string * Data.clt> TCoAwaitYield
 %token <Data.clt> TBreak TContinue TGoto TSizeof TFunDecl TFunProto TNew Tdelete
 %token <string * Data.clt> TTypeof
 %token <Data.clt> Tdecimal Texec
-%token <string * Data.clt> TIdent TTypeId TDeclarerId TIteratorId TSymId TQualId
+%token <string * Data.clt> TIdent TTypeId TDeclarerId TIteratorId TSymId TQualId TScopedguard
 %token <Ast_cocci.added_string * Data.clt> TDirective
 %token <Data.clt> TAttr_
 

@@ -400,8 +400,7 @@ let (type_field:
   let res = ref [] in
 
   let rec aux_fields fields =
-    fields +> List.iter (fun x ->
-      match x with
+    let rec typeloop = function
       | DeclarationField (FieldDeclList (onefield_multivars, iiptvirg)) ->
           onefield_multivars +> List.iter (fun (fieldkind, iicomma) ->
             match fieldkind with
@@ -441,6 +440,7 @@ let (type_field:
 
       | EmptyField info -> ()
       | FunctionField def -> ()
+      | PragmaField(hd,fld) -> typeloop fld
       | AccSpec info -> ()
       | ConstructDestructField _ -> pr2_once "ConstructorDestructorTodo"; ()
       | MacroDeclField _ -> pr2_once "MacroDeclField Todo"; ()
@@ -448,8 +448,8 @@ let (type_field:
       | MacroDeclFieldMarker _ -> ()
 
       | CppDirectiveStruct _
-      | IfdefStruct _ -> pr2_once "StructCpp";
-    )
+      | IfdefStruct _ -> pr2_once "StructCpp" in
+    fields +> List.iter typeloop
   in
   aux_fields fields;
   match !res with

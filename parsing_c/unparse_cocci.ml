@@ -1143,6 +1143,10 @@ and field d =
       print_attribute_list attr;
       mcode print_string sem
   | Ast.CppField(di) -> directive di
+  | Ast.PragmaField(hd,fld) ->
+      pp_pragma_header hd;
+      force_newline();
+      annotated_field fld
   | Ast.AccSpec(decl,dd) -> mcode print_string_box decl; mcode print_string_box dd
 
 and pragmainfo pi =
@@ -1153,6 +1157,10 @@ and pragmainfo pi =
       handle_metavar name (function
         | Ast_c.MetaPragmaInfoVal(rest) -> print_text (Ast_c.str_of_info rest)
         | _ -> error name pi "pragma info value expected")
+
+and pp_pragma_header (prg,id,pi) =
+  mcode print_string prg; pr_space(); ident id; pr_space();
+  pragmainfo pi
 
 and whileinfo cond =
   match cond with
@@ -1165,9 +1173,6 @@ and directive di =
       mcode print_string inc; print_text " "; mcode inc_file s
   | Ast.MetaInclude(inc,s) ->
       mcode print_string inc; print_text " "; expression s
-  | Ast.Pragma(prg,id,body) ->
-      mcode print_string prg; pr_space(); ident id; pr_space();
-      pragmainfo body
   | Ast.UsingNamespace(usng,nmspc,name,sem) ->
       mcode print_string usng; pr_space();
       mcode print_string nmspc; pr_space();
@@ -1420,6 +1425,7 @@ and rule_elem arity re =
       pr_arity arity;
       mcode print_string sg; pr_space(); mcode print_string_box lp;
       dots (function _ -> ()) arg_expression exps; close_box(); mcode print_string rp
+  | Ast.PragmaHeader(hd) -> pp_pragma_header hd
   | Ast.SwitchHeader(switch,lp,exp,rp) ->
       pr_arity arity;
       mcode print_string switch; pr_space(); mcode print_string_box lp;

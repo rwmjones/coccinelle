@@ -519,6 +519,9 @@ let rec field_pos decl snp
   | Ast0.CppField di ->
       let constructor ~item = Ast0.CppField item in
       item_wrap ~item:di ~item_posfn:directive_pos ~constructor snp
+  | Ast0.PragmaField ((pragmc, id, praginfo),fld) ->
+      let constructor ~id = Ast0.PragmaField((pragmc, id, praginfo),fld) in
+      id_wrap ~id ~constructor snp
   | Ast0.AccSpec (mc,dd) ->
       let constructor ~mc = Ast0.AccSpec (mc,dd) in
       mcode_wrap ~mc ~constructor snp
@@ -535,9 +538,6 @@ and directive_pos di snp
   | Ast0.MetaInclude (incmc,filemc) ->
       let constructor ~mc = Ast0.MetaInclude(mc, filemc) in
       mcode_wrap ~mc:incmc ~constructor snp
-  | Ast0.Pragma (pragmc, id, praginfo) ->
-      let constructor ~id = Ast0.Pragma(pragmc, id, praginfo) in
-      id_wrap ~id ~constructor snp
   | Ast0.UsingNamespace (usngmc,nmspcmc,namemc,semmc) ->
       let constructor ~mc = Ast0.UsingNamespace(usngmc, mc, namemc, semmc) in
       mcode_wrap ~mc:nmspcmc ~constructor snp
@@ -589,6 +589,10 @@ let rec statement_pos s snp
       let c ~item = Ast0.CppTop item in
       item_wrap ~item:di ~item_posfn:directive_pos ~constructor:c snp
 
+  | Ast0.Pragma ((pragmc, id, praginfo)) ->
+      let constructor ~id = Ast0.Pragma((pragmc, id, praginfo)) in
+      id_wrap ~id ~constructor snp
+
   | Ast0.Undef (defmc, id) ->
       let constructor ~id = Ast0.Undef(defmc, id) in
       id_wrap ~id ~constructor snp
@@ -635,9 +639,18 @@ let rec statement_pos s snp
   | Ast0.While (whmc, l, cond, r, s, a) ->
       let constructor ~mc = Ast0.While (mc, l, cond, r, s, a) in
       mcode_wrap ~mc:whmc ~constructor snp
-  | Ast0.Headed (sg, l, exp, r, s, a) ->
-      let constructor ~mc = Ast0.Headed(mc, l, exp, r, s, a) in
-      mcode_wrap ~mc:sg ~constructor snp
+  | Ast0.Headed (hd, s, a) ->
+      (match Ast0.unwrap hd with
+	Ast0.ScopedGuardHeader(sg,lp,es,rp) ->
+	  let constructor ~mc =
+	    let sg = Ast0.rewrap hd (Ast0.ScopedGuardHeader(mc,lp,es,rp)) in
+	    Ast0.Headed (sg, s, a) in
+	  mcode_wrap ~mc:sg ~constructor snp
+      | Ast0.PragmaHeader((prg,id,pi)) ->
+	  let constructor ~mc =
+	    let prg = Ast0.rewrap hd (Ast0.PragmaHeader((mc,id,pi))) in
+	    Ast0.Headed (prg, s, a) in
+	  mcode_wrap ~mc:prg ~constructor snp)
   | Ast0.Do (d, s, whmc, l, exp, r, sem) ->
       let c ~exp ~mc = Ast0.Do(mc, s, whmc, l, exp, r, sem) in
       let alt() = mcode_wrap ~mc:d ~constructor:(c ~exp) snp in

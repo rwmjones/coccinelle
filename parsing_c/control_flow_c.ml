@@ -158,8 +158,8 @@ type node = node1 * string
   | DoWhileTail of expression wrap
   | ForHeader of fullstatement * declOrExpr wrap
   | SwitchHeader of fullstatement * expression wrap
-  | ScopedGuardHeader of fullstatement * argument wrap2 list wrap
-  | PragmaHeader of pragmaheader
+  | ScopedGuardHeader of fullstatement * (string * argument wrap2 (* , *) list) wrap
+  | PragmaHeader of fullstatement * pragmaheader
   | MacroIterHeader of fullstatement * (string * argument wrap2 list) wrap
 
   (* Used to mark the end of if, while, dowhile, for, switch. Later we
@@ -409,6 +409,7 @@ let extract_fullstatement node =
   | ForHeader (st, _)
   | SwitchHeader (st, _)
   | ScopedGuardHeader (st, _)
+  | PragmaHeader (st, _)
   | Return     (st, _)
   | ReturnExpr (st, _)
   (* no counter part in cocci *)

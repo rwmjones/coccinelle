@@ -320,6 +320,7 @@ module Ast_c :
       | ExecToken
     and exec_code = exec_code_bis wrap
     and header =
+      Ast_c.header =
 	ScopedGuardHeader of (string * argument wrap2 (* , *) list) wrap
       | PragmaHeader of pragmaheader
     and pragmaheader = (name * info) wrap
@@ -412,7 +413,6 @@ module Ast_c :
       Ast_c.cpp_directive =
         Define of define
       | Include of includ
-      | Pragma of (name * info) wrap
       | OtherDirective of il
       | UsingTypename of (name * fullType) wrap
       | UsingNamespace of name wrap
@@ -2649,6 +2649,7 @@ module Ast_cocci :
       | MacroDeclField of ident * string mcode *
           expression dots * string mcode * attr list * string mcode
       | CppField of directive
+      | PragmaField  of pragmaheader * annotated_field
       | MetaField of meta_name mcode * constraints * keep_binding * inherited
       | MetaFieldList of meta_name mcode * listlen * constraints *
           keep_binding * inherited
@@ -2747,6 +2748,7 @@ module Ast_cocci :
       | SwitchHeader of string mcode * string mcode * expression *
           string mcode
       | ScopedGuardHeader of string mcode * string mcode * expression dots * string mcode
+      | PragmaHeader  of pragmaheader
       | Break of string mcode * string mcode
       | Continue of string mcode * string mcode
       | Label of ident * string mcode
@@ -2792,6 +2794,7 @@ module Ast_cocci :
       | MetaPragmaInfo of meta_name mcode * constraints * keep_binding *
           inherited
     and pragmainfo = base_pragmainfo wrap
+    and pragmaheader = string mcode (* #pragma *) * ident * pragmainfo
     and forinfo =
       Ast_cocci.forinfo =
 	ForExp of expression option * string mcode (*;*) *
@@ -2867,7 +2870,6 @@ module Ast_cocci :
 	Ast_cocci.base_directive =
 	Include       of string mcode (*#include*) * inc_file mcode (*file*)
       | MetaInclude   of string mcode (* #include *) * expression (* file *)
-      | Pragma        of string mcode (* #pragma *) * ident * pragmainfo
       | UsingNamespace of string mcode (*using*) * string mcode (*namespace*) *
 	    ident (*name*) * string mcode (*;*)
       | UsingTypename of string mcode (*using*) * ident (*name*) *
@@ -3353,6 +3355,7 @@ module Ast0_cocci :
       | MacroDeclField of ident * string mcode *
           expression dots * string mcode * attr list * string mcode
       | CppField    of directive
+      | PragmaField of pragmaheader * field
       | DisjField of string mcode * field list * string mcode list *
           string mcode
       | ConjField of string mcode * field list * string mcode list *
@@ -3456,6 +3459,7 @@ module Ast0_cocci :
       | TopId of ident
       | TopInit of initialiser
       | CppTop of directive
+      | Pragma of pragmaheader
       | Disj of string mcode * statement dots list * string mcode list *
           string mcode
       | Conj of string mcode * statement dots list * string mcode list *
@@ -3488,7 +3492,6 @@ module Ast0_cocci :
 	Ast0_cocci.base_directive =
       | Include of string mcode (* #include *) * Ast_cocci.inc_file mcode (* file *)
       | MetaInclude of string mcode (* #include *) * expression (* file *)
-      | Pragma of string mcode (* #pragma *) * ident * pragmainfo
       | UsingNamespace of string mcode (*using*) * string mcode (*namespace*) *
 	    ident (*name*) * string mcode (*;*)
       | UsingTypename of string mcode (*using*) * ident (*name*) *
@@ -3504,6 +3507,7 @@ module Ast0_cocci :
       | PragmaDots of string mcode
       | MetaPragmaInfo of Ast_cocci.meta_name mcode * constraints * pure
     and pragmainfo = base_pragmainfo wrap
+    and pragmaheader = string mcode (* #pragma *) * ident * pragmainfo
     and base_forinfo =
       Ast0_cocci.base_forinfo =
 	ForExp of expression option * string mcode (*;*) *
@@ -3528,6 +3532,7 @@ module Ast0_cocci :
 	Ast0_cocci.base_header =
 	ScopedGuardHeader of string mcode (* scoped_guard *) * string mcode (* ( *) *
 	    expression dots * string mcode (* ) *)
+      | PragmaHeader of pragmaheader
     and header = base_header wrap
     and cvattr =
       Ast0_cocci.cvattr =
@@ -3654,6 +3659,7 @@ module Ast0_cocci :
       | AttributeTag of attr
       | AttrArgTag of attr_arg
       | TopTag of top_level
+      | PragmaInfoTag of pragmainfo
       | IsoWhenTag of Ast_cocci.when_modifier
       | IsoWhenTTag of expression
       | IsoWhenFTag of expression

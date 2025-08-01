@@ -1325,8 +1325,11 @@ iteration:
      { While (WhileDecl (create_decls $3 $4 None Ast_c.LocalDecl),$6), [$1;$2;$5] }
  | Tdo statement Twhile TOPar expr TCPar TPtVirg
      { DoWhile ($2,$5),              [$1;$3;$4;$6;$7] }
- | Tscopedguard TOPar argument_list_ne TCPar statement
-     { Headed ($3,$5),     [$1;$2;$4] }
+ | Tscopedguard TOPar argument_list_ne TCPar cpp_ifdef_statement
+     { let sg_header = ScopedGuardHeader((str_of_info $1,$3),[$1;$2;$4]) in
+       Headed (sg_header, $5), []}
+ | pragma_header cpp_ifdef_statement
+     { Headed (PragmaHeader $1, $2), []}
  | Tfor TOPar expr_statement expr_statement TCPar cpp_ifdef_statement
      { For (ForExp ($3,$4,(None, [])),$6),    [$1;$2;$5]}
  | Tfor TOPar expr_statement expr_statement expr TCPar cpp_ifdef_statement
@@ -2643,9 +2646,6 @@ cpp_directive:
      { Data.remove_special_name (fst $2);
        Define((fst $2, [$1; snd $2; $3]), (Undef,DefineEmpty)) }
 
- | TPragma TIdent pragma_strings TDefEOL
-     { Pragma((RegularName (mk_string_wrap $2),$3),[$1;$4]) }
-
  | TCppDirectiveOther { OtherDirective ([$1]) }
 
  /* C++ */
@@ -2672,6 +2672,10 @@ cpp_directive:
 
 pragma_strings:
    TPragmaString { $1 }
+
+pragma_header:
+ | TPragma TIdent pragma_strings TDefEOL
+     { ((RegularName (mk_string_wrap $2),$3),[$1;$4]) }
 
 /*(* perhaps better to use assign_expr ? but in that case need
    * do a assign_expr_of_string in parse_c

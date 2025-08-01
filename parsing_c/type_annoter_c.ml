@@ -1328,8 +1328,6 @@ let rec visit_toplevel ~just_add_in_env ~depth elem =
 
           add_binding (Macro (s, (defkind, defval) )) true;
 
-      |	Pragma((name,rest), ii) -> ()
-
       | OtherDirective _ | UsingTypename _ | UsingMember _ -> ()
     );
 
@@ -1542,6 +1540,8 @@ let rec visit_toplevel ~just_add_in_env ~depth elem =
       | FinalDef _
       | Namespace _
       | TemplateDefinition _
+      | PragmaTop _
+      | Pragma _
           ->
           k elem
     );

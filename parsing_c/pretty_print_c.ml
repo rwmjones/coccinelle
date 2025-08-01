@@ -581,10 +581,15 @@ and pp_string_format (e,ii) =
         ))
 
   and pp_header = function
-      ScopedGuardHeader (_, (es,ii)) ->
+      ScopedGuardHeader ((s,es),ii) ->
 	let (i1,i2,i3) = tuple_of_list3 ii in
 	pr_elem i1; pr_space(); pr_elem i2; pp_arg_list es; pr_elem i3
     | PragmaHeader hd -> pp_pragmaheader hd
+
+  and pp_pragmaheader ((name,rest),ii) =
+    let (ipragma,ieol) = Common.tuple_of_list2 ii in
+    pr_elem ipragma; pr_space();
+    pp_name name; pr_space(); pr_elem rest; pr_elem ieol
 
   and pp_exec_code = function
     ExecEval name, [colon] -> pr_elem colon; pp_expression name
@@ -1365,11 +1370,6 @@ and pp_init (init, iinit) =
 	pp_arg_list args;
         pr_elem i3;
 
-  and pp_prgmaheader ((name,rest),ii) =
-    let (ipragma,ieol) = Common.tuple_of_list2 ii in
-    pr_elem ipragma; pr_space();
-    pp_name name; pr_space(); pr_elem rest; pr_elem ieol
-
 (* ---------------------- *)
   and pp_def_start defbis iifunc1 iifunc2 ifakestart isto =
     let {f_name = name;
@@ -1562,6 +1562,9 @@ and pp_init (init, iinit) =
 
     | CppTop directive -> pp_directive directive
 
+    | PragmaTop(hd,top) -> pp_pragmaheader hd; pp_toplevel top
+    | Pragma(hd) -> pp_pragmaheader hd
+
     | MacroTop (s, es,   [i1;i2;i3;i4]) ->
 	pr_elem i1;
 	pr_elem i2;
@@ -1651,10 +1654,10 @@ and pp_init (init, iinit) =
 	let (i1,i2,i3,i4) = tuple_of_list4 ii in
 	pr_elem i1; pr_elem i2; pp_expression e;
 	pr_elem i3; pr_elem i4
-    | F.ScopedGuardHeader (_, (es,ii)) ->
+    | F.ScopedGuardHeader (_, ((s,es),ii)) ->
 	let (i1,i2,i3) = tuple_of_list3 ii in
 	pr_elem i1; pr_space(); pr_elem i2; pp_arg_list es; pr_elem i3
-    | F.PragmaHeader hd -> pp_pragmaheader hd
+    | F.PragmaHeader (_,hd) -> pp_pragmaheader hd
 
     | F.ForHeader (_st, ((first), ii)) ->
 	let (i1,i2,i3) = tuple_of_list3 ii in

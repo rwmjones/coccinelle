@@ -350,8 +350,10 @@ let id_tokens lexbuf =
   | "switch" ->     TSwitch   linetype
   | "case" ->       TCase     linetype
   | "default" ->    TDefault  linetype
-  | "scoped_guard" -> TScopedguard linetype
+  | "scoped_guard" -> TScopedguard ("scoped_guard",linetype)
+  | "scoped_cond_guard" -> TScopedguard ("scoped_cond_guard",linetype)
   | "return" ->     TReturn   ("return", linetype)
+  | "return" ->     TReturn   linetype
   | "co_return" when !Flag.c_plus_plus <> Flag.Off ->
       TReturn   ("co_return", linetype)
   | "break" ->      TBreak    linetype

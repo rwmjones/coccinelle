@@ -508,10 +508,9 @@ let rec aux_statement : (nodei option * xinfo) -> statement -> nodei list -> nod
 
    (* ------------------------- *)
   | Iteration (Ast_c.Headed (hd, st)) -> (* TODO verify implementation is correct *)
-      let (i1,i2,i3, iifakeend) = tuple_of_list4 ii in
-      let ii = [i1;i2;i3] in
+      let iifakeend = tuple_of_list1 ii in
 
-      let newi = !g +> add_node (header hd) lbl "scoped_guard" children in
+      let newi = !g +> add_node (header st hd) lbl "scoped_guard" children in
       !g +> add_arc_opt (starti, newi);
       let afteri = !g +>
         add_node (AfterNode NormalAfterNode) lbl "[after]" nochildren in
@@ -1207,9 +1206,9 @@ and mk_If (starti :nodei option) (labels :int list) (xi_lbl :xinfo)
     end
   | x -> error_cant_have x
 
-and header = function
-    Ast_c.ScopedGuardHeader hd -> ScopedGuardHeader hd
-  | Ast_c.PragmaHeader hd -> PragmaHeader hd
+and header st = function
+    Ast_c.ScopedGuardHeader hd -> Control_flow_c.ScopedGuardHeader (st,hd)
+  | Ast_c.PragmaHeader hd -> Control_flow_c.PragmaHeader (st,hd)
 
 (* Builds the CFG for an Ifdef_Ite selection statement, i.e.
  *
@@ -1621,16 +1620,7 @@ let specialdeclmacro_to_stmt (s, args, ii) =
       !g#add_arc ((ei, endi),Direct);
       [(outer_e,Some !g)]
 
-  | Ast_c.CppTop ((Ast_c.Pragma ((id,rest),ii)) as elem)  ->
-      let str = "#pragma" in
-      let ei =   !g +> add_node (CppTop elem) lbl_0 str nochildren in
-      let endi = !g +> add_node EndNode lbl_0 "[end]" nochildren in
-
-      !g#add_arc ((topi, ei),Direct);
-      !g#add_arc ((ei, endi),Direct);
-      [(outer_e,Some !g)]
-
-    | Ast_c.CppTop ((Ast_c.UsingTypename ((id,ty),ii)) as elem) ->
+  | Ast_c.CppTop ((Ast_c.UsingTypename ((id,ty),ii)) as elem) ->
 	let str = "using type" in
 	let ei =   !g +> add_node (CppTop elem) lbl_0 str nochildren in
 	let endi = !g +> add_node EndNode lbl_0 "[end]" nochildren in

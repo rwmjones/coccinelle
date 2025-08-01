@@ -199,6 +199,7 @@ let keyword_table =
   "return",  (fun ii -> Treturn ii);
   "goto",    (fun ii -> Tgoto ii);
   "scoped_guard", (fun ii -> Tscopedguard ii);
+  "scoped_cond_guard", (fun ii -> Tscopedguard ii);
 
   "sizeof", (fun ii -> Tsizeof ii);
 
