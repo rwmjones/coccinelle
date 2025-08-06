@@ -305,10 +305,9 @@ let parse file =
  * It use globals defined in Lexer_parser.
  *)
 
-(** Converts occurrences of the identifier ["defined"] in a token stream,
+(** @author Iago Abal
+ * Converts occurrences of the identifier ["defined"] in a token stream,
  * into the CPP defined operator [Tdefined].
- *
- * @author Iago Abal
  *)
 let fix_cpp_defined_operator =
   List.map (function
@@ -823,12 +822,11 @@ let find_optional_macro_to_expand ~defs pos a =
 (* Parsing #if guards *)
 (*****************************************************************************)
 
-(** Traverses the syntax tree parsing #if guard strings
+(** @author Iago Abal
+  * Traverses the syntax tree parsing #if guard strings
   * with a given parsing function.
   *
   * NOTE that whenever the parsing fails, we keep the ifdef_guard unchanged.
-  *
-  * @author Iago Abal
   *)
 let parse_ifdef_guard_visitor
     (parse: Lexing.position option -> string -> Ast_c.expression)
@@ -857,14 +855,13 @@ let parse_ifdef_guard_visitor
            Ast_c.IfdefDirective ((ifkind',tag), ii)
   }
 
-(** Traverses the syntax tree parsing #if guard strings with [Parse_c.expr].
+(** @author Iago Abal
+  * Traverses the syntax tree parsing #if guard strings with [Parse_c.expr].
   *
   * Known issue: [Parse_c.expr] is invoked through [expression_of_string],
   * which does not handle backslash-newlines #if guards. Those guards will
   * be kept unparsed. Possible solution would be to run [fix_tokens_define]
   * on the token stream before parsing.
-  *
-  * @author Iago Abal
   *)
 let parse_ifdef_guards : Ast_c.program -> Ast_c.program =
   Visitor_c.vk_program_s (parse_ifdef_guard_visitor cpp_expression_of_string)

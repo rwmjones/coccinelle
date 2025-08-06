@@ -918,7 +918,8 @@ let is_same_line_or_close line tok =
   line_of_tok tok = line - 1 ||
   line_of_tok tok = line - 2
 
-(** Filter out CPP backslash-newlines (i.e. "\\\n") from a token stream.
+(** @author Iago Abal
+ * Filter out CPP backslash-newlines (i.e. "\\\n") from a token stream.
  *
  * This helps parsing expressions in CPP directives using
  * [expression_of_string].
@@ -926,8 +927,6 @@ let is_same_line_or_close line tok =
  * E.g.
  *          #if defined(A) || \
  *                defined(B)
- *
- * @author Iago Abal
  *)
 let filter_out_escaped_newline =
   List.filter (fun tok -> not (is_escaped_newline tok))
