@@ -29,10 +29,11 @@ let call_pretty_nl f a = callernl " " f a
 let exprrep = call_pretty Pretty_print_c.pp_expression_gen
 
 let commalistrep list_printer elem_printer comma_printer x =
+  (* map: drop commas *)
   (call_pretty list_printer x,
    List.map
      (function x ->
-       call_pretty elem_printer (comma_printer x) (* drop commas *))
+       call_pretty elem_printer (comma_printer x) )
      x)
 
 let exprlistrep =
@@ -44,10 +45,11 @@ let paramlistrep =
     Ast_c.unwrap
 
 let initlistrep (newlines,inits) =
+  (* map: drop commas *)
   (call_pretty Pretty_print_c.pp_init_list_gen (newlines,inits),
    List.map
      (function x ->
-       call_pretty Pretty_print_c.pp_init_gen (Ast_c.unwrap x) (* drop commas *))
+       call_pretty Pretty_print_c.pp_init_gen (Ast_c.unwrap x) )
      inits)
 
 let fieldlistrep =
