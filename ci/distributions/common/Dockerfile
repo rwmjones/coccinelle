@@ -8,7 +8,7 @@ RUN chmod +x ~/opam
 RUN sudo mv ~/opam /usr/local/bin/opam
 RUN opam init --disable-sandboxing --auto-setup --dot-profile=/home/ci/.bash_env
 SHELL ["/bin/bash", "-c"]
-ENV BASH_ENV /home/ci/.bash_env
+ENV BASH_ENV=/home/ci/.bash_env
 ARG ocaml_version
 RUN opam update && opam switch create $ocaml_version
 # TODO Sadly, ocamlfind looks to be a dependency for Coccinelle
@@ -22,3 +22,4 @@ ARG menhir
 RUN [ x$menhir != xyes ] || opam install --yes menhir
 ARG parmap
 RUN [ x$parmap != xyes ] || opam install --yes parmap
+RUN if [ -f "/etc/debian_version" ]; then opam install --yes ocamlformat; fi
