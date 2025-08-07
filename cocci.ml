@@ -516,7 +516,6 @@ let worth_trying2 cfiles (tokens,_,query,_) =
     -> true
   | (_,_,_,Some (q1,q2,_),[(cfile,_)]) -> Cocci_grep.interpret (q1,q2) cfile
   | (_,_,Some tokens,_,_) ->
-   (* could also modify the code in get_constants.ml *)
       let tokens = tokens +> List.map (fun s ->
 	match () with
 	| _ when s =~ "^[A-Za-z_][A-Za-z_0-9]*$" ->
