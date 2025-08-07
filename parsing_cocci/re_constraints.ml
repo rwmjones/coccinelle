@@ -18,29 +18,36 @@ are not under a disj. Memoize to avoid rechecking for each constraint. *)
 let disj_free_table = Hashtbl.create 101
 
 let disj_free re =
-  let bind = (&&) in
+  let bind = ( && ) in
   let option_default = true in
   let mcode _ _ = true in
   let donothing r k e = k e in
   (* case for anything with a disj *)
   let ident r k e =
-    match Ast.unwrap e with Ast.DisjId _ -> false | _ -> k e in
+    match Ast.unwrap e with Ast.DisjId _ -> false | _ -> k e
+  in
   let expr r k e =
-    match Ast.unwrap e with Ast.DisjExpr _ -> false | _ -> k e in
-  let ty r k e =
-    match Ast.unwrap e with Ast.DisjType _ -> false | _ -> k e in
+    match Ast.unwrap e with Ast.DisjExpr _ -> false | _ -> k e
+  in
+  let ty r k e = match Ast.unwrap e with Ast.DisjType _ -> false | _ -> k e in
   let decl r k e =
-    match Ast.unwrap e with Ast.DisjDecl _ -> false | _ -> k e in
+    match Ast.unwrap e with Ast.DisjDecl _ -> false | _ -> k e
+  in
   let ann_field r k e =
-    match Ast.unwrap e with Ast.DisjField _ -> false | _ -> k e in
+    match Ast.unwrap e with Ast.DisjField _ -> false | _ -> k e
+  in
   let rule_elem r k e =
-    match Ast.unwrap e with Ast.DisjRuleElem _ -> false | _ -> k e in
+    match Ast.unwrap e with Ast.DisjRuleElem _ -> false | _ -> k e
+  in
   let statement r k e =
-    match Ast.unwrap e with Ast.Disj _ -> false | _ -> k e in
+    match Ast.unwrap e with Ast.Disj _ -> false | _ -> k e
+  in
   let v =
-    V.combiner bind option_default {V.cmcode=mcode} {V.cdonothing=donothing}
-      ~ident:ident ~expr:expr ~ft:ty ~decl:decl ~annotated_field:ann_field
-      ~rule:rule_elem ~stmt:statement donothing in
+    V.combiner bind option_default { V.cmcode = mcode }
+      { V.cdonothing = donothing }
+      ~ident ~expr ~ft:ty ~decl ~annotated_field:ann_field ~rule:rule_elem
+      ~stmt:statement donothing
+  in
   try Hashtbl.find disj_free_table re
   with Not_found ->
     let res = v.V.combiner_rule_elem re in
@@ -48,92 +55,103 @@ let disj_free re =
     res
 
 let ok_for_all_rule_elems cstr minirules =
-  let bind = (&&) in
+  let bind = ( && ) in
   let option_default = true in
   let mcode _ _ = true in
   let donothing r k e = k e in
 
-  let (self,(_key,_lang,params,_pos,_code)) = cstr in
+  let self, (_key, _lang, params, _pos, _code) = cstr in
   let rule_elem r k re =
     let available = Ast.get_minus_nc_fvs re in
-    if List.mem self available
-    then
+    if List.mem self available then
       let params_available =
-	List.for_all (fun x -> List.mem x available) (List.map fst params) in
-      if params_available
-      then
-	let disj_free = disj_free re in
-	if disj_free
-	then true
-	else
-	  failwith
-	    (Printf.sprintf
-	       "%s: constraint on variable %s cannot be evaluated in line %d due to disjunction\n%s"
-	       (fst self) (snd self) (Ast.get_line re)
-	       (Pretty_print_cocci.rule_elem_to_string re))
+        List.for_all (fun x -> List.mem x available) (List.map fst params)
+      in
+      if params_available then
+        let disj_free = disj_free re in
+        if disj_free then true
+        else
+          failwith
+            (Printf.sprintf
+               "%s: constraint on variable %s cannot be evaluated in line %d \
+                due to disjunction\n\
+                %s"
+               (fst self) (snd self) (Ast.get_line re)
+               (Pretty_print_cocci.rule_elem_to_string re))
       else
-	failwith
-	  (Printf.sprintf
-	     "%s: constraint on variable %s cannot be evaluated in line %d. available: %s\nwanted: %s"
-	     (fst self) (snd self) (Ast.get_line re) (Dumper.dump available)
-	     (Dumper.dump (List.map fst params)))
-    else true (* not relevant to this rule_elem *) in
+        failwith
+          (Printf.sprintf
+             "%s: constraint on variable %s cannot be evaluated in line %d. \
+              available: %s\n\
+              wanted: %s"
+             (fst self) (snd self) (Ast.get_line re) (Dumper.dump available)
+             (Dumper.dump (List.map fst params)))
+    else true
+    (* not relevant to this rule_elem *)
+  in
 
   let v =
-    V.combiner bind option_default {V.cmcode=mcode} {V.cdonothing=donothing}
-      ~rule:rule_elem donothing in
+    V.combiner bind option_default { V.cmcode = mcode }
+      { V.cdonothing = donothing }
+      ~rule:rule_elem donothing
+  in
   List.for_all v.V.combiner_top_level minirules
 
 let update_for_all_rule_elems cstr minirules =
   let mcode mc = mc in
   let donothing r k e = k e in
 
-  let (self,((_key,_lang,params,_pos,_code) as sc)) = cstr in
+  let self, ((_key, _lang, params, _pos, _code) as sc) = cstr in
   let rule_elem r k re =
     let re = k re in
     let available = Ast.get_minus_nc_fvs re in
-    if List.mem self available
-    then Ast.add_constraint re (self,Ast.CstrScript(true,sc))
-    else re in
-    
+    if List.mem self available then
+      Ast.add_constraint re (self, Ast.CstrScript (true, sc))
+    else re
+  in
+
   let v =
-    V.rebuilder {V.rmcode=mcode} {V.rdonothing=donothing} ~rule:rule_elem donothing in
+    V.rebuilder { V.rmcode = mcode }
+      { V.rdonothing = donothing }
+      ~rule:rule_elem donothing
+  in
   List.map v.V.rebuilder_top_level minirules
 
-let remove rule_name ((nm,_) as x) =
-  let cell = Hashtbl.find Data.non_local_script_constraints (rule_name,nm) in
-  let rest = List.filter (function y -> not(x = y)) !cell in
+let remove rule_name ((nm, _) as x) =
+  let cell = Hashtbl.find Data.non_local_script_constraints (rule_name, nm) in
+  let rest = List.filter (function y -> not (x = y)) !cell in
   cell := rest
 
 let re_constraints rules =
   let constraints_by_rules = Hashtbl.create 101 in
   Hashtbl.iter
-    (fun (rl,_) cstr ->
+    (fun (rl, _) cstr ->
       List.iter (Common.hashadd constraints_by_rules rl) !cstr)
     Data.non_local_script_constraints;
   let rules =
     List.map
-      (function rule ->
-	match rule with
-	  Ast.CocciRule(rule_name,info,minirules,b,ty) ->
-	    let constraints =
-	      try !(Hashtbl.find constraints_by_rules rule_name)
-	      with Not_found -> [] in
-	    let minirules =
-	      List.fold_left
-		(fun minirules cstr ->
-		  if ok_for_all_rule_elems cstr minirules
-		  then
-		    begin
-		      remove rule_name cstr;
-		      update_for_all_rule_elems cstr minirules
-		    end
-		  else minirules)
-		minirules constraints in
-	    Ast.CocciRule(rule_name,info,minirules,b,ty)
-	| Ast.ScriptRule _ | Ast.InitialScriptRule _ | Ast.FinalScriptRule _ ->
-	    rule)
-      rules in
+      (function
+        | rule -> (
+            match rule with
+            | Ast.CocciRule (rule_name, info, minirules, b, ty) ->
+                let constraints =
+                  try !(Hashtbl.find constraints_by_rules rule_name)
+                  with Not_found -> []
+                in
+                let minirules =
+                  List.fold_left
+                    (fun minirules cstr ->
+                      if ok_for_all_rule_elems cstr minirules then (
+                        remove rule_name cstr;
+                        update_for_all_rule_elems cstr minirules)
+                      else minirules)
+                    minirules constraints
+                in
+                Ast.CocciRule (rule_name, info, minirules, b, ty)
+            | Ast.ScriptRule _ | Ast.InitialScriptRule _ | Ast.FinalScriptRule _
+              ->
+                rule))
+      rules
+  in
   Hashtbl.clear disj_free_table;
   rules
-  

@@ -48,9 +48,12 @@ let reduce fn lst start = List.fold_left (fun a b -> fn b a) start lst
 let print_newl out = output_string out "\n"
 
 let printfn out x =
-  List.iter (fun x -> output_string out x; print_newl out) x;
+  List.iter
+    (fun x ->
+      output_string out x;
+      print_newl out)
+    x;
   print_newl out
-
 
 (* ------------------------------------------------------------------------- *)
 (* FUNCTIONS TO HANDLE SPECIAL CASES *)
@@ -62,43 +65,43 @@ let starrify_line a = Snap.set_mode_star ~arity:a
  * position generator, it indicates an important line which should be starred.
  * Mutual recursion because meta anythings can have metas themselves ...
  *)
-let rec add_positions ~context_mode lst =
-  reduce (add_pos ~context_mode) lst
+let rec add_positions ~context_mode lst = reduce (add_pos ~context_mode) lst
 
 and add_pos ~context_mode = function
-
   (* these are the added/generated positions (hence the PLUS mode) *)
-  | Ast0.MetaPosTag(Ast0.MetaPos(((_,nm),arity,_,Ast0.PLUS _,_,_),_,_)) ->
-      let default = Snap.add_with_arity ("@"^nm) arity in
-      if context_mode then
-        default
-      else
-        starrify_line arity
-        >> default
-  | Ast0.MetaPosTag(Ast0.MetaPos(((_,nm),arity,_,_,p,_),_,_))
-
+  | Ast0.MetaPosTag
+      (Ast0.MetaPos (((_, nm), arity, _, Ast0.PLUS _, _, _), _, _)) ->
+      let default = Snap.add_with_arity ("@" ^ nm) arity in
+      if context_mode then default else starrify_line arity >> default
+  | Ast0.MetaPosTag (Ast0.MetaPos (((_, nm), arity, _, _, p, _), _, _))
   (* extracting the node is equivalent to calling Ast0.unwrap *)
   | Ast0.ExprTag
-      {Ast0.node = Ast0.MetaExpr(((_,nm),arity,_,_,p,_),_,_,_,_,_); _}
-  | Ast0.StmtTag {Ast0.node = Ast0.MetaStmt(((_,nm),arity,_,_,p,_),_,_); _}
-  | Ast0.DeclTag {Ast0.node = Ast0.MetaDecl(((_,nm),arity,_,_,p,_),_,_); _}
-  | Ast0.IdentTag {Ast0.node = Ast0.MetaId(((_,nm),arity,_,_,p,_),_,_,_); _}
-  | Ast0.TypeCTag {Ast0.node = Ast0.MetaType(((_,nm),arity,_,_,p,_),_,_); _} ->
-      Snap.add_with_arity ("@"^nm) arity
-      >> add_positions ~context_mode !p
+      {
+        Ast0.node = Ast0.MetaExpr (((_, nm), arity, _, _, p, _), _, _, _, _, _);
+        _;
+      }
+  | Ast0.StmtTag
+      { Ast0.node = Ast0.MetaStmt (((_, nm), arity, _, _, p, _), _, _); _ }
+  | Ast0.DeclTag
+      { Ast0.node = Ast0.MetaDecl (((_, nm), arity, _, _, p, _), _, _); _ }
+  | Ast0.IdentTag
+      { Ast0.node = Ast0.MetaId (((_, nm), arity, _, _, p, _), _, _, _); _ }
+  | Ast0.TypeCTag
+      { Ast0.node = Ast0.MetaType (((_, nm), arity, _, _, p, _), _, _); _ } ->
+      Snap.add_with_arity ("@" ^ nm) arity >> add_positions ~context_mode !p
   | _ -> failwith "add_pos only supported for metavariables."
 
 (* renders the mcode as a string in the map and updates the line number.
  * context_mode means that the stars are put where the minuses are.
  *)
 let mcode ~context_mode ~tostring_fn (x, a, info, mc, pos, _) =
-
   let default ~add_star =
-    Snap.skip ~rule_line:(info.Ast0.pos_info.Ast0.line_start)
-    >> (if add_star then starrify_line a else (fun a -> a))
+    Snap.skip ~rule_line:info.Ast0.pos_info.Ast0.line_start
+    >> (if add_star then starrify_line a else fun a -> a)
     >> Snap.add info.Ast0.whitespace
     >> Snap.add_with_arity (tostring_fn x) a
-    >> add_positions ~context_mode !pos in
+    >> add_positions ~context_mode !pos
+  in
 
   match mc with
   | Ast0.MINUS _ -> default ~add_star:context_mode
@@ -110,29 +113,18 @@ let mcode ~context_mode ~tostring_fn (x, a, info, mc, pos, _) =
  *)
 let whencodes ~strfn ~exprfn ~notfn ~alwaysfn l =
   let add_whens = function
-    | Ast0.WhenNot(whenmc, notequalmc, a) ->
-        strfn whenmc
-        >> strfn notequalmc
-        >> notfn a
-    | Ast0.WhenAlways(whenmc, equalmc, a) ->
-        strfn whenmc
-        >> strfn equalmc
-        >> alwaysfn a
-    | Ast0.WhenModifier(whenmc, a) ->
-        strfn whenmc
-        >> Snap.add (" " ^ (S.whenmodifier_tostring a))
-    | Ast0.WhenNotTrue(whenmc, notequalmc, expr) ->
-        strfn whenmc
-        >> strfn notequalmc
-        >> Snap.add " true"
-        >> exprfn expr
-    | Ast0.WhenNotFalse(whenmc, equalmc, expr) ->
-        strfn whenmc
-        >> strfn equalmc
-        >> Snap.add " false"
-        >> exprfn expr in
+    | Ast0.WhenNot (whenmc, notequalmc, a) ->
+        strfn whenmc >> strfn notequalmc >> notfn a
+    | Ast0.WhenAlways (whenmc, equalmc, a) ->
+        strfn whenmc >> strfn equalmc >> alwaysfn a
+    | Ast0.WhenModifier (whenmc, a) ->
+        strfn whenmc >> Snap.add (" " ^ S.whenmodifier_tostring a)
+    | Ast0.WhenNotTrue (whenmc, notequalmc, expr) ->
+        strfn whenmc >> strfn notequalmc >> Snap.add " true" >> exprfn expr
+    | Ast0.WhenNotFalse (whenmc, equalmc, expr) ->
+        strfn whenmc >> strfn equalmc >> Snap.add " false" >> exprfn expr
+  in
   Snap.do_whencode (reduce add_whens l)
-
 
 (* This is where the magic happens!
  * Inserts stars/positions into the statements of a statement_dots.
@@ -140,29 +132,27 @@ let whencodes ~strfn ~exprfn ~notfn ~alwaysfn l =
  * or come immediately after a nest, dots, disjunction, or metastatement.
  *)
 let star_dotsstmtfn ~context_mode stmtfn stmtdots =
-
   (* inserts position into statement where structurally appropriate *)
   let star_stmtfn stmt snp =
     let _ = assert (not (Snap.no_gen snp)) in
     match PG.statement_pos stmt snp with
     | Some (stmt, snp) -> stmtfn stmt snp
-    | None -> stmtfn stmt snp in
+    | None -> stmtfn stmt snp
+  in
 
   (* returns true if the statement can potentially cover large amounts of
    * code/requires special handling and therefore should not be starred.
    *)
   let do_not_star x =
     match Ast0.unwrap x with
-    | Ast0.Nest _
-    | Ast0.Dots _
-    | Ast0.Disj _
-    | Ast0.MetaStmt _ -> true
-    | _ -> false in
+    | Ast0.Nest _ | Ast0.Dots _ | Ast0.Disj _ | Ast0.MetaStmt _ -> true
+    | _ -> false
+  in
 
   (* increase line number if not in context_mode (if context_mode, we don't
    * want to modify layout, only add positions).
    *)
-  let inc_line = if context_mode then (fun x -> x) else Snap.inc_line in
+  let inc_line = if context_mode then fun x -> x else Snap.inc_line in
 
   (* puts stars and positions in statements that come after one of the cases
    * in do_not_star. Insert newline after a do_not_star case.
@@ -170,18 +160,14 @@ let star_dotsstmtfn ~context_mode stmtfn stmtdots =
   let rec insert_stars star_current fn =
     let starfn = if star_current then star_stmtfn else stmtfn in
     function
-      | [] -> fn
-      | [x] ->
-          if do_not_star x
-          then fn >> stmtfn x
-          else fn >> starfn x
-      | x::xs ->
-          if do_not_star x
-          then insert_stars true (fn >> stmtfn x >> inc_line) xs
-          else insert_stars false (fn >> starfn x) xs in
+    | [] -> fn
+    | [ x ] -> if do_not_star x then fn >> stmtfn x else fn >> starfn x
+    | x :: xs ->
+        if do_not_star x then insert_stars true (fn >> stmtfn x >> inc_line) xs
+        else insert_stars false (fn >> starfn x) xs
+  in
 
   insert_stars true (fun x -> x) (Ast0.unwrap stmtdots)
-
 
 (* ------------------------------------------------------------------------- *)
 (* THE COMBINER *)
@@ -192,8 +178,9 @@ let star_dotsstmtfn ~context_mode stmtfn stmtdots =
  * The state also contains the generated rule.
  *)
 let rec gen_combiner ~context_mode =
-  let bind x y = x >> y in (* do x then apply y to the result *)
-  let option_default = (fun x -> x) in
+  let bind x y = x >> y in
+  (* do x then apply y to the result *)
+  let option_default = fun x -> x in
 
   (* apply the passed function, do nothing else *)
   let donothing r k e = k e in
@@ -243,42 +230,46 @@ let rec gen_combiner ~context_mode =
   let identfn _ c_identfn ident =
     match Ast0.unwrap ident with
     | Ast0.DisjId _ ->
-        DG.generate_ident
-          ~strfn:string_mcode ~identfn:c_identfn ~ident ~at_top:false
-    | _ -> c_identfn ident in
+        DG.generate_ident ~strfn:string_mcode ~identfn:c_identfn ~ident
+          ~at_top:false
+    | _ -> c_identfn ident
+  in
 
   let exprfn _ c_exprfn expr =
     match Ast0.unwrap expr with
     | Ast0.DisjExpr _ ->
-        DG.generate_expression
-          ~strfn:string_mcode ~exprfn:c_exprfn ~expr ~at_top:false
-    | _ -> c_exprfn expr in
+        DG.generate_expression ~strfn:string_mcode ~exprfn:c_exprfn ~expr
+          ~at_top:false
+    | _ -> c_exprfn expr
+  in
 
   let declfn _ c_declfn decl =
     match Ast0.unwrap decl with
     | Ast0.DisjDecl _ ->
-        DG.generate_declaration
-          ~strfn:string_mcode ~declfn:c_declfn ~decl ~at_top:false
-    | _ -> c_declfn decl in
+        DG.generate_declaration ~strfn:string_mcode ~declfn:c_declfn ~decl
+          ~at_top:false
+    | _ -> c_declfn decl
+  in
 
   let fieldfn _ c_fieldfn field =
     match Ast0.unwrap field with
     | Ast0.DisjField _ ->
-        DG.generate_field
-          ~strfn:string_mcode ~fieldfn:c_fieldfn ~field ~at_top:false
-    | _ -> c_fieldfn field in
+        DG.generate_field ~strfn:string_mcode ~fieldfn:c_fieldfn ~field
+          ~at_top:false
+    | _ -> c_fieldfn field
+  in
 
   let stmtfn combiner c_stmtfn stmt =
     let c_dotsstmtfn = combiner.VT0.combiner_rec_statement_dots in
     let c_substmtfn = combiner.VT0.combiner_rec_statement in
     let c_exprfn = combiner.VT0.combiner_rec_expression in
-    let whncodes = whencodes
-      ~strfn:string_mcode ~exprfn:c_exprfn ~notfn:c_dotsstmtfn
-      ~alwaysfn:c_substmtfn in
-    let inc_star = if context_mode then (fun x -> x) else Snap.inc_star in
+    let whncodes =
+      whencodes ~strfn:string_mcode ~exprfn:c_exprfn ~notfn:c_dotsstmtfn
+        ~alwaysfn:c_substmtfn
+    in
+    let inc_star = if context_mode then fun x -> x else Snap.inc_star in
 
     match Ast0.unwrap stmt with
-
     (* nest and dots are explicitly written out rather than
      * letting the visitor handle them. Otherwise whencodes would be ignored.
      * (whencodes are difficult to parameterise in the visitor due to typing).
@@ -287,35 +278,25 @@ let rec gen_combiner ~context_mode =
      * of arbitrary length and should therefore not be starred, so if their
      * current line is starred, put them on a new line (inc_star).
      *)
-    | Ast0.Nest(starter,stmt_dots,ender,whn,multi) ->
-        inc_star
-        >> string_mcode starter
-        >> whncodes whn
-        >> c_dotsstmtfn stmt_dots
-        >> string_mcode ender
-
-    | Ast0.Dots(dots,whn) ->
-        inc_star
-        >> string_mcode dots
-        >> whncodes whn
-
-    | Ast0.MetaStmt _ ->
-        inc_star
-        >> c_stmtfn stmt
-
+    | Ast0.Nest (starter, stmt_dots, ender, whn, multi) ->
+        inc_star >> string_mcode starter >> whncodes whn
+        >> c_dotsstmtfn stmt_dots >> string_mcode ender
+    | Ast0.Dots (dots, whn) -> inc_star >> string_mcode dots >> whncodes whn
+    | Ast0.MetaStmt _ -> inc_star >> c_stmtfn stmt
     | Ast0.Disj _ ->
-        DG.generate_statement
-          ~stmtdotsfn:c_dotsstmtfn ~strfn:string_mcode ~stmtfn:c_substmtfn
-	  ~stmt ~at_top:false
-    | _ -> c_stmtfn stmt in
+        DG.generate_statement ~stmtdotsfn:c_dotsstmtfn ~strfn:string_mcode
+          ~stmtfn:c_substmtfn ~stmt ~at_top:false
+    | _ -> c_stmtfn stmt
+  in
 
   (* positions and stars are added here!!! *)
   let dotsstmtfn c c_dotsstmtfn dotsstmt =
     let stmtfn = c.VT0.combiner_rec_statement in
-    (fun snp ->
-       if Snap.no_gen snp (* add no positions; this is relevant in whencodes *)
-       then c_dotsstmtfn dotsstmt snp
-       else star_dotsstmtfn ~context_mode stmtfn dotsstmt snp) in
+    fun snp ->
+      if Snap.no_gen snp (* add no positions; this is relevant in whencodes *)
+      then c_dotsstmtfn dotsstmt snp
+      else star_dotsstmtfn ~context_mode stmtfn dotsstmt snp
+  in
 
   (* detect if disj is the only thing, in which case we don't want to split
    * the disjunction rule.
@@ -326,7 +307,7 @@ let rec gen_combiner ~context_mode =
    *)
   let topfn c c_topfn top =
     match Ast0.unwrap top with
-    | Ast0.CODE stmtdots ->
+    | Ast0.CODE stmtdots -> (
         (* detects if any of the statements in here contain minuses in which
          * case we put the stars where the minuses are.
          * NOTE: uses only minus rule, so does not detect plus slices. This is
@@ -336,35 +317,30 @@ let rec gen_combiner ~context_mode =
         let detect_patch = Detect_patch.make_statement_dots stmtdots in
         let has_minuses = Detect_patch.is_patch detect_patch in
         let c =
-          if context_mode
-          then c
-          else gen_combiner ~context_mode:has_minuses in
-        (match Ast0.unwrap stmtdots with
-         | [{Ast0.node = Ast0.Disj _; _} as x] ->
-             DG.generate_statement
-               ~stmtdotsfn:c.VT0.combiner_rec_statement_dots
-               ~stmtfn:c.VT0.combiner_rec_statement
-               ~strfn:string_mcode ~stmt:x ~at_top:true
-         | _ -> c.VT0.combiner_rec_statement_dots stmtdots
-        )
+          if context_mode then c else gen_combiner ~context_mode:has_minuses
+        in
+        match Ast0.unwrap stmtdots with
+        | [ ({ Ast0.node = Ast0.Disj _; _ } as x) ] ->
+            DG.generate_statement ~stmtdotsfn:c.VT0.combiner_rec_statement_dots
+              ~stmtfn:c.VT0.combiner_rec_statement ~strfn:string_mcode ~stmt:x
+              ~at_top:true
+        | _ -> c.VT0.combiner_rec_statement_dots stmtdots)
     | _ -> c_topfn top
   in
 
-  V0.combiner_default bind option_default
-    ~meta_mcode:meta_mcode ~string_mcode:string_mcode ~const_mcode:const_mcode
-    ~simpleAssign_mcode:simpleAssign_mcode ~opAssign_mcode:opAssign_mcode
-    ~fixOp_mcode:fix_mcode ~unaryOp_mcode:unary_mcode ~arithOp_mcode:arithOp_mcode
-    ~logicalOp_mcode:logicalOp_mcode ~cv_mcode:cv_mcode ~sign_mcode:sign_mcode
-    ~struct_mcode:struct_mcode ~storage_mcode:storage_mcode ~inc_mcode:inc_mcode
-    ~dotsexpr:dotsexprfn ~dotsinit:dotsinitfn ~dotsparam:dotsparamfn
-    ~dotstemplateparam:dotstemplateparamfn ~dotsstmt:dotsstmtfn ~dotsdecl:dotsdeclfn
-    ~dotsfield:dotsfieldfn ~dotsenumdecl:dotsenumdeclfn ~dotscase:dotscasefn
-    ~dotsdefpar:dotsdefparfn ~ident:identfn ~expr:exprfn ~assignOp:assignOpfn
-    ~binaryOp:binaryOpfn ~ty:tyfn ~init:initfn ~param:paramfn
-    ~template_param:templateparamfn ~decl:declfn ~field:fieldfn
+  V0.combiner_default bind option_default ~meta_mcode ~string_mcode ~const_mcode
+    ~simpleAssign_mcode ~opAssign_mcode ~fixOp_mcode:fix_mcode
+    ~unaryOp_mcode:unary_mcode ~arithOp_mcode ~logicalOp_mcode ~cv_mcode
+    ~sign_mcode ~struct_mcode ~storage_mcode ~inc_mcode ~dotsexpr:dotsexprfn
+    ~dotsinit:dotsinitfn ~dotsparam:dotsparamfn
+    ~dotstemplateparam:dotstemplateparamfn ~dotsstmt:dotsstmtfn
+    ~dotsdecl:dotsdeclfn ~dotsfield:dotsfieldfn ~dotsenumdecl:dotsenumdeclfn
+    ~dotscase:dotscasefn ~dotsdefpar:dotsdefparfn ~ident:identfn ~expr:exprfn
+    ~assignOp:assignOpfn ~binaryOp:binaryOpfn ~ty:tyfn ~init:initfn
+    ~param:paramfn ~template_param:templateparamfn ~decl:declfn ~field:fieldfn
     ~enumdecl:enumdeclfn ~stmt:stmtfn ~forinfo:forinfofn ~case:casefn
-    ~string_fragment:string_fragmentfn ~attribute:attributefn ~attr_arg:attr_argfn
-    ~top:topfn ()
+    ~string_fragment:string_fragmentfn ~attribute:attributefn
+    ~attr_arg:attr_argfn ~top:topfn ()
 
 (* ------------------------------------------------------------------------- *)
 (* ENTRY POINT *)

@@ -5,7 +5,8 @@
  *)
 
 type regexp =
-    Pcre of int (* Pcre.regexp *)
+  | Pcre of int
+  (* Pcre.regexp *)
   | Str of Str.regexp
 
 (* A table is used because PCRE regular expressions are not comparable.
@@ -17,27 +18,23 @@ integers, which are comparable. *)
 
 let pcre_table = Hashtbl.create 101
 let pcre_ctr = ref 0
-
 let pcre_support = ref true
 
 let regexp string =
-  if !pcre_support
-  then
-    begin
-      let c = !pcre_ctr in
-      pcre_ctr := !pcre_ctr + 1;
-      Hashtbl.add pcre_table c (Pcre.regexp string);
-      Pcre c
-    end
+  if !pcre_support then (
+    let c = !pcre_ctr in
+    pcre_ctr := !pcre_ctr + 1;
+    Hashtbl.add pcre_table c (Pcre.regexp string);
+    Pcre c)
   else Str (Str.regexp string)
 
 let string_match regexp string =
   match regexp with
-      Pcre regexp ->
-	let regexp = Hashtbl.find pcre_table regexp in
-	Pcre.pmatch ~rex:regexp string
-    | Str regexp ->
+  | Pcre regexp ->
+      let regexp = Hashtbl.find pcre_table regexp in
+      Pcre.pmatch ~rex:regexp string
+  | Str regexp -> (
       try
-	ignore(Str.search_forward regexp string 0);
-	true
-      with _ -> false
+        ignore (Str.search_forward regexp string 0);
+        true
+      with _ -> false)

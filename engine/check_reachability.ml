@@ -43,19 +43,24 @@ of the tree *)
 
 type nodei = Control_flow_c.G.key
 
-let modified = (Hashtbl.create(25) : (nodei, nodei list ref) Hashtbl.t)
+let modified = (Hashtbl.create 25 : (nodei, nodei list ref) Hashtbl.t)
 
-let build_modified (n,_,wits) =
+let build_modified (n, _, wits) =
   let rec loop = function
-      CTL.Wit(st,[CTL.Subst(x,Wrapper_ctl.PredVal(CTL.Modif(v)))],anno,wit) ->
-	let cell =
-	  try Hashtbl.find modified st
-	  with Not_found ->
-	    let cell = ref [] in Hashtbl.add modified st cell; cell in
-	cell := n :: !cell;
-	List.iter loop wit
-    |	CTL.Wit(st,_,anno,wit) -> List.iter loop wit
-    |	CTL.NegWit(wit) -> () in
+    | CTL.Wit
+        (st, [ CTL.Subst (x, Wrapper_ctl.PredVal (CTL.Modif v)) ], anno, wit) ->
+        let cell =
+          try Hashtbl.find modified st
+          with Not_found ->
+            let cell = ref [] in
+            Hashtbl.add modified st cell;
+            cell
+        in
+        cell := n :: !cell;
+        List.iter loop wit
+    | CTL.Wit (st, _, anno, wit) -> List.iter loop wit
+    | CTL.NegWit wit -> ()
+  in
   List.iter loop wits
 
 (* Step 2: For each node in the hash table, create the error and warning
@@ -65,118 +70,140 @@ type 'a nodes = Node of 'a | After
 
 let create_formulas _ =
   Hashtbl.fold
-    (function node ->
-      function roots ->
-	function acc ->
-	  (*let exef f =
+    (function
+      | node -> (
+          function
+          | roots -> (
+              function
+              | acc ->
+                  (*let exef f =
 	    wrap
 	      (Ast_ctl.EX
 		 (Ast_ctl.BACKWARD,wrap(Ast_ctl.EF(Ast_ctl.BACKWARD,f)))) in*)
-	  let match_node = Ast_ctl.Pred(Node(node)) in
-	  let match_roots =
-	    List.map (function n -> Ast_ctl.Pred(Node(n)))
-	      (List.sort compare !roots) in
-	  let or_roots =
-	    List.fold_left
-	      (function prev -> function cur -> Ast_ctl.Or(prev,cur))
-	      (List.hd match_roots) (List.tl match_roots) in
-	  (* no point to search if no path, and the presence of after
+                  let match_node = Ast_ctl.Pred (Node node) in
+                  let match_roots =
+                    List.map
+                      (function n -> Ast_ctl.Pred (Node n))
+                      (List.sort compare !roots)
+                  in
+                  let or_roots =
+                    List.fold_left
+                      (function
+                        | prev -> ( function cur -> Ast_ctl.Or (prev, cur)))
+                      (List.hd match_roots) (List.tl match_roots)
+                  in
+                  (* no point to search if no path, and the presence of after
 	     in the AF formula can make things slow *)
-	  if List.mem node !roots
-	  then acc
-	  else
-	    (node,
-	     Ast_ctl.AF(Ast_ctl.BACKWARD,Ast_ctl.NONSTRICT,
-			Ast_ctl.Or(or_roots,Ast_ctl.Pred(After))),
-	     let nonroot = Ast_ctl.Not(or_roots) in
-	     Ast_ctl.And
-	       (Ast_ctl.NONSTRICT,
-		nonroot,
-		Ast_ctl.EX
-		  (Ast_ctl.BACKWARD,
-		   Ast_ctl.EU(Ast_ctl.BACKWARD,nonroot,match_node))))
-	   (*exef
+                  if List.mem node !roots then acc
+                  else
+                    ( node,
+                      Ast_ctl.AF
+                        ( Ast_ctl.BACKWARD,
+                          Ast_ctl.NONSTRICT,
+                          Ast_ctl.Or (or_roots, Ast_ctl.Pred After) ),
+                      let nonroot = Ast_ctl.Not or_roots in
+                      Ast_ctl.And
+                        ( Ast_ctl.NONSTRICT,
+                          nonroot,
+                          Ast_ctl.EX
+                            ( Ast_ctl.BACKWARD,
+                              Ast_ctl.EU (Ast_ctl.BACKWARD, nonroot, match_node)
+                            ) ) )
+                    (*exef
 	      (wrap(Ast_ctl.And(Ast_ctl.NONSTRICT,match_node,exef(roots))))*)
-	  :: acc)
+                    :: acc)))
     modified []
 
 (* Step 3: check the formula on the control-flow graph *)
 
-module PRED =
-  struct
-    type t = nodei nodes
-    let print_predicate = function
-	After -> Format.print_string "after"
-      |	Node x -> Format.print_string (string_of_int x)
-  end
+module PRED = struct
+  type t = nodei nodes
 
-module ENV =
-  struct
-    type value = unit
-    type mvar = unit
-    let eq_mvar x x'   = failwith "should not be invoked"
-    let eq_val v v'    = failwith "should not be invoked"
-    let merge_val v v' = failwith "should not be invoked"
+  let print_predicate = function
+    | After -> Format.print_string "after"
+    | Node x -> Format.print_string (string_of_int x)
+end
 
-    let print_mvar s   = failwith "should not be invoked"
-    let print_value x  = failwith "should not be invoked"
-  end
+module ENV = struct
+  type value = unit
+  type mvar = unit
 
+  let eq_mvar x x' = failwith "should not be invoked"
+  let eq_val v v' = failwith "should not be invoked"
+  let merge_val v v' = failwith "should not be invoked"
+  let print_mvar s = failwith "should not be invoked"
+  let print_value x = failwith "should not be invoked"
+end
 
-module CFG =
-  struct
-    type node = nodei
-    type cfg = Control_flow_c.node Control_flow_c.G.ograph_mutable
-    let predecessors cfg n =
-      List.map fst (Control_flow_c.KeyEdgeSet.elements (cfg#predecessors n))
-    let successors   cfg n =
-      List.map fst (Control_flow_c.KeyEdgeSet.elements (cfg#successors n))
-    let direct_predecessors cfg n =
-      List.map fst
-	(List.filter (fun (a,c) -> c = Control_flow_c.Direct)
-	   (Control_flow_c.KeyEdgeSet.elements (cfg#predecessors n)))
-    let direct_successors   cfg n =
-      List.map fst
-	(List.filter (fun (a,c) -> c = Control_flow_c.Direct)
-	   (Control_flow_c.KeyEdgeSet.elements (cfg#successors n)))
-    let extract_is_loop cfg n =
-      Control_flow_c.extract_is_loop (Control_flow_c.KeyMap.find n cfg#nodes)
-    let print_node i = Format.print_string (string_of_int i)
-    let size cfg = Control_flow_c.KeyMap.cardinal cfg#nodes
-    let print_graph cfg label border_nodes fill_nodes filename = ()
-  end
+module CFG = struct
+  type node = nodei
+  type cfg = Control_flow_c.node Control_flow_c.G.ograph_mutable
+
+  let predecessors cfg n =
+    List.map fst (Control_flow_c.KeyEdgeSet.elements (cfg#predecessors n))
+
+  let successors cfg n =
+    List.map fst (Control_flow_c.KeyEdgeSet.elements (cfg#successors n))
+
+  let direct_predecessors cfg n =
+    List.map fst
+      (List.filter
+         (fun (a, c) -> c = Control_flow_c.Direct)
+         (Control_flow_c.KeyEdgeSet.elements (cfg#predecessors n)))
+
+  let direct_successors cfg n =
+    List.map fst
+      (List.filter
+         (fun (a, c) -> c = Control_flow_c.Direct)
+         (Control_flow_c.KeyEdgeSet.elements (cfg#successors n)))
+
+  let extract_is_loop cfg n =
+    Control_flow_c.extract_is_loop (Control_flow_c.KeyMap.find n cfg#nodes)
+
+  let print_node i = Format.print_string (string_of_int i)
+  let size cfg = Control_flow_c.KeyMap.cardinal cfg#nodes
+  let print_graph cfg label border_nodes fill_nodes filename = ()
+end
 
 module ENGINE = Ctl_engine.CTL_ENGINE (ENV) (CFG) (PRED)
 
 let test_formula state formula cfg =
-    let label = function
-	Node pred -> [(pred,[],[])]
-      |	After ->
-	  List.concat
-	    (List.map
-	       (fun (nodei, node) ->
-		 match Control_flow_c.unwrap node with
-		   Control_flow_c.AfterNode _ -> [(nodei,[],[])]
-                 | Control_flow_c.CatchExit -> [(nodei,[],[])]
-		 | _ -> [])
-	       (Control_flow_c.KeyMap.bindings cfg#nodes)) in
-    let preproc _ = true in
-    let verbose = !Flag_ctl.verbose_ctl_engine in
-    let pm = !Flag_ctl.partial_match in
-(*     let gt = !Flag_ctl.graphical_trace in *)
-    Flag_ctl.verbose_ctl_engine := false;
-    Flag_ctl.partial_match := false;
-    Flag_ctl.checking_reachability := true;
-(*     Flag_ctl.graphical_trace := ""; *)
-    let res =
-      ENGINE.sat (cfg,label,preproc,List.map fst (Control_flow_c.KeyMap.bindings cfg#nodes))
-	(CTL.And(CTL.NONSTRICT,CTL.Pred(Node(state)),formula))
-	[[Node(state)]] in
-    Flag_ctl.verbose_ctl_engine := verbose;
-    Flag_ctl.partial_match := pm;
-    Flag_ctl.checking_reachability := false;
-(*     Flag_ctl.graphical_trace := gt; *)
-    match res with [] -> false | _ -> true
+  let label = function
+    | Node pred -> [ (pred, [], []) ]
+    | After ->
+        List.concat
+          (List.map
+             (fun (nodei, node) ->
+               match Control_flow_c.unwrap node with
+               | Control_flow_c.AfterNode _ -> [ (nodei, [], []) ]
+               | Control_flow_c.CatchExit -> [ (nodei, [], []) ]
+               | _ -> [])
+             (Control_flow_c.KeyMap.bindings cfg#nodes))
+  in
+  let preproc _ = true in
+  let verbose = !Flag_ctl.verbose_ctl_engine in
+  let pm = !Flag_ctl.partial_match in
+  (*     let gt = !Flag_ctl.graphical_trace in *)
+  Flag_ctl.verbose_ctl_engine := false;
+  Flag_ctl.partial_match := false;
+  Flag_ctl.checking_reachability := true;
+  (*     Flag_ctl.graphical_trace := ""; *)
+  let res =
+    ENGINE.sat
+      ( cfg,
+        label,
+        preproc,
+        List.map fst (Control_flow_c.KeyMap.bindings cfg#nodes) )
+      (CTL.And (CTL.NONSTRICT, CTL.Pred (Node state), formula))
+      [ [ Node state ] ]
+  in
+  Flag_ctl.verbose_ctl_engine := verbose;
+  Flag_ctl.partial_match := pm;
+  Flag_ctl.checking_reachability := false;
+  (*     Flag_ctl.graphical_trace := gt; *)
+  match res with
+  | [] -> false
+  | _ -> true
 
 (* ---------------------------------------------------------------- *)
 (* Entry point *)
@@ -185,35 +212,40 @@ let test_formula state formula cfg =
 and a witness tree *)
 
 type witness =
-    (nodei, unit,
-     (nodei, unit, unit) Ast_ctl.generic_ctl list)
-      Ast_ctl.generic_witnesstree
+  ( nodei,
+    unit,
+    (nodei, unit, unit) Ast_ctl.generic_ctl list )
+  Ast_ctl.generic_witnesstree
 
-type ('a,'b,'c,'d,'e) triples =
-    (nodei * 'a *
-     (nodei,
-      ('b, ('c, 'd) Wrapper_ctl.wrapped_binding) CTL.generic_subst list, 'e)
-     CTL.generic_witnesstree list) list
+type ('a, 'b, 'c, 'd, 'e) triples =
+  (nodei
+  * 'a
+  * ( nodei,
+      ('b, ('c, 'd) Wrapper_ctl.wrapped_binding) CTL.generic_subst list,
+      'e )
+    CTL.generic_witnesstree
+    list)
+  list
 
 let check_reachability rulename triples cfg =
   List.iter build_modified triples;
-  let formulas = create_formulas() in
+  let formulas = create_formulas () in
   Hashtbl.clear modified;
   List.iter
-    (function (node,af_formula,ef_formula) ->
-      if test_formula node af_formula cfg
-      then
-	if test_formula node ef_formula cfg
-	then
-	  let n = Control_flow_c.KeyMap.find node cfg#nodes in
-	  Printf.printf
-	    "warning: %s, node %d: %s in %s may be inconsistently modified\n"
-	    rulename node (snd n) !Flag.current_element
-	else ()
-      else
-	let n = Control_flow_c.KeyMap.find node cfg#nodes in
-	failwith
-	  (Printf.sprintf
-	     "%s: node %d: %s in %s reachable by inconsistent control-flow paths"
-	     rulename node (snd n) !Flag.current_element))
+    (function
+      | node, af_formula, ef_formula ->
+          if test_formula node af_formula cfg then
+            if test_formula node ef_formula cfg then
+              let n = Control_flow_c.KeyMap.find node cfg#nodes in
+              Printf.printf
+                "warning: %s, node %d: %s in %s may be inconsistently modified\n"
+                rulename node (snd n) !Flag.current_element
+            else ()
+          else
+            let n = Control_flow_c.KeyMap.find node cfg#nodes in
+            failwith
+              (Printf.sprintf
+                 "%s: node %d: %s in %s reachable by inconsistent control-flow \
+                  paths"
+                 rulename node (snd n) !Flag.current_element))
     formulas

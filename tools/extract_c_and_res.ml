@@ -31,24 +31,20 @@ let ex_new_driver = "3faa1ffb4f4be7d10715f4b003ff7b27d14eae26"
 let ex_delete_driver = "4d8506b806cc726c96db1c1a55edfb2da52217a9"
 
 let main () =
-  begin
-    let args = ref [] in
-    let options = [
-    ] in
-    let usage_msg =
-      "Usage: " ^ Filename.basename Sys.argv.(0) ^
-        " <file> [options]" ^ "\n" ^ "Options are:"
-    in
+  let args = ref [] in
+  let options = [] in
+  let usage_msg =
+    "Usage: "
+    ^ Filename.basename Sys.argv.(0)
+    ^ " <file> [options]" ^ "\n" ^ "Options are:"
+  in
 
-    Arg.parse (Arg.align options) (fun x -> args := x::!args) usage_msg;
-    args := List.rev !args;
+  Arg.parse (Arg.align options) (fun x -> args := x :: !args) usage_msg;
+  args := List.rev !args;
 
-    (match (!args) with
-    | [x] -> pr x
-    | _ -> Arg.usage (Arg.align options) usage_msg;
-    )
-  end
+  match !args with
+  | [ x ] -> pr x
+  | _ -> Arg.usage (Arg.align options) usage_msg
 
 (*****************************************************************************)
-let _ =
-  main ()
+let _ = main ()

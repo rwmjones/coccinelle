@@ -37,7 +37,6 @@ module IntMap = Common.IntMap
  *
  *)
 
-
 (* ------------------------------------------------------------------------- *)
 (* ARITY *)
 
@@ -46,14 +45,10 @@ module IntMap = Common.IntMap
 
 type arity = OPT | NONE
 
-let tostring_arity = function
-  | OPT -> "?"
-  | NONE -> ""
+let tostring_arity = function OPT -> "?" | NONE -> ""
 
 (* converts Ast0.arity to local arity *)
-let to_a = function
-  | Ast0.OPT -> OPT
-  | Ast0.NONE -> NONE
+let to_a = function Ast0.OPT -> OPT | Ast0.NONE -> NONE
 
 (* ------------------------------------------------------------------------- *)
 (* MODE *)
@@ -63,58 +58,56 @@ let to_a = function
 type mode = Star of arity | Context of arity
 
 let tostring_mode = function
-  | Star a -> (tostring_arity a) ^ "* "
-  | Context a -> (tostring_arity a) ^ ""
+  | Star a -> tostring_arity a ^ "* "
+  | Context a -> tostring_arity a ^ ""
 
-let is_star = function
-  | Star _ -> true
-  | Context _ -> false
+let is_star = function Star _ -> true | Context _ -> false
 
-let set_arity m a = match m, a with
+let set_arity m a =
+  match (m, a) with
   | Context _, Some a -> Context a
   | Star _, Some a -> Star a
   | m, None -> m
-
 
 (* ------------------------------------------------------------------------- *)
 (* STATE *)
 
 (* Wrapper for state variables. *)
-type t =
-{
+type t = {
   result : (mode * string) IntMap.t; (* maps line number to content *)
   current_mode : mode; (* whether current line is in context or star mode *)
-  current_line : int;  (* current line number (for hashtable indexing) *)
-  rule_line : int;     (* current line number in the original rule *)
+  current_line : int; (* current line number (for hashtable indexing) *)
+  rule_line : int; (* current line number in the original rule *)
   whencode_nest : int; (* number of levels of whencode nests *)
-  pos_counter : int;   (* number of added metapositions *)
+  pos_counter : int; (* number of added metapositions *)
   positions : StringSet.t; (* names of added metapositions *)
   disj_map : Detect_patch.t; (* maps line number to disj patch detect *)
   disj_result : (mode * string) IntMap.t option; (* generated disj rule *)
-  disj_mode : bool;    (* flag for adding content to disj rule *)
-  no_gen_mode : bool;  (* flag for not generating positions *)
-  freeze_pos : bool * bool; (* flag for not incrementing the pos counter *)
-                            (* the second part means a pos was added during *)
+  disj_mode : bool; (* flag for adding content to disj rule *)
+  no_gen_mode : bool; (* flag for not generating positions *)
+  freeze_pos : bool * bool;
+      (* flag for not incrementing the pos counter *)
+      (* the second part means a pos was added during *)
 }
 
 (* Constructor.
  * Note: disj_map stays invariant throughout the processing of the rule ...
  *)
 let make ~disj_map =
-{
-  result = IntMap.empty;
-  current_mode = Context NONE;
-  current_line = 0;
-  rule_line = 0;
-  whencode_nest = 0;
-  pos_counter = 0;
-  positions = StringSet.empty;
-  disj_result = None;
-  disj_map;
-  disj_mode = false;
-  no_gen_mode = false;
-  freeze_pos = false, false;
-}
+  {
+    result = IntMap.empty;
+    current_mode = Context NONE;
+    current_line = 0;
+    rule_line = 0;
+    whencode_nest = 0;
+    pos_counter = 0;
+    positions = StringSet.empty;
+    disj_result = None;
+    disj_map;
+    disj_mode = false;
+    no_gen_mode = false;
+    freeze_pos = (false, false);
+  }
 
 (* ------------------------------------------------------------------------- *)
 (* STATE: MODE AND LINE FUNCTIONS *)
@@ -122,7 +115,6 @@ let make ~disj_map =
 let set_mode m snp = { snp with current_mode = m }
 let set_mode_star ~arity = set_mode (Star (to_a arity))
 let set_mode_context ~arity = set_mode (Context (to_a arity))
-
 let set_rule_line l snp = { snp with rule_line = l }
 let inc_current_line snp = { snp with current_line = snp.current_line + 1 }
 
@@ -136,7 +128,6 @@ let inc_star snp = if is_star snp.current_mode then inc_line snp else snp
 let skip ~rule_line snp =
   let snp = if rule_line > snp.rule_line then inc_line snp else snp in
   set_rule_line rule_line snp
-
 
 (* ------------------------------------------------------------------------- *)
 (* STATE: ADDING CONTENT TO MAP FUNCTIONS *)
@@ -152,35 +143,27 @@ let skip ~rule_line snp =
 (* add the value in v to the entry that has i as key *)
 let add_map (v : string) (i : int) (m : mode) (r : (mode * string) IntMap.t) =
   if IntMap.mem i r then
-    let (_, cur) = IntMap.find i r in
+    let _, cur = IntMap.find i r in
     IntMap.add i (m, cur ^ v) r
-  else
-    IntMap.add i (m, v) r
+  else IntMap.add i (m, v) r
 
 (* add the value in v to the current line entry, possibly changing arity. *)
 let add_result (v : string) (a : arity option) (snp : t) =
-  let (r, i, m) =
-    (snp.result, snp.current_line, set_arity snp.current_mode a) in
-  if snp.disj_mode then begin
+  let r, i, m = (snp.result, snp.current_line, set_arity snp.current_mode a) in
+  if snp.disj_mode then
     match snp.disj_result with
     | Some d ->
         {
           snp with
           result = add_map v i m r;
-          disj_result = Some (add_map v i m d)
+          disj_result = Some (add_map v i m d);
         }
-    | None ->
-        {
-          snp with
-          result = add_map v i m r
-        }
-  end else
-    { snp with result = add_map v i m r }
+    | None -> { snp with result = add_map v i m r }
+  else { snp with result = add_map v i m r }
 
 (* add to current line *)
 let add_with_arity value arity = add_result value (Some (to_a arity))
 let add value = add_result value None
-
 
 (* ------------------------------------------------------------------------- *)
 (* STATE: POSITION FUNCTIONS *)
@@ -189,22 +172,22 @@ let add value = add_result value None
  * return the name of the new position and the modified snapshot.
  *)
 let add_position snp =
-  let pos_name = Globals.get_pos_name() in
-  let newpos = pos_name ^ (string_of_int snp.pos_counter) in
+  let pos_name = Globals.get_pos_name () in
+  let newpos = pos_name ^ string_of_int snp.pos_counter in
   let newsnp =
-    if fst snp.freeze_pos
-    then
+    if fst snp.freeze_pos then
       {
         snp with
         positions = StringSet.add newpos snp.positions;
-        freeze_pos = (true, true) (* set dirty bit, because adding position *)
+        freeze_pos = (true, true) (* set dirty bit, because adding position *);
       }
     else
       {
         snp with
         pos_counter = snp.pos_counter + 1;
         positions = StringSet.add newpos snp.positions;
-      } in
+      }
+  in
   (newpos, newsnp)
 
 (* set the freeze position flag to b.
@@ -213,24 +196,18 @@ let add_position snp =
  * TODO: nested freezes in e.g. nested disjunctions are VERY error-prone.
  *)
 let set_freeze_pos b snp =
-  let (freez,dirty) = snp.freeze_pos in
-  if freez && dirty && not(b) then
-    {
-       snp with
-       freeze_pos = (b,false);
-       pos_counter = snp.pos_counter + 1;
-    }
-  else
-    { snp with freeze_pos = (b,false) }
+  let freez, dirty = snp.freeze_pos in
+  if freez && dirty && not b then
+    { snp with freeze_pos = (b, false); pos_counter = snp.pos_counter + 1 }
+  else { snp with freeze_pos = (b, false) }
 
 (* do fn (t -> t) while position incrementing is frozen.
  * this is e.g. used in disjunctions where we want all cases to have the
  * same position.
  *)
 let do_freeze_pos fn snp =
-  let (current,_) = snp.freeze_pos in
+  let current, _ = snp.freeze_pos in
   set_freeze_pos current (fn (set_freeze_pos true snp))
-
 
 (* ------------------------------------------------------------------------- *)
 (* STATE: DISJUNCTION FUNCTIONS *)
@@ -246,7 +223,6 @@ let init_disj_result snp =
 
 let set_disj_mode b snp = { snp with disj_mode = b }
 
-
 (* ------------------------------------------------------------------------- *)
 (* STATE: WHENCODES FUNCTIONS *)
 
@@ -257,9 +233,7 @@ let set_disj_mode b snp = { snp with disj_mode = b }
 let inc_whencode snp = { snp with whencode_nest = snp.whencode_nest + 1 }
 let dec_whencode snp = { snp with whencode_nest = snp.whencode_nest - 1 }
 let in_whencode snp = snp.whencode_nest <> 0
-
 let do_whencode fn snp = dec_whencode (fn (inc_whencode snp))
-
 
 (* ------------------------------------------------------------------------- *)
 (* STATE: NO GEN *)
@@ -272,7 +246,6 @@ let set_no_gen b snp = { snp with no_gen_mode = b }
 (* do not add positions or newlines if ... *)
 let no_gen snp = in_whencode snp || snp.no_gen_mode
 
-
 (* ------------------------------------------------------------------------- *)
 (* STATE: GETTERS *)
 
@@ -283,8 +256,10 @@ let get_positions snp = StringSet.elements snp.positions
  *)
 let get_result snp =
   let transform x no_mode =
-    List.map (fun (_,(c,s)) -> if no_mode then s else (tostring_mode c) ^ s)
-      (IntMap.bindings x) in
+    List.map
+      (fun (_, (c, s)) -> if no_mode then s else tostring_mode c ^ s)
+      (IntMap.bindings x)
+  in
   match snp.disj_result with
   | Some d -> (transform snp.result true, Some (transform d false))
   | None -> (transform snp.result false, None)
