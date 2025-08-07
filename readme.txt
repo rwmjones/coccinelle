@@ -99,3 +99,24 @@ then you just add a line saying
 	Signed-off-by: Random J Developer <random@developer.example.org>
 
 using your real name (sorry, no pseudonyms or anonymous contributions.)
+
+We use ocamlformat to keep the codebase formatted. Please make sure your
+contributions match this formatting. Manual command:
+$ find . -type f ! -wholename '*globals/cocciconfig.ml' ! -wholename \
+'*python/pycocci.ml' ! -wholename '*commons/commands.ml' ! -wholename \
+'*globals/regexp.ml' ! -wholename '*ocaml/prepare_ocamlcocci.ml' ! \
+-wholename '*parsing_cocci/lexer_cli.ml' ! -wholename \
+'*tools/spgen/source/spgen_lexer.ml' ! -wholename '*parsing_c/lexer_c.ml' \
+! -wholename '*parsing_c/parser_c.ml' ! -wholename \
+'*parsing_cocci/lexer_cocci.ml' ! -wholename '*parsing_cocci/lexer_script.ml' \
+! -wholename '*parsing_cocci/parser_cocci_menhir.ml' ! -wholename \
+'*parsing_cocci/parser_cocci_menhir.mli' -name '*.ml' -not \
+-path "./bundles/*" -not -path "./.flatpak-builder/*" \
+| xargs ocamlformat --inplace --enable-outside-detected-project
+
+vim and emacs setup:
+https://ocaml.org/p/ocamlformat/0.20.0#editor-setup
+
+You may also use the following command to omit the reformatting commits from
+git blame:
+$ git config --local blame.ignoreRevsFile .git-blame-ignore-revs
