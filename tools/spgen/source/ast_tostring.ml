@@ -15,25 +15,26 @@ module Ast = Ast_cocci
 let between_tostring between tostring_fn =
   let rec between_tostring' acc between fn = function
     | [] -> acc
-    | [x] -> acc ^ (fn x)
-    | x::xs -> between_tostring' (acc ^ (fn x) ^ between) between fn xs in
+    | [ x ] -> acc ^ fn x
+    | x :: xs -> between_tostring' (acc ^ fn x ^ between) between fn xs
+  in
   between_tostring' "" between tostring_fn
 
 let meta_tostring (r, x) = x
 
 and sz2c = function
-    Ast.IsChar -> ""
+  | Ast.IsChar -> ""
   | Ast.IsUchar -> "U"
   | Ast.Isuchar -> "u"
   | Ast.Isu8char -> "u8"
   | Ast.IsWchar -> "L"
 
 let constant_tostring = function
-  | Ast.String(s,w) -> (sz2c w) ^ "\"" ^ s ^ "\""
-  | Ast.Char(s,w) -> (sz2c w) ^ "'" ^ s ^ "'"
-  | Ast.Int(s) -> s
-  | Ast.Float(s) -> s
-  | Ast.DecimalConst(s,_,_) -> s
+  | Ast.String (s, w) -> sz2c w ^ "\"" ^ s ^ "\""
+  | Ast.Char (s, w) -> sz2c w ^ "'" ^ s ^ "'"
+  | Ast.Int s -> s
+  | Ast.Float s -> s
+  | Ast.DecimalConst (s, _, _) -> s
 
 let struct_union_tostring = Ast.string_of_structUnion
 
@@ -51,23 +52,17 @@ let storage_tostring = function
   | Ast.Register -> "register"
   | Ast.Extern -> "extern"
 
-let inc_elem_tostring = function
-  | Ast.IncPath s -> s
-  | Ast.IncDots -> "..."
+let inc_elem_tostring = function Ast.IncPath s -> s | Ast.IncDots -> "..."
 
 let inc_file_tostring = function
-  | Ast.Local(elems) ->
-      "\"" ^ (between_tostring "/" inc_elem_tostring elems) ^ "\""
-  | Ast.NonLocal(elems) ->
-      "<" ^ (between_tostring "/" inc_elem_tostring elems) ^ ">"
+  | Ast.Local elems ->
+      "\"" ^ between_tostring "/" inc_elem_tostring elems ^ "\""
+  | Ast.NonLocal elems ->
+      "<" ^ between_tostring "/" inc_elem_tostring elems ^ ">"
   | Ast.AnyInc -> "..."
 
-let fix_tostring = function
-  | Ast.Dec -> "--"
-  | Ast.Inc -> "++"
-
+let fix_tostring = function Ast.Dec -> "--" | Ast.Inc -> "++"
 let arith_tostring = Ast.string_of_arithOp
-
 let logic_tostring = Ast.string_of_logicalOp
 
 let unary_tostring = function
@@ -80,9 +75,7 @@ let unary_tostring = function
   | Ast.Not s -> s
 
 let binary_tostring = Ast.string_of_binaryOp
-
 let assign_tostring = Ast.string_of_assignOp
-
 let type_tostring = Ast.string_of_baseType
 
 let whenmodifier_tostring = function

@@ -16,9 +16,8 @@ open Common
 
 open Ast_c
 
-let (iso_e_e: expression -> expression -> bool) = fun a b ->
-  raise Todo
-    (*
+let (iso_e_e : expression -> expression -> bool) = fun a b -> raise Todo
+(*
       let rec (=~=) a b =
       match (a, b) with
       | (Ident a, typa, iia), (Ident b, typb, iib) -> a = b
@@ -42,11 +41,8 @@ let (iso_e_e: expression -> expression -> bool) = fun a b ->
       a =~= b
     *)
 
-and (iso_st_st: statement -> statement -> bool) = fun a b ->
-  raise Todo
-and (iso_t_t: fullType -> fullType -> bool) = fun a b ->
-  raise Todo
-
+and (iso_st_st : statement -> statement -> bool) = fun a b -> raise Todo
+and (iso_t_t : fullType -> fullType -> bool) = fun a b -> raise Todo
 
 (*
 let _ = assert (iso_e_e

@@ -13,7 +13,6 @@
  * file license.txt for more details.
  *)
 
-
 open Common
 
 (*****************************************************************************)
@@ -89,18 +88,15 @@ type info = Common.parse_info
 
 (* I try to be consistent with the names in parser_c.mli *)
 type token = token_tag * info
- and token_tag =
+
+and token_tag =
   | TCommentSpace
   | TCommentNewline
-
   | TComment
-
   (* the passed tokens because of our limited handling of cpp *)
   | TCommentCpp of cppcommentkind
 
-  (*| TUnknown ? *)
-
-
+(*| TUnknown ? *)
 
 (* Later if decide to include more kinds of tokens, then may
  * have to move the current token_tag like TCommentXxx in their
@@ -122,8 +118,6 @@ type comment_like_token = token
  * constraints on how to define the token type. *)
 let info_of_token = snd
 let str_of_token t = (info_of_token t).Common.str
-
-
 
 (*****************************************************************************)
 (*****************************************************************************)
@@ -260,7 +254,6 @@ could define a type  token_class = Comment | Ident | Operator | ...
 
   | EOF of (Ast_c.info)
 *)
-
 
 (*****************************************************************************)
 (* Helpers *)

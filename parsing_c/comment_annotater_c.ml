@@ -14,9 +14,7 @@
  *)
 
 open Common
-
 module T = Token_c
-
 
 (*****************************************************************************)
 (* Prelude *)
@@ -27,7 +25,6 @@ module T = Token_c
  * just the closest token (e.g. a function comment is not placed next to the
  * identifier of the function but before its return type or storage).
  *)
-
 
 (*****************************************************************************)
 (* Helpers *)
@@ -42,19 +39,14 @@ let convert_relevant_tokens x =
 
   match x with
   | Parser_c.TCommentSpace info ->
-      Token_c.TCommentSpace, (Ast_c.parse_info_of_info info)
+      (Token_c.TCommentSpace, Ast_c.parse_info_of_info info)
   | Parser_c.TCommentNewline info ->
-      Token_c.TCommentNewline, (Ast_c.parse_info_of_info info)
-
-  | Parser_c.TComment info ->
-      Token_c.TComment, (Ast_c.parse_info_of_info info)
-
+      (Token_c.TCommentNewline, Ast_c.parse_info_of_info info)
+  | Parser_c.TComment info -> (Token_c.TComment, Ast_c.parse_info_of_info info)
   (* the passed tokens because of our limited handling of cpp *)
-  | Parser_c.TCommentCpp(cppcommentkind, info) ->
-      Token_c.TCommentCpp cppcommentkind, (Ast_c.parse_info_of_info info)
-
+  | Parser_c.TCommentCpp (cppcommentkind, info) ->
+      (Token_c.TCommentCpp cppcommentkind, Ast_c.parse_info_of_info info)
   | _ -> raise (Impossible 61)
-
 
 (*****************************************************************************)
 (* Main entry *)
@@ -87,52 +79,50 @@ let (span_and_pack:
   agglomerate_either xs'
 *)
 
-
 (* the asts is not really used, we do all via side effect on the tokens,
  * which share the info reference with the elements in the ast.
  *)
 let annotate_program toks asts =
-   (* Common.exclude_but_keep_attached gather all comments before a
-    * token and then associates to this token those comments. Note that
-    * if reverse the list of tokens then this function can also be used
-    * to gather all the comments after a token :)
-    *)
+  (* Common.exclude_but_keep_attached gather all comments before a
+   * token and then associates to this token those comments. Note that
+   * if reverse the list of tokens then this function can also be used
+   * to gather all the comments after a token :)
+   *)
 
-   (* before phase *)
-   let toks_with_before =
-     Common.exclude_but_keep_attached is_comment_or_space_or_stuff
-       toks
-   in
+  (* before phase *)
+  let toks_with_before =
+    Common.exclude_but_keep_attached is_comment_or_space_or_stuff toks
+  in
 
   (* after phase. trick: reverse the tokens and reuse previous func *)
-   let toks_with_after =
-     List.fold_left (* comes out reversed *)
-       (function prev -> function (x,l) -> (x,List.rev l) :: prev) []
-       (Common.exclude_but_keep_attached is_comment_or_space_or_stuff
-          (List.rev toks))
-   in
+  let toks_with_after =
+    List.fold_left (* comes out reversed *)
+      (function prev -> ( function x, l -> (x, List.rev l) :: prev))
+      []
+      (Common.exclude_but_keep_attached is_comment_or_space_or_stuff
+         (List.rev toks))
+  in
 
   (* merge *)
-   assert(List.length toks_with_after = List.length toks_with_before);
+  assert (List.length toks_with_after = List.length toks_with_before);
 
-  List.iter2 (fun (t1, before) (t2, after) ->
+  List.iter2
+    (fun (t1, before) (t2, after) ->
+      assert (t1 = t2);
 
-    assert(t1 = t2);
+      let before' = before +> List.map convert_relevant_tokens in
+      let after' = after +> List.map convert_relevant_tokens in
 
-    let before' = before +> List.map convert_relevant_tokens in
-    let after' = after  +> List.map convert_relevant_tokens in
-
-    let info = Token_helpers.info_of_tok t1 in
-    info.Ast_c.comments_tag :=
-      { Ast_c.mbefore = before';
-        Ast_c.mafter = after';
-        mbefore2 = [];
-        mafter2 = [];
-      };
-
-    )
+      let info = Token_helpers.info_of_tok t1 in
+      info.Ast_c.comments_tag :=
+        {
+          Ast_c.mbefore = before';
+          Ast_c.mafter = after';
+          mbefore2 = [];
+          mafter2 = [];
+        })
     toks_with_before toks_with_after;
-   (* modified via side effect. I return it just to have a
-    * clean signature.
-    *)
-   asts
+  (* modified via side effect. I return it just to have a
+   * clean signature.
+   *)
+  asts

@@ -28,18 +28,19 @@ module IntMap = Common.IntMap
  *)
 let merge =
   let fn key aopt bopt =
-    match aopt, bopt with
-    | Some a, Some b -> Some (List.map2 (||) a b)
+    match (aopt, bopt) with
+    | Some a, Some b -> Some (List.map2 ( || ) a b)
     | Some a, None | None, Some a -> Some a
-    | None, None -> None in
+    | None, None -> None
+  in
   IntMap.merge fn
 
 (* mcodes contain the actual information about */+/-. *)
 let mcode = function
-  | (x, a, info, Ast0.CONTEXT _, pos, _) -> (false, IntMap.empty)
-  | (x, a, info, Ast0.MINUS _, pos, _) -> (true, IntMap.empty)
-  | (x, a, info, Ast0.PLUS _, pos, _) -> (true, IntMap.empty)
-  | (x, a, info, Ast0.MIXED _, pos, _) ->
+  | x, a, info, Ast0.CONTEXT _, pos, _ -> (false, IntMap.empty)
+  | x, a, info, Ast0.MINUS _, pos, _ -> (true, IntMap.empty)
+  | x, a, info, Ast0.PLUS _, pos, _ -> (true, IntMap.empty)
+  | x, a, info, Ast0.MIXED _, pos, _ ->
       failwith "detect_patch: mixed not supported"
 
 (* Disjunction handler.
@@ -55,21 +56,22 @@ let handle_disj lp rp pipelist clist cfn =
   let index = Ast0.get_mcode_line lp in
 
   let disj_patches (is_patch, acc_list, acc_map) case =
-    let (case_is_p, case_map) = cfn case in
+    let case_is_p, case_map = cfn case in
     let p = is_patch || case_is_p in
     let dp = case_is_p :: acc_list in
     let dps = merge case_map acc_map in
-    (p, dp, dps) in
+    (p, dp, dps)
+  in
 
   (* contains_patch is a bool denoting whether the whole disj contains a patch
    * disj_patch is a list of bools, each bool representing a disj case
    * acc are the accumulated disjunctions within the disjunction
    *)
-  let (contains_patch, disj_patch, acc) =
-    List.fold_left disj_patches (false, [], IntMap.empty) clist in
+  let contains_patch, disj_patch, acc =
+    List.fold_left disj_patches (false, [], IntMap.empty) clist
+  in
 
   (contains_patch, IntMap.add index (List.rev disj_patch) acc)
-
 
 (* ------------------------------------------------------------------------- *)
 (* THE COMBINER *)
@@ -120,61 +122,66 @@ let patch_combiner =
 
   let identfn c fn v =
     match Ast0.unwrap v with
-    | Ast0.DisjId(lp, idlist, pipelist, rp) ->
+    | Ast0.DisjId (lp, idlist, pipelist, rp) ->
         handle_disj lp rp pipelist idlist c.VT0.combiner_rec_ident
-    | _ -> fn v in
+    | _ -> fn v
+  in
 
   let exprfn c fn v =
     match Ast0.unwrap v with
-    | Ast0.DisjExpr(lp, exprlist, pipelist, rp) ->
+    | Ast0.DisjExpr (lp, exprlist, pipelist, rp) ->
         handle_disj lp rp pipelist exprlist c.VT0.combiner_rec_expression
-    | _ -> fn v in
+    | _ -> fn v
+  in
 
   let tyfn c fn v =
     match Ast0.unwrap v with
-    | Ast0.DisjType(lp, tylist, pipelist, rp) ->
+    | Ast0.DisjType (lp, tylist, pipelist, rp) ->
         handle_disj lp rp pipelist tylist c.VT0.combiner_rec_typeC
-    | _ -> fn v in
+    | _ -> fn v
+  in
 
   let declfn c fn v =
     match Ast0.unwrap v with
-    | Ast0.DisjDecl(lp, decllist, pipelist, rp) ->
+    | Ast0.DisjDecl (lp, decllist, pipelist, rp) ->
         handle_disj lp rp pipelist decllist c.VT0.combiner_rec_declaration
-    | _ -> fn v in
+    | _ -> fn v
+  in
 
   let fieldfn c fn v =
     match Ast0.unwrap v with
-    | Ast0.DisjField(lp, decllist, pipelist, rp) ->
+    | Ast0.DisjField (lp, decllist, pipelist, rp) ->
         handle_disj lp rp pipelist decllist c.VT0.combiner_rec_field
-    | _ -> fn v in
+    | _ -> fn v
+  in
 
   let casefn c fn v =
     match Ast0.unwrap v with
-    | Ast0.DisjCase(lp, caselist, pipelist, rp) ->
+    | Ast0.DisjCase (lp, caselist, pipelist, rp) ->
         handle_disj lp rp pipelist caselist c.VT0.combiner_rec_case_line
-    | _ -> fn v in
+    | _ -> fn v
+  in
 
   let stmtfn c fn v =
     match Ast0.unwrap v with
-    | Ast0.Disj(lp, sdlist, pipelist, rp) ->
+    | Ast0.Disj (lp, sdlist, pipelist, rp) ->
         handle_disj lp rp pipelist sdlist c.VT0.combiner_rec_statement_dots
-    | _ -> fn v in
+    | _ -> fn v
+  in
 
-  V0.combiner_default bind option_default
-    ~meta_mcode:meta_mcode ~string_mcode:string_mcode ~const_mcode:const_mcode
-    ~simpleAssign_mcode:simpleAssign_mcode ~opAssign_mcode:opAssign_mcode
-    ~fixOp_mcode:fix_mcode ~unaryOp_mcode:unary_mcode ~arithOp_mcode:arithOp_mcode
-    ~logicalOp_mcode:logicalOp_mcode ~cv_mcode:cv_mcode ~sign_mcode:sign_mcode
-    ~struct_mcode:struct_mcode ~storage_mcode:storage_mcode ~inc_mcode:inc_mcode
-    ~dotsexpr:dotsexprfn ~dotsinit:dotsinitfn ~dotsparam:dotsparamfn
-    ~dotstemplateparam:dotstemplateparamfn ~dotsstmt:dotsstmtfn ~dotsdecl:dotsdeclfn
-    ~dotsfield:dotsfieldfn ~dotsenumdecl:dotsenumdeclfn ~dotscase:dotscasefn
-    ~dotsdefpar:dotsdefparfn ~ident:identfn ~expr:exprfn ~assignOp:assignOpfn
-    ~binaryOp:binaryOpfn ~ty:tyfn ~init:initfn ~param:paramfn ~template_param:templateparamfn
-    ~decl:declfn ~field:fieldfn ~enumdecl:enumdeclfn ~stmt:stmtfn ~forinfo:forinfofn
-    ~case:casefn ~string_fragment:string_fragmentfn ~attribute:attributefn
+  V0.combiner_default bind option_default ~meta_mcode ~string_mcode ~const_mcode
+    ~simpleAssign_mcode ~opAssign_mcode ~fixOp_mcode:fix_mcode
+    ~unaryOp_mcode:unary_mcode ~arithOp_mcode ~logicalOp_mcode ~cv_mcode
+    ~sign_mcode ~struct_mcode ~storage_mcode ~inc_mcode ~dotsexpr:dotsexprfn
+    ~dotsinit:dotsinitfn ~dotsparam:dotsparamfn
+    ~dotstemplateparam:dotstemplateparamfn ~dotsstmt:dotsstmtfn
+    ~dotsdecl:dotsdeclfn ~dotsfield:dotsfieldfn ~dotsenumdecl:dotsenumdeclfn
+    ~dotscase:dotscasefn ~dotsdefpar:dotsdefparfn ~ident:identfn ~expr:exprfn
+    ~assignOp:assignOpfn ~binaryOp:binaryOpfn ~ty:tyfn ~init:initfn
+    ~param:paramfn ~template_param:templateparamfn ~decl:declfn ~field:fieldfn
+    ~enumdecl:enumdeclfn ~stmt:stmtfn ~forinfo:forinfofn ~case:casefn
+    ~string_fragment:string_fragmentfn ~attribute:attributefn
     ~attr_arg:attr_argfn ~top:topfn ()
-
 
 (* ------------------------------------------------------------------------- *)
 (* ENTRY POINT *)
@@ -183,35 +190,32 @@ let patch_combiner =
 type t = bool * bool list Common.IntMap.t
 
 let make = function
-  | Ast0.InitialScriptRule _
-  | Ast0.FinalScriptRule _
-  | Ast0.ScriptRule _ -> (false, IntMap.empty)
-  | Ast0.CocciRule ((minus,_,_),(plus,_),_,_) ->
+  | Ast0.InitialScriptRule _ | Ast0.FinalScriptRule _ | Ast0.ScriptRule _ ->
+      (false, IntMap.empty)
+  | Ast0.CocciRule ((minus, _, _), (plus, _), _, _) ->
       let handle_toplvl (is_patch, disj) tpl =
-        let (r1, r2) = patch_combiner.VT0.combiner_rec_top_level tpl in
-        (is_patch || r1, merge disj r2) in
+        let r1, r2 = patch_combiner.VT0.combiner_rec_top_level tpl in
+        (is_patch || r1, merge disj r2)
+      in
       let rule = List.fold_left handle_toplvl (false, IntMap.empty) in
-      let (p1,p2) = rule plus in
-      let (m1,m2) = rule minus in
+      let p1, p2 = rule plus in
+      let m1, m2 = rule minus in
       (p1 || m1, merge p2 m2)
 
 let make_statement_dots s = patch_combiner.VT0.combiner_rec_statement_dots s
+let is_patch (t, _) = t
 
-let is_patch (t,_) = t
-
-let get_disj_patch index (_,t) =
-  try
-    IntMap.find index t
+let get_disj_patch index (_, t) =
+  try IntMap.find index t
   with Not_found ->
     let i = string_of_int index in
     failwith ("detect_patch: Could not find disjunction starting on line " ^ i)
 
 let filter_patch_rules =
   let rec get fn = function
-    | x::xs ->
+    | x :: xs ->
         let ((is_patch, disj_map) as dp) = make x in
-        if is_patch
-        then get (fun a -> fn ((x, dp)::a)) xs
-        else get fn xs
-    | [] -> fn [] in
+        if is_patch then get (fun a -> fn ((x, dp) :: a)) xs else get fn xs
+    | [] -> fn []
+  in
   get (fun x -> x)

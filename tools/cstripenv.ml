@@ -18,22 +18,22 @@
  * remapping unknown types in types of declarations.
  *)
 
-
 (* Visitor that hides tokens that cannot be parsed.
  *)
 let hide_visitor =
-  { Visitor_c.default_visitor_c with
-    Visitor_c.ktoplevel = fun (f, self) p ->
-      begin
-	match p with
-	  Ast_c.NotParsedCorrectly ii ->
+  {
+    Visitor_c.default_visitor_c with
+    Visitor_c.ktoplevel =
+      (fun (f, self) p ->
+        (match p with
+        | Ast_c.NotParsedCorrectly ii ->
             let first_i = List.hd ii in
-	    let last_i  = List.hd (List.rev ii) in
-	    Ast_c.put_annot_info first_i Token_annot.Exclude_start Token_annot.Unit;
-	    Ast_c.put_annot_info last_i Token_annot.Exclude_end Token_annot.Unit
-	| _ -> ()
-      end;
-      f p
+            let last_i = List.hd (List.rev ii) in
+            Ast_c.put_annot_info first_i Token_annot.Exclude_start
+              Token_annot.Unit;
+            Ast_c.put_annot_info last_i Token_annot.Exclude_end Token_annot.Unit
+        | _ -> ());
+        f p);
   }
 
 (* todo: remap visitor *)
@@ -57,7 +57,7 @@ let hide_visitor =
     *)
 
 let stripenv source_file dest_file =
-  let (ast2,_) = Parse_c.parse_c_and_cpp source_file in
+  let ast2, _ = Parse_c.parse_c_and_cpp source_file in
   let ast = Parse_c.program_of_program2 ast2 in
   ignore (Type_annoter_c.annotate_program !Type_annoter_c.initial_env ast);
   ignore (Visitor_c.vk_program hide_visitor ast);
@@ -71,16 +71,18 @@ let main () =
   let dest = ref None in
   let path_arg ref path = ref := Some path in
   Arg.parse_argv Sys.argv
-    [("--output",Arg.String (path_arg dest),"path to the output file")]
+    [ ("--output", Arg.String (path_arg dest), "path to the output file") ]
     (path_arg source) "cstripenv <source.c>";
   let source_file =
     match !source with
-      None      -> raise (Arg.Bad "a source file argument is required")
-    | Some path -> path in
+    | None -> raise (Arg.Bad "a source file argument is required")
+    | Some path -> path
+  in
   let dest_file =
     match !dest with
-      None      -> raise (Arg.Bad "an output file argument is required")
-    | Some path -> path in
+    | None -> raise (Arg.Bad "an output file argument is required")
+    | Some path -> path
+  in
   stripenv source_file dest_file
 
 let _ = main ()

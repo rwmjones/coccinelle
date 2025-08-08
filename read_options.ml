@@ -30,19 +30,18 @@ command line.
 Newlines, even with \, are not tolerated in attribute values *)
 
 let get_home () = Sys.getenv "HOME"
-
 let split_at_spaces s = Str.split (Str.regexp "[ \t]+") s
 
 (* not very robust - may just skip some garbage lines *)
 let rec read_to_header i l =
-  if l = "" || String.get l 0 = '#' (* comment character *)
-  then read_to_header i (input_line i)
+  if l = "" || String.get l 0 = '#' (* comment character *) then
+    read_to_header i (input_line i)
   else
     match Str.split_delim (Str.regexp_string "[") l with
-      [before;after] ->
-	(match Str.split_delim (Str.regexp_string "]") after with
-	  [spatch;after] -> spatch
-	| _ -> failwith ("unexpected entry: "^l))
+    | [ before; after ] -> (
+        match Str.split_delim (Str.regexp_string "]") after with
+        | [ spatch; after ] -> spatch
+        | _ -> failwith ("unexpected entry: " ^ l))
     | _ -> read_to_header i (input_line i)
 
 let parse_file file =
@@ -51,75 +50,69 @@ let parse_file file =
   let rec loop l =
     let header = read_to_header i l in
     match header with
-      "spatch" ->
-	let rec iloop _ =
-	  let l = input_line i in
-	  if l = "" || String.get l 0 = '#' (* comment character *)
-	  then iloop()
-	  else
-	  (* bounded split doesn't split at = in value part *)
-	    match Str.bounded_split (Str.regexp "[ \t]*=[ \t]*") l 2 with
-	      [opts;new_options] ->
-		(match split_at_spaces opts with
-		  ["options"] ->
-		    options := split_at_spaces new_options :: !options;
-		    iloop()
-		| [other] ->
-		    failwith
-		      (Printf.sprintf "expected options, found %s" other)
-		| xs ->
-		    failwith
-		      ("options is the only supported attribute: "^l))
-	    | _ -> loop l in
-	iloop()
-    | _ -> failwith
-	  "only spatch supported as a header in a .cocciconfig file" in
+    | "spatch" ->
+        let rec iloop _ =
+          let l = input_line i in
+          if l = "" || String.get l 0 = '#' (* comment character *) then
+            iloop ()
+          else
+            (* bounded split doesn't split at = in value part *)
+            match Str.bounded_split (Str.regexp "[ \t]*=[ \t]*") l 2 with
+            | [ opts; new_options ] -> (
+                match split_at_spaces opts with
+                | [ "options" ] ->
+                    options := split_at_spaces new_options :: !options;
+                    iloop ()
+                | [ other ] ->
+                    failwith (Printf.sprintf "expected options, found %s" other)
+                | xs ->
+                    failwith ("options is the only supported attribute: " ^ l))
+            | _ -> loop l
+        in
+        iloop ()
+    | _ -> failwith "only spatch supported as a header in a .cocciconfig file"
+  in
   try loop (input_line i)
-  with End_of_file -> close_in i; List.concat (List.rev !options)
+  with End_of_file ->
+    close_in i;
+    List.concat (List.rev !options)
 
 (* ------------------------------------------------------------------------ *)
 
 let process_arglist strings arglist =
   let rec loop = function
-      x::opt::xs when List.mem opt strings -> loop xs
-    | ""::xs -> loop xs (* not sure why it would arise *)
-    | x::xs ->
-        if String.get x 0 = '-'
-        then loop xs
-        else
-          if Filename.check_suffix x ".cocci"
-          then loop xs
-          else
-            if Sys.file_exists x && Common.is_directory x
-            then Some x
-            else loop xs
-    | [] -> None in
+    | x :: opt :: xs when List.mem opt strings -> loop xs
+    | "" :: xs -> loop xs (* not sure why it would arise *)
+    | x :: xs ->
+        if String.get x 0 = '-' then loop xs
+        else if Filename.check_suffix x ".cocci" then loop xs
+        else if Sys.file_exists x && Common.is_directory x then Some x
+        else loop xs
+    | [] -> None
+  in
   loop (List.rev arglist)
 
 (* ------------------------------------------------------------------------ *)
 
 let check_one file =
-  if Sys.file_exists file
-  then Some (parse_file file)
-  else None
+  if Sys.file_exists file then Some (parse_file file) else None
 
 let unoption = function None -> [] | Some l -> l
 
 let read_options strings arglist =
-  let hd = get_home() in
-  let cwd = Sys.getcwd() in
+  let hd = get_home () in
+  let cwd = Sys.getcwd () in
   let home_dir_options = check_one (Printf.sprintf "%s/.cocciconfig" hd) in
   let cwd_options = check_one ".cocciconfig" in
   let dir = process_arglist strings arglist in
   let dir_options =
     let rec loop dir =
-      if dir = "/" || dir = "." || dir = hd || dir = cwd
-      then None
+      if dir = "/" || dir = "." || dir = hd || dir = cwd then None
       else
-	match check_one (Printf.sprintf "%s/.cocciconfig" dir) with
-	  None -> loop (Filename.dirname dir)
-	| Some l -> Some l in
-    match dir with
-      None -> None
-    | Some dir -> loop dir in
-  (unoption home_dir_options) @ (unoption cwd_options) @ (unoption dir_options)
+        match check_one (Printf.sprintf "%s/.cocciconfig" dir) with
+        | None -> loop (Filename.dirname dir)
+        | Some l -> Some l
+    in
+    match dir with None -> None | Some dir -> loop dir
+  in
+  unoption home_dir_options @ unoption cwd_options @ unoption dir_options

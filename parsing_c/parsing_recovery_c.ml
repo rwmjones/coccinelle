@@ -14,7 +14,6 @@
  *)
 
 open Common
-
 module TH = Token_helpers
 
 (*****************************************************************************)
@@ -28,10 +27,7 @@ let pr2_err, pr2_once = Common.mk_pr2_wrappers Flag_parsing_c.verbose_parsing
 
 let is_defined_passed_bis last_round =
   let xs = last_round +> List.filter TH.is_not_comment in
-  match xs with
-  | Parser_c.TDefine _::_ -> true
-  | _ -> false
-
+  match xs with Parser_c.TDefine _ :: _ -> true | _ -> false
 
 (*****************************************************************************)
 (* Skipping stuff, find next "synchronisation" point *)
@@ -39,7 +35,6 @@ let is_defined_passed_bis last_round =
 
 (* todo: do something if find Parser_c.Eof ? *)
 let rec find_next_synchro ~next ~already_passed =
-
   (* Maybe because not enough }, because for example an ifdef contains
    * in both branch some opening {, we later eat too much, "on deborde
    * sur la fonction d'apres". So already_passed may be too big and
@@ -56,92 +51,76 @@ let rec find_next_synchro ~next ~already_passed =
    *
    * I have chosen to start search for next synchro point after the
    * first { I found, so quite sure we will not loop. *)
-
   let last_round = List.rev already_passed in
-  if is_defined_passed_bis last_round
-  then find_next_synchro_define (last_round @ next) []
+  if is_defined_passed_bis last_round then
+    find_next_synchro_define (last_round @ next) []
   else
-
-  let (before, after) =
-    last_round +> Common.span (fun tok ->
-      match tok with
-      (* by looking at TOBrace we are sure that the "start of something"
-       * will not arrive too early
-       *)
-      | Parser_c.TOBrace _ -> false
-      | Parser_c.TDefine _ -> false
-      | _ -> true
-    )
-  in
-  find_next_synchro_orig (after @ next) (List.rev before)
-
-
+    let before, after =
+      last_round
+      +> Common.span (fun tok ->
+             match tok with
+             (* by looking at TOBrace we are sure that the "start of something"
+              * will not arrive too early
+              *)
+             | Parser_c.TOBrace _ -> false
+             | Parser_c.TDefine _ -> false
+             | _ -> true)
+    in
+    find_next_synchro_orig (after @ next) (List.rev before)
 
 and find_next_synchro_define next already_passed =
   match next with
   | [] ->
       pr2_err "ERROR-RECOV: end of file while in recovery mode";
-      already_passed, []
-  | (Parser_c.TDefEOL i as v)::xs  ->
-      pr2_err ("ERROR-RECOV: found sync end of #define, line "^
-	       string_of_int(TH.line_of_tok v));
-      v::already_passed, xs
-  | v::xs ->
-      find_next_synchro_define xs (v::already_passed)
-
-
-
+      (already_passed, [])
+  | (Parser_c.TDefEOL i as v) :: xs ->
+      pr2_err
+        ("ERROR-RECOV: found sync end of #define, line "
+        ^ string_of_int (TH.line_of_tok v));
+      (v :: already_passed, xs)
+  | v :: xs -> find_next_synchro_define xs (v :: already_passed)
 
 and find_next_synchro_orig next already_passed =
   match next with
   | [] ->
       pr2_err "ERROR-RECOV: end of file while in recovery mode";
-      already_passed, []
+      (already_passed, [])
+  | (Parser_c.TCBrace i as v) :: xs
+    when TH.col_of_tok v = 0 && Ast_c.is_origintok i (*skip } in macro*) -> (
+      pr2_err
+        ("ERROR-RECOV: found sync '}' at line "
+        ^ string_of_int (TH.line_of_tok v));
 
-  | (Parser_c.TCBrace i as v)::xs
-    when TH.col_of_tok v = 0 && Ast_c.is_origintok i (*skip } in macro*) ->
-      pr2_err ("ERROR-RECOV: found sync '}' at line "^
-	       string_of_int (TH.line_of_tok v));
-
-      (match xs with
+      match xs with
       | [] -> raise (Impossible 94) (* there is a EOF token normally *)
-
       (* still useful: now parser.mly allow empty ';' so normally no pb *)
-      | Parser_c.TPtVirg iptvirg::xs ->
+      | Parser_c.TPtVirg iptvirg :: xs ->
           pr2_err "ERROR-RECOV: found sync bis, eating } and ;";
-          (Parser_c.TPtVirg iptvirg)::v::already_passed, xs
-
-      | Parser_c.TIdent x::Parser_c.TPtVirg iptvirg::xs ->
+          (Parser_c.TPtVirg iptvirg :: v :: already_passed, xs)
+      | Parser_c.TIdent x :: Parser_c.TPtVirg iptvirg :: xs ->
           pr2_err "ERROR-RECOV: found sync bis, eating ident, }, and ;";
-          (Parser_c.TPtVirg iptvirg)::(Parser_c.TIdent x)::v::already_passed,
-          xs
-
-      | Parser_c.TCommentSpace sp::Parser_c.TIdent x::Parser_c.TPtVirg iptvirg
-        ::xs ->
+          ( Parser_c.TPtVirg iptvirg :: Parser_c.TIdent x :: v :: already_passed,
+            xs )
+      | Parser_c.TCommentSpace sp
+        :: Parser_c.TIdent x
+        :: Parser_c.TPtVirg iptvirg
+        :: xs ->
           pr2_err "ERROR-RECOV: found sync bis, eating ident, }, and ;";
-          (Parser_c.TPtVirg iptvirg)::
-          (Parser_c.TIdent x)::
-          (Parser_c.TCommentSpace sp)::
-            v::
-            already_passed,
-          xs
-
-      | Parser_c.TCommentNewline sp::Parser_c.TIdent x::Parser_c.TPtVirg iptvirg
-        ::xs ->
+          ( Parser_c.TPtVirg iptvirg :: Parser_c.TIdent x
+            :: Parser_c.TCommentSpace sp :: v :: already_passed,
+            xs )
+      | Parser_c.TCommentNewline sp
+        :: Parser_c.TIdent x
+        :: Parser_c.TPtVirg iptvirg
+        :: xs ->
           pr2_err "ERROR-RECOV: found sync bis, eating ident, }, and ;";
-          (Parser_c.TPtVirg iptvirg)::
-          (Parser_c.TIdent x)::
-          (Parser_c.TCommentNewline sp)::
-            v::
-            already_passed,
-          xs
-
-      | _ ->
-          v::already_passed, xs
-      )
-  | v::xs when TH.col_of_tok v = 0 && TH.is_start_of_something v  ->
-      pr2_err ("ERROR-RECOV: found sync col 0 at line "^ string_of_int(TH.line_of_tok v));
-      already_passed, v::xs
-
-  | v::xs ->
-      find_next_synchro_orig xs (v::already_passed)
+          ( Parser_c.TPtVirg iptvirg :: Parser_c.TIdent x
+            :: Parser_c.TCommentNewline sp :: v :: already_passed,
+            xs )
+      | _ -> (v :: already_passed, xs))
+  | v :: xs when TH.col_of_tok v = 0 && TH.is_start_of_something v ->
+      pr2_err
+        ("ERROR-RECOV: found sync col 0 at line "
+        ^ string_of_int (TH.line_of_tok v));
+      (already_passed, v :: xs)
+  | v :: xs -> find_next_synchro_orig xs (v :: already_passed)

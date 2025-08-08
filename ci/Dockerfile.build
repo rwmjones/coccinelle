@@ -2,6 +2,7 @@ ARG from
 FROM $from
 COPY --chown=ci:users . /home/ci/coccinelle/
 ARG configure_options
+RUN if [ -f "/etc/debian_version" ]; then sh -c "cd /home/ci/coccinelle && find . -type f ! -wholename '*globals/cocciconfig.ml' ! -wholename '*python/pycocci.ml' ! -wholename '*commons/commands.ml' ! -wholename '*globals/regexp.ml' ! -wholename '*ocaml/prepare_ocamlcocci.ml' ! -wholename '*parsing_cocci/lexer_cli.ml' ! -wholename '*tools/spgen/source/spgen_lexer.ml' ! -wholename '*parsing_c/lexer_c.ml' ! -wholename '*parsing_c/parser_c.ml' ! -wholename '*parsing_cocci/lexer_cocci.ml' ! -wholename '*parsing_cocci/lexer_script.ml' ! -wholename '*parsing_cocci/parser_cocci_menhir.ml' ! -wholename '*parsing_cocci/parser_cocci_menhir.mli' -name '*.ml' -not -path './bundles/*' -not -path './.flatpak-builder/*' | xargs ocamlformat --check" ; fi
 RUN cd /home/ci/coccinelle && ./autogen && ./configure $configure_options && make
 RUN cd /home/ci/coccinelle && make coccinelle.cmxa
 RUN if [ -f "/etc/debian_version" ]; then cd /home/ci/coccinelle/docs/manual && make; fi

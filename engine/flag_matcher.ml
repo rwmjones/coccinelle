@@ -7,10 +7,8 @@
 let debug_engine = ref false
 let verbose_matcher = ref true
 
-
 (* false = simpler formulas, only for debugging *)
 let useEU = ref true
-
 let disallow_nested_exps = ref false
 let disallow_nested_types = ref false
 
@@ -22,8 +20,5 @@ let allow_inconsistent_paths = ref false
 
 (* see the use of this variable in asttoctl2.ml *)
 let no_safe_expressions = ref false
-
 let show_misc = ref true
-
-
 let show_transinfo = ref false

@@ -34,21 +34,15 @@ open Common
 
 (* parse_typedef_fix *)
 let _handle_typedef = ref true
-
 let _always_look_typedef = ref false
 
 (* parse_typedef_fix2 *)
-let enable_typedef ()  = _handle_typedef := true
+let enable_typedef () = _handle_typedef := true
 let disable_typedef () = _handle_typedef := false
-
 let is_enabled_typedef () = !_handle_typedef
-
 let _kr_possible = ref true
 let is_kr_possible _ = !_kr_possible
-let kr_impossible _ =
-  if not !Flag_parsing_c.force_kr then _kr_possible := false
-
-
+let kr_impossible _ = if not !Flag_parsing_c.force_kr then _kr_possible := false
 
 type identkind = TypeDefI | IdentI
 
@@ -61,49 +55,34 @@ type identkind = TypeDefI | IdentI
 let (_typedef : (string, identkind) Common.scoped_h_env ref) =
   ref (Common.empty_scoped_h_env ())
 
-let is_typedef s  =
+let is_typedef s =
   if !_handle_typedef || !_always_look_typedef then
-  (match (Common.optionise (fun () -> Common.lookup_h_env s !_typedef)) with
-  | Some TypeDefI -> true
-  | Some IdentI -> false
-  | None -> false
-  )
+    match Common.optionise (fun () -> Common.lookup_h_env s !_typedef) with
+    | Some TypeDefI -> true
+    | Some IdentI -> false
+    | None -> false
   else false
 
-let new_scope() = Common.new_scope_h _typedef
-let del_scope() = Common.del_scope_h _typedef
-
-let add_typedef  s =
-  Common.add_in_scope_h _typedef (s, TypeDefI)
-let add_ident s    = Common.add_in_scope_h _typedef (s, IdentI)
+let new_scope () = Common.new_scope_h _typedef
+let del_scope () = Common.del_scope_h _typedef
+let add_typedef s = Common.add_in_scope_h _typedef (s, TypeDefI)
+let add_ident s = Common.add_in_scope_h _typedef (s, IdentI)
 
 let add_typedef_root s i =
   let expanded i =
-    match i.Ast_c.pinfo with
-      Ast_c.ExpandedTok _ -> true
-    | _ -> false in
-  if not(expanded i)
-  then
-    begin
-      if !Flag_parsing_c.add_typedef_root
-      then
-	Hashtbl.add !_typedef.scoped_h s TypeDefI
-      else add_typedef s (* have far more .failed without this *)
-    end
+    match i.Ast_c.pinfo with Ast_c.ExpandedTok _ -> true | _ -> false
+  in
+  if not (expanded i) then
+    if !Flag_parsing_c.add_typedef_root then
+      Hashtbl.add !_typedef.scoped_h s TypeDefI
+    else add_typedef s (* have far more .failed without this *)
 
 (* Used by parse_c when do some error recovery. The parse error may
  * have some bad side effects on typedef hash, so recover this.
  *)
 let _old_state = ref (Common.clone_scoped_h_env !_typedef)
-
-let save_typedef_state () =
-  _old_state := Common.clone_scoped_h_env !_typedef
-
-let restore_typedef_state () =
-  _typedef := !_old_state
-
-
-
+let save_typedef_state () = _old_state := Common.clone_scoped_h_env !_typedef
+let restore_typedef_state () = _typedef := !_old_state
 
 type context =
   | InTopLevel
@@ -117,36 +96,24 @@ type context =
  * instance after a '=' as in 'a = (irq_t) b;'
  *)
 
-let is_top_or_struct = function
-  | InTopLevel
-  | InStruct
-      -> true
-  | _ -> false
+let is_top_or_struct = function InTopLevel | InStruct -> true | _ -> false
 
-type lexer_hint = {
-  mutable context_stack: context Common.stack;
- }
+type lexer_hint = { mutable context_stack : context Common.stack }
 
-let default_hint () = {
-  context_stack = [InTopLevel];
-}
-
-let _lexer_hint = ref (default_hint())
-
+let default_hint () = { context_stack = [ InTopLevel ] }
+let _lexer_hint = ref (default_hint ())
 let current_context () = List.hd !_lexer_hint.context_stack
+
 let push_context ctx =
-  !_lexer_hint.context_stack <- ctx::!_lexer_hint.context_stack
+  !_lexer_hint.context_stack <- ctx :: !_lexer_hint.context_stack
+
 let pop_context () =
   !_lexer_hint.context_stack <- List.tl !_lexer_hint.context_stack
 
-
-
 let lexer_reset_typedef saved_typedefs =
-  begin
-    _handle_typedef := true;
-    _kr_possible := true;
-    (match saved_typedefs with
-      None -> _typedef := Common.empty_scoped_h_env ()
-    | Some t -> _typedef := t);
-    _lexer_hint := (default_hint ());
-  end
+  _handle_typedef := true;
+  _kr_possible := true;
+  (match saved_typedefs with
+  | None -> _typedef := Common.empty_scoped_h_env ()
+  | Some t -> _typedef := t);
+  _lexer_hint := default_hint ()
