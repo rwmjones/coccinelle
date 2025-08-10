@@ -1503,7 +1503,7 @@ let specialdeclmacro_to_stmt (s, args, ii) =
     !g#add_arc ((ei, endi),Direct);
     [(outer_e,Some !g)] in
 
-  match e with
+  let rec loop topi = function
   | Ast_c.Namespace (defs, _) ->
       let self =
 	if isouter
@@ -1647,16 +1647,31 @@ let specialdeclmacro_to_stmt (s, args, ii) =
 	!g#add_arc ((ei, endi),Direct);
 	[(outer_e,Some !g)]
 
-  | Ast_c.TemplateDefinition(tmp,top,ii) ->
-      let headeri = !g+>add_node (TemplateHeader (tmp,ii)) lbl_0 "template" nochildren in
-      !g#add_arc ((topi, headeri),Direct);
-      (match top with
-      | Ast_c.Definition def -> do_definition headeri def
-      | Ast_c.Declaration decl ->
-	  do_decl headeri (Control_flow_c.Decl decl) "decl"
-      | _ -> failwith "unexpected template body")
+    | Ast_c.PragmaTop (((id,rest),ii), top)  ->
+	let str = "#pragma" in
+	let ei =
+	  !g +> add_node (Pragma ((id,rest),ii)) lbl_0 str nochildren in
+	!g#add_arc ((topi, ei),Direct);
+	loop ei top
 
-  | _ -> if isouter then [(outer_e,None)] else []
+    | Ast_c.Pragma ((id,rest),ii)  ->
+	let str = "#pragma" in
+	let ei =
+	  !g +> add_node (Pragma ((id,rest),ii)) lbl_0 str nochildren in
+	let endi = !g +> add_node EndNode lbl_0 "[end]" nochildren in
+
+	!g#add_arc ((topi, ei),Direct);
+	!g#add_arc ((ei, endi),Direct);
+	[(outer_e,Some !g)]
+
+    | Ast_c.TemplateDefinition(tmp,top,ii) ->
+	let headeri =
+	  !g+>add_node (TemplateHeader (tmp,ii)) lbl_0 "template" nochildren in
+	!g#add_arc ((topi, headeri),Direct);
+	loop headeri top
+
+    | _ -> if isouter then [(outer_e,None)] else [] in
+  loop topi e
 
 let get_defs_in_structs e =
   let defs = ref [] in
