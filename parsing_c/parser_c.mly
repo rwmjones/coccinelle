@@ -65,6 +65,7 @@ type decl = {
   typeD: ((sign option) * (shortLong option) * (typeCbis option)) wrap;
   qualifD: typeQualifierbis wrap;
   inlineD: bool             wrap;
+  virtualD: bool            wrap;
   (* note: have a full_info: parse_info list; to remember ordering
    * between storage, qualifier, type ? well this info is already in
    * the Ast_c.info, just have to sort them to get good order *)
@@ -76,6 +77,7 @@ let nullDecl = {
   typeD = (None, None, None), [];
   qualifD = nullQualif;
   inlineD = false, [];
+  virtualD = false, [];
 }
 let fake_pi = Common.fake_parse_info
 
@@ -94,6 +96,12 @@ let addAlignD  = function
 let addInlineD  = function
   | ((true,ii), ({inlineD = (false,[])} as v)) -> { v with inlineD=(true,[ii])}
   | ((true,ii), ({inlineD = (true, ii2)} as v)) -> warning [ii] "duplicate inline" v
+  | _ -> raise (Impossible 86)
+
+
+let addVirtualD  = function
+  | ((true,ii), ({virtualD = (false,[])} as v)) -> { v with virtualD=(true,[ii])}
+  | ((true,ii), ({virtualD = (true, ii2)} as v)) -> warning [ii] "duplicate virtual" v
   | _ -> raise (Impossible 86)
 
 
@@ -936,6 +944,7 @@ ident_or_kwd:
  | Tunsigned { mk_info_string $1 }
  | Tusing { mk_info_string $1 }
  | Tvoid { mk_info_string $1 }
+ | Tvirtual { mk_info_string $1 }
  | Tvolatile { mk_info_string $1 }
  | Twhile { mk_info_string $1 }
 
@@ -1999,12 +2008,14 @@ decl_spec2:
  | type_spec          { ([], addTypeD ($1,nullDecl)) }
  | type_qualif        { ([], {nullDecl with qualifD  = (fst $1, [snd $1]) }) }
  | Tinline            { ([], {nullDecl with inlineD = (true, [$1]) }) }
+ | Tvirtual           { ([], {nullDecl with virtualD = (true, [$1]) }) }
  | align_class_prod   { ([], {nullDecl with alignD = (fst $1, snd $1) }) }
  | attribute          { ([$1], nullDecl) }
  | storage_class_spec decl_spec2 { (fst $2, addStorageD ($1, snd $2)) }
  | type_qualif        decl_spec2 { (fst $2, addQualifD  ($1, snd $2)) }
  | align_class_prod   decl_spec2 { (fst $2, addAlignD   ($1, snd $2)) }
  | Tinline            decl_spec2 { (fst $2, addInlineD ((true, $1), snd $2)) }
+ | Tvirtual           decl_spec2 { (fst $2, addVirtualD ((true, $1), snd $2)) }
  | attribute          decl_spec2 { ($1::(fst $2), snd $2) }
  | type_spec          decl_spec2 { (fst $2, addTypeD    ($1, snd $2)) }
 
