@@ -738,6 +738,7 @@ and print_fninfo = function
     Ast.FStorage(stg) -> mcode storage stg
   | Ast.FType(ty) -> fullType ty; pr_space()
   | Ast.FInline(inline) -> mcode print_string inline; pr_space()
+  | Ast.FVirtual(vrtl) -> mcode print_string vrtl; pr_space()
 
 and print_attribute_list ?(befspace=true) ?(aftspace=false) attrs =
   if befspace && not (attrs = []) then pr_space();

@@ -1120,6 +1120,7 @@ let combiner bind option_default mcode donothing
       Ast.FStorage(stg) -> storage_mcode stg
     | Ast.FType(ty) -> fullType ty
     | Ast.FInline(inline) -> string_mcode inline
+    | Ast.FVirtual(vrtl) -> string_mcode vrtl
 
   and attribute a =
     let k a =
@@ -2378,6 +2379,7 @@ let rebuilder mcode donothing
       Ast.FStorage(stg) -> Ast.FStorage(storage_mcode stg)
     | Ast.FType(ty) -> Ast.FType(fullType ty)
     | Ast.FInline(inline) -> Ast.FInline(string_mcode inline)
+    | Ast.FVirtual(vrtl) -> Ast.FVirtual(string_mcode vrtl)
 
   and attribute a =
     let k a =

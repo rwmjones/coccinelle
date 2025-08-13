@@ -836,6 +836,7 @@ let equal_fninfo x y =
     (Ast0.FStorage(s1),Ast0.FStorage(s2)) -> equal_mcode s1 s2
   | (Ast0.FType(_),Ast0.FType(_)) -> true
   | (Ast0.FInline(i1),Ast0.FInline(i2)) -> equal_mcode i1 i2
+  | (Ast0.FVirtual(v1),Ast0.FVirtual(v2)) -> equal_mcode v1 v2
   | _ -> false
 
 let equal_declaration d1 d2 =

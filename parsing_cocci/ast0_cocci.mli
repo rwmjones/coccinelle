@@ -486,6 +486,7 @@ and fninfo =
     FStorage of Ast_cocci.storage mcode
   | FType of typeC
   | FInline of string mcode
+  | FVirtual of string mcode
 
 and cvattr =
     CV of Ast_cocci.const_vol mcode

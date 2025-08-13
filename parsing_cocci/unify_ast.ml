@@ -753,6 +753,8 @@ and unify_fninfo patterninfo cinfo =
 	unify_fullType tya tyb && loop (resta,restb)
     | (Ast.FInline(ia)::resta,Ast.FInline(ib)::restb) ->
 	if unify_mcode ia ib then loop (resta,restb) else false
+    | (Ast.FVirtual(va)::resta,Ast.FVirtual(vb)::restb) ->
+	if unify_mcode va vb then loop (resta,restb) else false
     | (x::resta,((y::_) as restb)) ->
 	(match compare x y with
 	  -1 -> false

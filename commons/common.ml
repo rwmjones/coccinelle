@@ -1621,6 +1621,11 @@ let fst3 (x,_,_) = x
 let snd3 (_,y,_) = y
 let thd3 (_,_,z) = z
 
+let fst4 (x,_,_,_) = x
+let snd4 (_,y,_,_) = y
+let thd4 (_,_,w,_) = w
+let foh4 (_,_,_,z) = z
+
 let pair  f (x,y) = (f x, f y)
 
 (* for my ocamlbeautify script *)

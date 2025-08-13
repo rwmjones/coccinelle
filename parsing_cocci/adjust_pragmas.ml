@@ -282,6 +282,8 @@ let left_fundecl name fninfo =
       fncall_right left_ty ty (function ty -> (Ast0.FType ty)::x)
   | (Ast0.FInline inl)::x ->
       fncall_right left_mcode inl (function inl -> (Ast0.FInline inl)::x)
+  | (Ast0.FVirtual vrt)::x ->
+      fncall_right left_mcode vrt (function vrt -> (Ast0.FVirtual vrt)::x)
 
 let rec left_decl decl =
   match Ast0.unwrap decl with
@@ -325,7 +327,11 @@ let rec left_decl decl =
       | (Ast0.FInline inl)::x ->
 	  call_right left_mcode inl decl
 	    (function inl ->
-	      Ast0.FunProto((Ast0.FInline inl)::x,name,lp1,params,va,rp1,sem)))
+	      Ast0.FunProto((Ast0.FInline inl)::x,name,lp1,params,va,rp1,sem))
+      | (Ast0.FVirtual vrt)::x ->
+	  call_right left_mcode vrt decl
+	    (function vrt ->
+	      Ast0.FunProto((Ast0.FVirtual vrt)::x,name,lp1,params,va,rp1,sem)))
   | Ast0.MacroDecl(Some stg,preattr,name,lp,args,rp,attr,sem) ->
       call_right left_mcode stg decl
 	(function stg -> Ast0.MacroDecl(Some stg,preattr,name,lp,args,rp,attr,sem))

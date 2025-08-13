@@ -1329,6 +1329,7 @@ and fninfo = function
     Ast0.FStorage(stg) -> Ast.FStorage(mcode stg)
   | Ast0.FType(ty) -> Ast.FType(typeC false ty)
   | Ast0.FInline(inline) -> Ast.FInline(mcode inline)
+  | Ast0.FVirtual(vrtl) -> Ast.FVirtual(mcode vrtl)
 
 and attribute a =
   rewrap a no_isos

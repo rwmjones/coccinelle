@@ -342,7 +342,7 @@ module Ast_c :
       Ast_c.v_init =
         NoInit
       | ValInit of initialiser wrap
-    and storage = storagebis * bool * align
+    and storage = storagebis * bool * align * bool
     and storagebis =
       Ast_c.storagebis =
         NoSto
@@ -1789,6 +1789,10 @@ module Common :
     val fst3 : 'a * 'b * 'c -> 'a
     val snd3 : 'a * 'b * 'c -> 'b
     val thd3 : 'a * 'b * 'c -> 'c
+    val fst4 : 'a * 'b * 'c * 'd -> 'a
+    val snd4 : 'a * 'b * 'c * 'd -> 'b
+    val thd4 : 'a * 'b * 'c * 'd -> 'c
+    val foh4 : 'a * 'b * 'c * 'd -> 'd
     val pair : ('a -> 'b) -> 'a * 'a -> 'b * 'b
     val snd : 'a * 'b -> 'b
     val fst : 'a * 'b -> 'a
@@ -2803,6 +2807,7 @@ module Ast_cocci :
         FStorage of storage mcode
       | FType of fullType
       | FInline of string mcode
+      | FVirtual of string mcode
     and cvattr =
       Ast_cocci.cvattr =
 	CV of const_vol mcode
@@ -3524,6 +3529,7 @@ module Ast0_cocci :
         FStorage of Ast_cocci.storage mcode
       | FType of typeC
       | FInline of string mcode
+      | FVirtual of string mcode
     and cvattr =
       Ast0_cocci.cvattr =
 	CV of Ast_cocci.const_vol mcode

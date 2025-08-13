@@ -656,6 +656,7 @@ and fninfo =
     FStorage of storage mcode
   | FType of fullType
   | FInline of string mcode
+  | FVirtual of string mcode
 
 and cvattr =
     CV of const_vol mcode

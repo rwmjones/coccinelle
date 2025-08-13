@@ -835,7 +835,8 @@ and declaration d =
 	  [] -> mkres d res name right
 	| Ast0.FStorage(stg)::_ -> mkres d res (promote_mcode stg) right
 	| Ast0.FType(ty)::_ -> mkres d res ty right
-	| Ast0.FInline(inline)::_ -> mkres d res (promote_mcode inline) right)
+	| Ast0.FInline(inline)::_ -> mkres d res (promote_mcode inline) right
+	| Ast0.FVirtual(vrtl)::_ -> mkres d res (promote_mcode vrtl) right)
   | Ast0.MacroDecl(stg,preattr,name,lp,args,rp,attr,sem) ->
       let preattr = List.map attribute preattr in
       let name = ident name in
@@ -1602,7 +1603,8 @@ let rec statement s =
 	  [] -> mkres s res name right
 	| Ast0.FStorage(stg)::_ -> mkres s res (promote_mcode stg) right
 	| Ast0.FType(ty)::_ -> mkres s res ty right
-	| Ast0.FInline(inline)::_ -> mkres s res (promote_mcode inline) right)
+	| Ast0.FInline(inline)::_ -> mkres s res (promote_mcode inline) right
+	| Ast0.FVirtual(vrtl)::_ -> mkres s res (promote_mcode vrtl) right)
 
     | Ast0.TemplateDefinition(tmpkw,lab,params,rab,stmt) ->
 	let tmpkw = normal_mcode tmpkw in
@@ -1671,6 +1673,12 @@ and leftfninfo fninfo name bef = (* cases on what is leftmost *)
 	promote_to_statement_start (promote_mcode inline) bef in
       (leftinfo,
        Ast0.FInline(set_mcode_info inline (Ast0.get_info inlinfo))::rest,
+       name)
+  | Ast0.FVirtual(vrtl)::rest ->
+      let (leftinfo,vrtlinfo) =
+	promote_to_statement_start (promote_mcode vrtl) bef in
+      (leftinfo,
+       Ast0.FVirtual(set_mcode_info vrtl (Ast0.get_info vrtlinfo))::rest,
        name)
 
 and case_line c =

@@ -202,6 +202,7 @@ let (fixDeclSpecForDecl: (attribute list * decl) -> (fullType * (storage wrap)))
   qualifD = (qu,iiq);
   typeD = (ty,iit);
   inlineD = (inline,iinl);
+  virtualD = (vrtl,iivr);
   }) ->
    let ty',iit' =
    (match ty with
@@ -209,7 +210,7 @@ let (fixDeclSpecForDecl: (attribute list * decl) -> (fullType * (storage wrap)))
      (* generate fake_info, otherwise type_annotater can crash in
       * offset.
       *)
-     warning (iist@iiq@iit@iinl) "type defaults to 'int'"
+     warning (iist@iiq@iit@iinl@iivr) "type defaults to 'int'"
        (defaultInt, [fakeAfterInfo()])
  | (None, None, Some t)   -> (t, iit)
 
@@ -252,7 +253,7 @@ let (fixDeclSpecForDecl: (attribute list * decl) -> (fullType * (storage wrap)))
    )
    in
    ((qu, iiq), attrs, (ty', iit')),
-   ((st, inline, al),iist @ iinl @ iial)
+   ((st, inline, al, vrtl),iist @ iinl @ iial @iivr)
 
 
 let fixDeclSpecForParam = function ((attrs,{storageD = (st,iist)}) as r) ->
@@ -281,12 +282,13 @@ let fixDeclSpecForMacro = function ((attrs,{storageD = (st,iist)}) as r) ->
 let fixDeclSpecForMacroDecl = function (attrs,d) ->
   if d.typeD = nullDecl.typeD && d.qualifD = nullDecl.qualifD
      && d.inlineD = nullDecl.inlineD
+     && d.virtualD = nullDecl.virtualD
   then (attrs,d.storageD)
   else raise (Semantic ("too much info on MacroDecl", fake_pi))
 
 let fixDeclSpecForFuncDef x =
   let (returnType,storage) = fixDeclSpecForDecl x in
-  (match fst3 (unwrap storage) with
+  (match fst4 (unwrap storage) with
   | StoTypedef ->
       raise (Semantic ("function definition declared 'typedef'", fake_pi))
   | _ -> (returnType, storage)
@@ -346,7 +348,7 @@ let create_decls decl_spec init_decl_list ender local =
   DeclList (
   (init_decl_list +> List.map (fun ((attrs, ((name,f),endattrs), ini), iivirg) ->
     let s = str_of_name name in
-    if fst3 (unwrap storage) = StoTypedef
+    if fst4 (unwrap storage) = StoTypedef
     then LP.add_typedef s;
     {v_namei = Some (name, ini);
       v_type = f returnType;
@@ -2374,7 +2376,7 @@ field_declaration:
  | decl_spec struct_declarator_list TPtVirg
      {
        let (returnType,storage) = fixDeclSpecForDecl $1 in
-       (if fst3 (unwrap storage) <> NoSto
+       (if fst4 (unwrap storage) <> NoSto
        then
 	 raise
 	   (Semantic
@@ -2394,7 +2396,7 @@ field_declaration:
      {
        (* gccext: allow empty elements if it is a structdef or enumdef *)
        let (returnType,storage) = fixDeclSpecForDecl $1 in
-       (if fst3 (unwrap storage) <> NoSto
+       (if fst4 (unwrap storage) <> NoSto
        then
 	 raise
 	   (Semantic
@@ -2403,7 +2405,7 @@ field_declaration:
 
        let iistart = Ast_c.fakeBeforeInfo() in (* for parallel with DeclList *)
        FieldDeclList
-	 ([(Simple ((NoSto,false,NoAlign), [], None, returnType, Ast_c.noattr)) , []], [$2;iistart])
+	 ([(Simple ((NoSto,false,NoAlign,false), [], None, returnType, Ast_c.noattr)) , []], [$2;iistart])
      }
  | simple_type dotdot const_expr2 TPtVirg
      /* specialized for the only thing that makes sense for an anonymous
@@ -2411,7 +2413,7 @@ field_declaration:
      { let ty = ([], addTypeD ($1, nullDecl)) in
        let decl = [(fun x -> BitField (None, x, $2, $3)),[]] in
        let (returnType,storage) = fixDeclSpecForDecl ty in
-       (if fst3 (unwrap storage) <> NoSto
+       (if fst4 (unwrap storage) <> NoSto
        then
 	 raise
 	   (Semantic
@@ -2426,11 +2428,11 @@ field_declaration:
 
 struct_declarator:
  | declarator attributes_opt
-     { (fun x -> Simple   ((NoSto,false,NoAlign), [], Some (fst $1,NoInit), (snd $1) x, $2)) }
+     { (fun x -> Simple   ((NoSto,false,NoAlign,false), [], Some (fst $1,NoInit), (snd $1) x, $2)) }
  | declarator dotdot const_expr2
      { (fun x -> BitField (Some (fst $1), ((snd $1) x), $2, $3)) }
  | declarator_fn attributes_opt
-     { (fun x -> Simple   ((NoSto,false,NoAlign), [], Some (fst $1,NoInit), (snd $1) x, $2)) }
+     { (fun x -> Simple   ((NoSto,false,NoAlign,false), [], Some (fst $1,NoInit), (snd $1) x, $2)) }
  | declarator_fn dotdot const_expr2
      { (fun x -> BitField (Some (fst $1), ((snd $1) x), $2, $3)) }
 
@@ -2569,13 +2571,13 @@ ctor_dtor:
      let id = RegularName (mk_string_wrap $1) in
      let ret = mk_ty NoType [] in
      let ty = mk_ty (FunctionType (ret, $3)) [$2;$4] in
-     let storage = ((NoSto,false,NoAlign),[]) in
+     let storage = ((NoSto,false,NoAlign,false),[]) in
      (id, ty, storage, [], []) }
  | Tconstructorname topar parameter_type_list tcpar TDotDot constr_extra_list {
      let id = RegularName (mk_string_wrap $1) in
      let ret = mk_ty NoType [] in
      let ty = mk_ty (FunctionType (ret, $3)) [$2;$4] in
-     let storage = ((NoSto,false,NoAlign),[]) in
+     let storage = ((NoSto,false,NoAlign,false),[]) in
      (id, ty, storage, [$5], $6) }
 
 constr_extra:
@@ -2844,7 +2846,7 @@ cpp_other:
 	 let ty =
 	   fixOldCDecl (mk_ty (FunctionType (ret, paramlist)) [$2;$4]) in
 	 let attrs = Ast_c.noattr in
-	 let sto = (NoSto, false, NoAlign), [] in
+	 let sto = (NoSto, false, NoAlign, false), [] in
 	 let iistart = Ast_c.fakeBeforeInfo() in
 	 Declaration(
 	 DeclList (([{v_namei = Some (id,NoInit); v_type = ty;
@@ -2873,7 +2875,7 @@ cpp_other:
        warning [$2] "type defaults to 'int'"
 	 (mk_ty defaultInt [fakeAfterInfo()]) in
      let ty = mk_ty (FunctionType (ret, paramlist)) [$2;$4] in
-     let sto = (NoSto, false, NoAlign), [] in
+     let sto = (NoSto, false, NoAlign, false), [] in
      (id, fixOldCDecl ty, sto, [], []) in
    let fundef = fixFunc ((fninfo, []), $5, None) in
    Definition fundef

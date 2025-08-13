@@ -91,6 +91,7 @@ let token2c (tok,_) add_clt =
   | PC.TRuleName str -> "rule_name-"^str
   | PC.TIsoUsing -> "using"
   | PC.TVirtual -> "virtual"
+  | PC.Tvirtual (clt) -> add_clt "virtual"  clt
   | PC.TMerge -> "merge"
   | PC.TPathIsoFile str -> "path_iso_file-"^str
   | PC.TDisable -> "disable"
@@ -540,6 +541,7 @@ let get_clt (tok,_) =
   | PC.TWhy0 -> failwith "No clt attached to token TWhy0"
   | PC.TWhitespace _ -> failwith "No clt attached to token TWhitespace"
   | PC.TVirtual -> failwith "No clt attached to token TVirtual"
+  | PC.Tvirtual (clt) -> clt
   | PC.TMerge -> failwith "No clt attached to token TMerge"
   | PC.TIsoUsing -> failwith "No clt attached to token TIsoUsing"
   | PC.TUnderscore -> failwith "No clt attached to token TUnderscore"
@@ -809,6 +811,7 @@ let update_clt (tok,x) clt =
   | PC.TWhy0 -> assert false
   | PC.TWhitespace _ -> assert false
   | PC.TVirtual -> assert false
+  | PC.Tvirtual (_) -> (PC.Tvirtual (clt),x)
   | PC.TMerge -> assert false
   | PC.TIsoUsing -> assert false
   | PC.TUnderscore -> assert false
@@ -970,6 +973,7 @@ let split_token ((tok,_) as t) =
   | PC.Tfloat(clt) | PC.Tcomplex(clt) | PC.Tlong(clt) | PC.Tvoid(clt)
   | PC.Tsize_t(clt) | PC.Tssize_t(clt) | PC.Tptrdiff_t(clt)
   | PC.Tstruct(clt) | PC.Tclass(clt)
+  | PC.Tvirtual(clt)
   | PC.TPrivate(clt) | PC.TProtected(clt) | PC.TPublic(clt)
   | PC.Ttypename(clt)
   | PC.Tunion(clt) | PC.Tenum(clt) | PC.Tdecimal(clt) | PC.Texec(clt)

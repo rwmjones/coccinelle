@@ -252,6 +252,7 @@ let inline_id aft = function
 %token<Data.clt> TNamespace
 
 %token<Data.clt> Talignas Tstatic Tauto Tregister Textern Tinline Ttypedef
+%token<Data.clt> Tvirtual
 %token<Data.clt> Tconst Tvolatile
 %token<string * Data.clt> Tattr TAttrArg
 
@@ -1699,7 +1700,7 @@ reverse_separated_nonempty_llist(separator, X):
     { x :: Nothing :: (Separator s) :: xs }
 
 funproto:
-  s=ioption(storage) i=ioption(Tinline) t=ctype
+  s=ioption(storage) i=ioption(Tinline) v=ioption(Tvirtual) t=ctype
   TFunProto id=fn_ident
   lp=TOPar arglist=arg_list(name_opt_decl) rp=TCPar pt=TPtVirg
       { let s = match s with None -> [] | Some s -> [Ast0_cocci.FStorage s] in
@@ -1707,11 +1708,15 @@ funproto:
 	  match i with
 	    None -> []
 	  | Some i -> [Ast0_cocci.FInline (Parse_aux.clt2mcode "inline" i)] in
+        let v =
+	  match v with
+	    None -> []
+	  | Some v -> [Ast0_cocci.FVirtual (Parse_aux.clt2mcode "virtual" v)] in
 	let t = [Ast0_cocci.FType t] in
         let (args,vararg) = arglist in
 	Ast0_cocci.wrap
 	  (Ast0_cocci.FunProto
-	     (s @ i @ t, id,
+	     (s @ i @ v @ t, id,
 	      Parse_aux.clt2mcode "(" lp, args, vararg,
 	      Parse_aux.clt2mcode ")" rp,
 	      Parse_aux.clt2mcode ";" (snd pt))) }
@@ -1764,6 +1769,13 @@ fninfo:
 	raise (Semantic_cocci.Semantic "duplicate inline")
       with Not_found ->
 	(Ast0_cocci.FInline(Parse_aux.clt2mcode "inline" $1))::$2 }
+  | Tvirtual  fninfo
+      { try
+	let _ =
+	  List.find (function Ast0_cocci.FVirtual(_) -> true | _ -> false) $2 in
+	raise (Semantic_cocci.Semantic "duplicate virtual")
+      with Not_found ->
+	(Ast0_cocci.FVirtual(Parse_aux.clt2mcode "virtual" $1))::$2 }
 
 
 fninfo_nt:
@@ -1783,6 +1795,15 @@ fninfo_nt:
 	raise (Semantic_cocci.Semantic "duplicate inline")
       with Not_found ->
 	(Ast0_cocci.FInline(Parse_aux.clt2mcode "inline" $1))::
+	(fst $2), snd $2 }
+  | Tvirtual  fninfo_nt
+      { try
+	let _ =
+	  List.find (function Ast0_cocci.FVirtual(_) -> true | _ -> false)
+	    (fst $2) in
+	raise (Semantic_cocci.Semantic "duplicate virtual")
+      with Not_found ->
+	(Ast0_cocci.FVirtual(Parse_aux.clt2mcode "virtual" $1))::
 	(fst $2), snd $2 }
 
 
@@ -3820,6 +3841,7 @@ anything: /* used for script code */
  | TInitialize { "initialize" }
  | TFinalize { "finalize" }
  | TVirtual { "virtual" }
+ | Tvirtual { "virtual" }
  | TMerge { "merge" }
  | TRuleName { $1 }
  | TScript { "script" }

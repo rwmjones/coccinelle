@@ -2606,7 +2606,7 @@ and (declaration: (A.mcodekind * bool * A.declaration,B.declaration) matcher) =
         | _ -> raise (Impossible 26)
         ) in
         storage_optional_allminus allminus
-          None stoa ((stob, false, B.NoAlign), iistob) >>= (fun (_,stoa) ((stob, _, _), iistob) ->
+          None stoa ((stob, false, B.NoAlign, false), iistob) >>= (fun (_,stoa) ((stob, _, _, _), iistob) ->
 	attribute_list allminus preattrsa preattrsb >>= (fun preattrsa preattrsb ->
         X.tokenf_mck mckstart iifakestart >>= (fun mckstart iifakestart ->
 	ident DontKnow sa (sb, iisb) >>= (fun sa (sb, iisb) ->
@@ -2667,7 +2667,7 @@ and (declaration: (A.mcodekind * bool * A.declaration,B.declaration) matcher) =
         |  _ -> raise (Impossible 28)
         ) in
         storage_optional_allminus allminus
-          None stoa ((stob, false, B.NoAlign), iistob) >>= (fun (_,stoa) ((stob, _, _), iistob) ->
+          None stoa ((stob, false, B.NoAlign, false), iistob) >>= (fun (_,stoa) ((stob, _, _, _), iistob) ->
 	attribute_list allminus preattrsa preattrsb >>= (fun preattrsa preattrsb ->
         X.tokenf_mck mckstart iifakestart >>= (fun mckstart iifakestart ->
         ident DontKnow sa (sb, iisb) >>= (fun sa (sb, iisb) ->
@@ -2712,7 +2712,7 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
  | A.TyDecl (tya0, ptvirga),
    ({B.v_namei = Some (nameidb, B.NoInit);
      B.v_type = typb0;
-     B.v_storage = (B.StoTypedef, inl, align);
+     B.v_storage = (B.StoTypedef, inl, align, vrt);
      B.v_local = local;
      B.v_attr = []; (* no var, so attrs in type *)
      B.v_endattr = [];
@@ -2784,7 +2784,7 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
 			        +> A.rewrap decla,
 			       (({B.v_namei = Some (nameidb, B.NoInit);
 				  B.v_type = typb0;
-				  B.v_storage = (B.StoTypedef, inl, align);
+				  B.v_storage = (B.StoTypedef, inl, align, vrt);
 				  B.v_local = local;
 				  B.v_attr = [];
 				  B.v_endattr = [];
@@ -2816,7 +2816,7 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
                      (A.TyDecl (tya0, ptvirga)) +> A.rewrap decla,
                      (({B.v_namei = Some (nameidb, B.NoInit);
                         B.v_type = typb0;
-                        B.v_storage = (B.StoTypedef, inl, align);
+                        B.v_storage = (B.StoTypedef, inl, align, vrt);
                         B.v_local = local;
                         B.v_attr = [];
                         B.v_endattr = [];
@@ -2836,7 +2836,7 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
    )
 
    | A.UnInit (align, stoa, typa, ida, endattra, ptvirga),
-     ({B.v_namei= Some (nameidb, _);B.v_storage= (B.StoTypedef,_,_);}, iivirg)
+     ({B.v_namei= Some (nameidb, _);B.v_storage= (B.StoTypedef,_,_,_);}, iivirg)
      -> fail
 
     (* could handle iso here but handled in standard.iso *)
@@ -2893,13 +2893,15 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
         tokenf lpa lpb >>= (fun lpa lpb ->
         tokenf rpa rpb >>= (fun rpa rpb ->
         tokenf sema iiptvirgb >>= (fun sema iiptvirgb ->
-	let (stoa,tya,inla) = get_fninfo fninfoa in
+	let (stoa,tya,inla,vrta) = get_fninfo fninfoa in
         inline_optional_allminus allminus
           inla (stob, iistob) >>= (fun inla (stob, iistob) ->
+        virtual_optional_allminus allminus
+          vrta (stob, iistob) >>= (fun vrta (stob, iistob) ->
         storage_optional_allminus allminus
           None stoa (stob, iistob) >>= (fun (_,stoa) (stob, iistob) ->
         fullType_optional_allminus allminus tya tyb >>= (fun tya tyb ->
-	let fninfoa = put_fninfo stoa tya inla in
+	let fninfoa = put_fninfo stoa tya inla vrta in
         parameters (seqstyle paramsa) (A.unwrap paramsa) paramsb >>=
           (fun paramsaunwrap paramsb ->
             let paramsa = A.rewrap paramsa paramsaunwrap in
@@ -2916,7 +2918,7 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
 		  B.v_endattr = endattrs;
 		  B.v_type_bis = typbbis;
 		}, iivirg), iiptvirgb, iistob))))
-	      ))))))))
+	      )))))))))
 
    (* do iso-by-absence here ? allow typedecl and var ? *)
    | A.TyDecl (typa, ptvirga),
@@ -2928,7 +2930,7 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
        B.v_type_bis = typbbis;
      }, iivirg)  ->
 
-       if stob = (B.NoSto, false, B.NoAlign)
+       if stob = (B.NoSto, false, B.NoAlign, false)
        then
          fullType typa typb >>= (fun typa typb ->
          tokenf ptvirga iiptvirgb >>= (fun ptvirga iiptvirgb ->
@@ -2982,7 +2984,7 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
    | A.Typedef (stoa, typa, ida, ptvirga),
      ({B.v_namei = Some (nameidb, B.NoInit);
        B.v_type = typb;
-       B.v_storage = (B.StoTypedef,inline,align);
+       B.v_storage = (B.StoTypedef,inline,align,vrtl);
        B.v_local = local;
        B.v_attr = attrs;
        B.v_endattr = endattrs;
@@ -3037,7 +3039,7 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
            (A.Typedef (stoa, typa, ida, ptvirga)) +> A.rewrap decla,
            (({B.v_namei = Some (nameidb, B.NoInit);
               B.v_type = typb;
-              B.v_storage = (B.StoTypedef,inline,align);
+              B.v_storage = (B.StoTypedef,inline,align,vrtl);
               B.v_local = local;
               B.v_attr = attrs;
               B.v_endattr = endattrs;
@@ -3063,7 +3065,7 @@ and onedecl = fun allminus decla (declb, iiptvirgb, iistob) ->
  match A.unwrap decla, declb with
    (* cases with optional semicolon *)
    | A.Init (align, stoa, typa, ida, endattra, eqa, inia, ptvirga),
-     ({B.v_namei=Some(nameidb, _);B.v_storage=(B.StoTypedef,_,_);}, iivirg)
+     ({B.v_namei=Some(nameidb, _);B.v_storage=(B.StoTypedef,_,_,_);}, iivirg)
        -> fail
 
    | A.Init (align, stoa, typa, ida, endattrsa, eqa, inia, ptvirga),
@@ -3138,7 +3140,7 @@ and onefield = fun allminus decla (declb, iiptvirgb) ->
  X.all_bound (A.get_inherited decla) >&&>
  match A.unwrap decla, declb with
    A.Field (typa, Some ida, None, endattrs, ptvirga),
-   (B.Simple ((B.NoSto,false,B.NoAlign), [],
+   (B.Simple ((B.NoSto,false,B.NoAlign,false), [],
 	      Some(nameidb,B.NoInit), typb, attrs), iivirg) ->
      ident_cpp DontKnow ida nameidb >>= (fun ida nameidb ->
      tokenf ptvirga iiptvirgb >>= (fun ptvirga iiptvirgb ->
@@ -3146,20 +3148,20 @@ and onefield = fun allminus decla (declb, iiptvirgb) ->
      attribute_list allminus endattrs attrs >>= (fun endattrs attrs ->
        return (
        (A.Field (typa, Some ida, None, endattrs, ptvirga) +>  A.rewrap decla),
-       ((B.Simple ((B.NoSto,false,B.NoAlign), [],
+       ((B.Simple ((B.NoSto,false,B.NoAlign,false), [],
 		   Some(nameidb,B.NoInit), typb, attrs),iivirg), iiptvirgb))))))
  | A.Field (typa, ida, None, endattrs, ptvirga),
    (B.Simple (_, _, Some(nameidb,_), typb, attrs), iivirg) ->
      (* initializations not supported in SmPL *)
      fail
  | A.Field (typa, None, None, endattrs, ptvirga),
-   (B.Simple ((B.NoSto,false,B.NoAlign), [], None, typb, attrs), iivirg) ->
+   (B.Simple ((B.NoSto,false,B.NoAlign,false), [], None, typb, attrs), iivirg) ->
      tokenf ptvirga iiptvirgb >>= (fun ptvirga iiptvirgb ->
      fullType typa typb >>= (fun typa typb ->
      attribute_list allminus endattrs attrs >>= (fun endattrs attrs ->
        return (
        (A.Field (typa, None, None, endattrs, ptvirga) +>  A.rewrap decla),
-       ((B.Simple ((B.NoSto,false,B.NoAlign), [], None, typb, attrs),iivirg),
+       ((B.Simple ((B.NoSto,false,B.NoAlign,false), [], None, typb, attrs),iivirg),
 	iiptvirgb)))))
  | A.Field (typa, None, None, endattrs, ptvirga),
    (B.Simple (_, _, None, typb, attrs), iivirg) ->
@@ -3196,10 +3198,15 @@ and get_fninfo fninfoa =
   let inla =
     match List.filter (function A.FInline(i) -> true | _ -> false) fninfoa
     with [A.FInline(i)] -> Some i | _ -> None in
-  (stoa,tya,inla)
 
-and put_fninfo stoa tya inla =
+  let vrta =
+    match List.filter (function A.FVirtual(v) -> true | _ -> false) fninfoa
+    with [A.FVirtual(v)] -> Some v | _ -> None in
+  (stoa,tya,inla,vrta)
+
+and put_fninfo stoa tya inla vrta =
   (match stoa  with Some st -> [A.FStorage st] | None -> []) @
+    (match vrta   with Some v -> [A.FVirtual v] | None -> []) @
     (match inla   with Some i -> [A.FInline i] | None -> []) @
     (match tya    with Some t -> [A.FType t] | None -> [])
 
@@ -4517,7 +4524,7 @@ and storage_optional_allminus allminus aligna stoa (stob, iistob) =
   (* "iso-by-absence" for storage, and return type. *)
   X.optional_storage_flag (fun optional_storage ->
   match aligna, stoa, stob with
-  | None, None, (stobis, inline, align) ->
+  | None, None, (stobis, inline, align, vrtl) ->
       let do_minus () =
         if allminus
         then
@@ -4537,7 +4544,7 @@ and storage_optional_allminus allminus aligna stoa (stob, iistob) =
           do_minus()
       )
 
-  | None, Some x, (stobis, inline, align) ->
+  | None, Some x, (stobis, inline, align, vrtl) ->
       if equal_storage (term x) stobis && (optional_storage || align = B.NoAlign)
       then
 	let rec loop acc = function
@@ -4554,14 +4561,14 @@ and storage_optional_allminus allminus aligna stoa (stob, iistob) =
 		      minusize_list acc >>= (fun () acc ->
 		      minusize_list iistob >>= (fun () iistob ->
 		      let rebuilt = (List.rev acc) @ i1 :: iistob in
-		      return ((None, Some x), ((stobis, inline, align), rebuilt))))
+		      return ((None, Some x), ((stobis, inline, align, vrtl), rebuilt))))
 		    else
 		      let rebuilt = (List.rev acc) @ i1 :: iistob in
-		      return ((None, Some x), ((stobis, inline, align), rebuilt)))
+		      return ((None, Some x), ((stobis, inline, align, vrtl), rebuilt)))
 	      |	_ -> loop (i1::acc) iistob) in
 	loop [] iistob
       else fail
-  | Some(A.Align(a,lp,e,rp)), None, (stobis, inline, B.Align align)
+  | Some(A.Align(a,lp,e,rp)), None, (stobis, inline, B.Align align, vrtl)
     when optional_storage || stobis = B.NoSto ->
       argument e align >>= (fun e align ->
 	let rec loop acc = function
@@ -4582,10 +4589,10 @@ and storage_optional_allminus allminus aligna stoa (stob, iistob) =
 			  minusize_list acc >>= (fun () acc ->
 		          minusize_list iistob >>= (fun () iistob ->
 			  let rebuilt = (List.rev acc) @ i1 :: blp :: brp :: iistob in
-			  return ((Some(A.Align(a,lp,e,rp)), None), ((stobis, inline, B.Align align), rebuilt))))
+			  return ((Some(A.Align(a,lp,e,rp)), None), ((stobis, inline, B.Align align, vrtl), rebuilt))))
 			else
 			  let rebuilt = (List.rev acc) @ i1 :: blp :: brp :: iistob in
-			  return ((Some(A.Align(a,lp,e,rp)), None), ((stobis, inline, B.Align align), rebuilt)))))
+			  return ((Some(A.Align(a,lp,e,rp)), None), ((stobis, inline, B.Align align, vrtl), rebuilt)))))
 		  | _ -> fail)) in
 	loop [] iistob)
   | _ -> fail) (* not supporting the case with both alignas and storage in the semantic patch *)
@@ -4594,7 +4601,7 @@ and inline_optional_allminus allminus inla (stob, iistob) =
   (* "iso-by-absence" for storage, and return type. *)
   X.optional_storage_flag (fun optional_storage ->
   match inla, stob with
-  | None, (stobis, inline, align) ->
+  | None, (stobis, inline, align, vrtl) ->
       let do_minus () =
         if allminus
         then
@@ -4616,7 +4623,7 @@ and inline_optional_allminus allminus inla (stob, iistob) =
 	else fail (* inline not in SP and present in C code *)
       else do_minus()
 
-  | Some x, ((stobis, inline, align)) ->
+  | Some x, ((stobis, inline, align, vrtl)) ->
       if inline
       then
 	let rec loop acc = function
@@ -4629,10 +4636,55 @@ and inline_optional_allminus allminus inla (stob, iistob) =
 		     match with *)
 		  tokenf x i1 >>= (fun x i1 ->
 		    let rebuilt = (List.rev acc) @ i1 :: iistob in
-		    return (Some x,  ((stobis, inline, align), rebuilt)))
+		    return (Some x,  ((stobis, inline, align, vrtl), rebuilt)))
 	      |	_ -> loop (i1::acc) iistob) in
 	loop [] iistob
       else fail (* SP has inline, but the C code does not *)
+  )
+
+and virtual_optional_allminus allminus vrta (stob, iistob) =
+  (* "iso-by-absence" for storage, and return type. *)
+  X.optional_storage_flag (fun optional_storage ->
+  match vrta, stob with
+  | None, (stobis, inla, align, vrtl) ->
+      let do_minus () =
+        if allminus
+        then
+          minusize_list iistob >>= (fun () iistob ->
+            return (None, (stob, iistob))
+          )
+        else return (None, (stob, iistob))
+      in
+
+      if vrtl
+      then
+	if optional_storage
+	then
+	  begin
+	    if !FlagM.show_misc
+            then pr2_once "USING optional_storage builtin isomorphism";
+            do_minus()
+	  end
+	else fail (* virtual not in SP and present in C code *)
+      else do_minus()
+
+  | Some x, ((stobis, inla, align, vrtl)) ->
+      if vrtl
+      then
+	let rec loop acc = function
+	    [] -> fail
+	  | i1::iistob ->
+	      let str = B.str_of_info i1 in
+	      (match str with
+		"virtual" ->
+		  (* not very elegant, but tokenf doesn't know what token to
+		     match with *)
+		  tokenf x i1 >>= (fun x i1 ->
+		    let rebuilt = (List.rev acc) @ i1 :: iistob in
+		    return (Some x,  ((stobis, inla, align, vrtl), rebuilt)))
+	      |	_ -> loop (i1::acc) iistob) in
+	loop [] iistob
+      else fail (* SP has virtual, but the C code does not *)
   )
 
 and fullType_optional_allminus allminus tya retb =
@@ -5698,7 +5750,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
       if oldstyle <> None
       then pr2 "OLD STYLE DECL NOT WELL SUPPORTED";
 
-      let (stoa,tya,inla) = get_fninfo fninfoa in
+      let (stoa,tya,inla,vrta) = get_fninfo fninfoa in
 
       (match ii with
       | ioparenb::icparenb::iifakestart::iistob ->
@@ -5725,6 +5777,8 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
               let paramsa = A.rewrap paramsa paramsaunwrap in
           inline_optional_allminus allminus
             inla (stob, iistob) >>= (fun inla (stob, iistob) ->
+          virtual_optional_allminus allminus
+            vrta (stob, iistob) >>= (fun vrta (stob, iistob) ->
           storage_optional_allminus allminus
             None stoa (stob, iistob) >>= (fun (_,stoa) (stob, iistob) ->
           attribute_list allminus endattras endattrs >>= (fun endattras endattrs ->
@@ -5741,7 +5795,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
 
            fullType_optional_allminus allminus tya retb >>= (fun tya retb ->
 
-             let fninfoa = put_fninfo stoa tya inla in
+             let fninfoa = put_fninfo stoa tya inla vrta in
 
              return (
                A.FunHeader(mckstart,allminus,fninfoa,ida,oparen,
@@ -5756,7 +5810,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
                            },
                            ioparenb::icparenb::iifakestart::iidotdotb@iistob)
                 )
-              ))))))))))
+              )))))))))))
       | _ -> raise (Impossible 49)
       )
 

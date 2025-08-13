@@ -254,7 +254,7 @@ and onedecl = {
 and v_init =
     NoInit
   | ValInit of initialiser wrap
-and storage = storagebis * bool * align
+and storage = storagebis * bool * align * bool
 and storagebis = NoSto | StoTypedef | Sto of storageClass
 and storageClass = Auto | Static | Register | Extern
 and align = NoAlign | Align of argument

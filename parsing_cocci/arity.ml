@@ -1489,6 +1489,7 @@ and fninfo arity = function
     Ast0.FStorage(stg) -> Ast0.FStorage(mcode stg)
   | Ast0.FType(ty) -> Ast0.FType(typeC arity ty)
   | Ast0.FInline(inline) -> Ast0.FInline(mcode inline)
+  | Ast0.FVirtual(vrtl) -> Ast0.FVirtual(mcode vrtl)
 
 and fninfo2arity fninfo =
   List.concat
@@ -1496,7 +1497,8 @@ and fninfo2arity fninfo =
        (function
 	   Ast0.FStorage(stg) -> [mcode2arity stg]
 	 | Ast0.FType(ty) -> []
-	 | Ast0.FInline(inline) -> [mcode2arity inline])
+	 | Ast0.FInline(inline) -> [mcode2arity inline]
+	 | Ast0.FVirtual(vrtl) -> [mcode2arity vrtl])
        fninfo)
 
 and make_attribute =

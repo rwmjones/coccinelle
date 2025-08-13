@@ -504,6 +504,7 @@ and fninfo =
     FStorage of Ast.storage mcode
   | FType of typeC
   | FInline of string mcode
+  | FVirtual of string mcode
 
 and cvattr =
     CV of Ast.const_vol mcode

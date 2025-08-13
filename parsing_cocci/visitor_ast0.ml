@@ -1301,6 +1301,8 @@ let visitor mode bind option_default
     | Ast0.FType(ty) -> let (n,ty) = typeC ty in (n,Ast0.FType(ty))
     | Ast0.FInline(inline) ->
 	let (n,inline) = string_mcode inline in (n,Ast0.FInline(inline))
+    | Ast0.FVirtual(vrtl) ->
+	let (n,vrtl) = string_mcode vrtl in (n,Ast0.FVirtual(vrtl))
 
   and attribute a =
     let k a =

@@ -621,7 +621,7 @@ and declaration =
        }
      and v_init =
        NoInit | ValInit of initialiser wrap
-     and storage       = storagebis * bool (* gccext: inline or not *) * align
+     and storage       = storagebis * bool (* gccext: inline or not *) * align * bool (* C++ virtual or not *)
      and storagebis    = NoSto | StoTypedef | Sto of storageClass
      and storageClass  = Auto  | Static | Register | Extern
      and align         = NoAlign | Align of argument
