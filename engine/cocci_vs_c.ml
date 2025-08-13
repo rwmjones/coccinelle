@@ -2894,10 +2894,10 @@ and onedecl_has_ender = fun allminus decla (declb, iiptvirgb, iistob) ->
         tokenf rpa rpb >>= (fun rpa rpb ->
         tokenf sema iiptvirgb >>= (fun sema iiptvirgb ->
 	let (stoa,tya,inla,vrta) = get_fninfo fninfoa in
-        inline_optional_allminus allminus
-          inla (stob, iistob) >>= (fun inla (stob, iistob) ->
-        virtual_optional_allminus allminus
-          vrta (stob, iistob) >>= (fun vrta (stob, iistob) ->
+        kw_optional_allminus allminus
+          "inline" inla (stob, iistob) >>= (fun inla (stob, iistob) ->
+        kw_optional_allminus allminus
+          "virtual" vrta (stob, iistob) >>= (fun vrta (stob, iistob) ->
         storage_optional_allminus allminus
           None stoa (stob, iistob) >>= (fun (_,stoa) (stob, iistob) ->
         fullType_optional_allminus allminus tya tyb >>= (fun tya tyb ->
@@ -4597,10 +4597,10 @@ and storage_optional_allminus allminus aligna stoa (stob, iistob) =
 	loop [] iistob)
   | _ -> fail) (* not supporting the case with both alignas and storage in the semantic patch *)
 
-and inline_optional_allminus allminus inla (stob, iistob) =
+and kw_optional_allminus allminus kw kwa (stob, iistob) =
   (* "iso-by-absence" for storage, and return type. *)
   X.optional_storage_flag (fun optional_storage ->
-  match inla, stob with
+  match kwa, stob with
   | None, (stobis, inline, align, vrtl) ->
       let do_minus () =
         if allminus
@@ -4611,7 +4611,7 @@ and inline_optional_allminus allminus inla (stob, iistob) =
         else return (None, (stob, iistob))
       in
 
-      if inline
+      if ("inline" = kw && inline) || ("virtual" = kw && vrtl)
       then
 	if optional_storage
 	then
@@ -4620,18 +4620,18 @@ and inline_optional_allminus allminus inla (stob, iistob) =
             then pr2_once "USING optional_storage builtin isomorphism";
             do_minus()
 	  end
-	else fail (* inline not in SP and present in C code *)
+	else fail (* keyword not in SP and present in C code *)
       else do_minus()
 
   | Some x, ((stobis, inline, align, vrtl)) ->
-      if inline
+      if ("inline" = kw && inline) || ("virtual" = kw && vrtl)
       then
 	let rec loop acc = function
 	    [] -> fail
 	  | i1::iistob ->
 	      let str = B.str_of_info i1 in
 	      (match str with
-		"inline" ->
+		kw ->
 		  (* not very elegant, but tokenf doesn't know what token to
 		     match with *)
 		  tokenf x i1 >>= (fun x i1 ->
@@ -4639,52 +4639,7 @@ and inline_optional_allminus allminus inla (stob, iistob) =
 		    return (Some x,  ((stobis, inline, align, vrtl), rebuilt)))
 	      |	_ -> loop (i1::acc) iistob) in
 	loop [] iistob
-      else fail (* SP has inline, but the C code does not *)
-  )
-
-and virtual_optional_allminus allminus vrta (stob, iistob) =
-  (* "iso-by-absence" for storage, and return type. *)
-  X.optional_storage_flag (fun optional_storage ->
-  match vrta, stob with
-  | None, (stobis, inla, align, vrtl) ->
-      let do_minus () =
-        if allminus
-        then
-          minusize_list iistob >>= (fun () iistob ->
-            return (None, (stob, iistob))
-          )
-        else return (None, (stob, iistob))
-      in
-
-      if vrtl
-      then
-	if optional_storage
-	then
-	  begin
-	    if !FlagM.show_misc
-            then pr2_once "USING optional_storage builtin isomorphism";
-            do_minus()
-	  end
-	else fail (* virtual not in SP and present in C code *)
-      else do_minus()
-
-  | Some x, ((stobis, inla, align, vrtl)) ->
-      if vrtl
-      then
-	let rec loop acc = function
-	    [] -> fail
-	  | i1::iistob ->
-	      let str = B.str_of_info i1 in
-	      (match str with
-		"virtual" ->
-		  (* not very elegant, but tokenf doesn't know what token to
-		     match with *)
-		  tokenf x i1 >>= (fun x i1 ->
-		    let rebuilt = (List.rev acc) @ i1 :: iistob in
-		    return (Some x,  ((stobis, inla, align, vrtl), rebuilt)))
-	      |	_ -> loop (i1::acc) iistob) in
-	loop [] iistob
-      else fail (* SP has virtual, but the C code does not *)
+      else fail (* SP has keyword, but the C code does not *)
   )
 
 and fullType_optional_allminus allminus tya retb =
@@ -5775,10 +5730,10 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
             (A.unwrap paramsa) paramsb >>=
             (fun paramsaunwrap paramsb ->
               let paramsa = A.rewrap paramsa paramsaunwrap in
-          inline_optional_allminus allminus
-            inla (stob, iistob) >>= (fun inla (stob, iistob) ->
-          virtual_optional_allminus allminus
-            vrta (stob, iistob) >>= (fun vrta (stob, iistob) ->
+          kw_optional_allminus allminus
+            "inline" inla (stob, iistob) >>= (fun inla (stob, iistob) ->
+          kw_optional_allminus allminus
+            "virtual" vrta (stob, iistob) >>= (fun vrta (stob, iistob) ->
           storage_optional_allminus allminus
             None stoa (stob, iistob) >>= (fun (_,stoa) (stob, iistob) ->
           attribute_list allminus endattras endattrs >>= (fun endattras endattrs ->

@@ -257,7 +257,7 @@ let id_tokens lexbuf =
   | "virtual" when in_prolog || in_rule_name || in_meta ->
       (* don't want to allow virtual as a rule name *)
       check_context_linetype s; TVirtual
-  | "virtual" when not (in_prolog || in_rule_name || in_meta) -> Tvirtual linetype
+  | "virtual" when not (in_prolog || in_rule_name || in_meta || ((!Flag.c_plus_plus) = Flag.Off)) -> Tvirtual linetype
   | "merge" when in_prolog || in_rule_name || in_meta ->
       check_context_linetype s; TMerge
   | "disable" when in_rule_name ->  check_context_linetype s; TDisable
