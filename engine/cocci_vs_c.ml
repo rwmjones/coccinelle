@@ -4630,14 +4630,13 @@ and kw_optional_allminus allminus kw kwa (stob, iistob) =
 	    [] -> fail
 	  | i1::iistob ->
 	      let str = B.str_of_info i1 in
-	      (match str with
-		kw ->
-		  (* not very elegant, but tokenf doesn't know what token to
-		     match with *)
+              (if str = kw then
+		  (* not very elegant, but tokenf doesn't know what token to match with *)
 		  tokenf x i1 >>= (fun x i1 ->
 		    let rebuilt = (List.rev acc) @ i1 :: iistob in
 		    return (Some x,  ((stobis, inline, align, vrtl), rebuilt)))
-	      |	_ -> loop (i1::acc) iistob) in
+               else
+                  loop (i1::acc) iistob) in
 	loop [] iistob
       else fail (* SP has keyword, but the C code does not *)
   )
