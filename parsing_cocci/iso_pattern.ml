@@ -2128,16 +2128,7 @@ let instantiate bindings mv_bindings model =
 			    let nop = Ast0.rewrap_mcode model nop in
 			    Ast0.rewrap op (Ast0.Logical nop) in
 			  let k1 x = k (Ast0.rewrap e x) in
-			  let fail _ =
-			    let rewrap_binaryOp_mcode op x =
-                              match Ast0.unwrap op with
-                                Ast0.Arith o -> Ast0.rewrap_mcode o x
-                              | Ast0.Logical o -> Ast0.rewrap_mcode o x
-                              | Ast0.MetaBinary (mv,_,_) ->
-				  Ast0.rewrap_mcode mv x in
-			    Ast0.rewrap e
-			      (Ast0.Unary(k res,
-					  rewrap_binaryOp_mcode op (Ast.Not str))) in
+			  let fail _ = Ast0.rewrap e(Ast0.Unary(k res,unop)) in
 			  (match Ast0.unwrap op with
 			    Ast0.Logical op' when get_op op' = Ast.Inf ->
 			      k1 (Ast0.Binary(e1,reb op' Ast.SupEq,e2))
