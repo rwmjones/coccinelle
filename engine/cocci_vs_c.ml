@@ -264,6 +264,10 @@ let equal_metavarval valu valu' =
       Lib_parsing_c.al_param a = Lib_parsing_c.al_param b
   | Ast_c.MetaParamListVal(a,_), Ast_c.MetaParamListVal(b,_) ->
       Lib_parsing_c.al_params a = Lib_parsing_c.al_params b
+  | Ast_c.MetaTemplateParamVal(a,_), Ast_c.MetaTemplateParamVal(b,_) ->
+      Lib_parsing_c.al_template_param a = Lib_parsing_c.al_template_param b
+  | Ast_c.MetaTemplateParamListVal(a,_), Ast_c.MetaTemplateParamListVal(b,_) ->
+      Lib_parsing_c.al_template_params a = Lib_parsing_c.al_template_params b
   | Ast_c.MetaDParamListVal a, Ast_c.MetaDParamListVal b ->
       Lib_parsing_c.al_define_params a = Lib_parsing_c.al_define_params b
 
@@ -289,7 +293,8 @@ let equal_metavarval valu valu' =
       |B.MetaStmtListVal _
       |B.MetaDeclVal _ |B.MetaFieldVal _ |B.MetaFieldListVal _
       |B.MetaTypeVal _ |B.MetaInitVal _ |B.MetaInitListVal _
-      |B.MetaDParamListVal _|B.MetaParamListVal _|B.MetaParamVal _
+      |B.MetaDParamListVal _|B.MetaParamListVal _|B.MetaTemplateParamListVal _
+      |B.MetaParamVal _|B.MetaTemplateParamVal _
       |B.MetaExprListVal _
       |B.MetaExprVal _|B.MetaLocalFuncVal _|B.MetaFuncVal _|B.MetaIdVal _
       |B.MetaAssignOpVal _ | B.MetaBinaryOpVal _ | B.MetaPragmaInfoVal _
@@ -371,6 +376,10 @@ let equal_inh_metavarval valu valu'=
       Lib_parsing_c.al_param a = Lib_parsing_c.al_param b
   | Ast_c.MetaParamListVal(a,_), Ast_c.MetaParamListVal(b,_) ->
       Lib_parsing_c.al_params a = Lib_parsing_c.al_params b
+  | Ast_c.MetaTemplateParamVal(a,_), Ast_c.MetaTemplateParamVal(b,_) ->
+      Lib_parsing_c.al_template_param a = Lib_parsing_c.al_template_param b
+  | Ast_c.MetaTemplateParamListVal(a,_), Ast_c.MetaTemplateParamListVal(b,_) ->
+      Lib_parsing_c.al_template_params a = Lib_parsing_c.al_template_params b
   | Ast_c.MetaDParamListVal a, Ast_c.MetaDParamListVal b ->
       Lib_parsing_c.al_define_params a = Lib_parsing_c.al_define_params b
 
@@ -396,7 +405,9 @@ let equal_inh_metavarval valu valu'=
       |B.MetaStmtListVal _
       |B.MetaDeclVal _ |B.MetaFieldVal _ |B.MetaFieldListVal _
       |B.MetaTypeVal _ |B.MetaInitVal _ |B.MetaInitListVal _
-      |B.MetaDParamListVal _|B.MetaParamListVal _|B.MetaParamVal _
+      |B.MetaDParamListVal _
+      |B.MetaParamListVal _|B.MetaParamVal _
+      |B.MetaTemplateParamListVal _|B.MetaTemplateParamVal _
       |B.MetaExprListVal _
       |B.MetaExprVal _|B.MetaLocalFuncVal _|B.MetaFuncVal _|B.MetaIdVal _
       |B.MetaAssignOpVal _ | B.MetaBinaryOpVal _ | B.MetaPragmaInfoVal _
@@ -704,6 +715,11 @@ module type PARAM =
        (Ast_c.parameterType, Ast_c.il) either list) matcher
     val distrf_param :
       (A.meta_name A.mcode, Ast_c.parameterType) matcher
+    val distrf_template_params :
+      (A.meta_name A.mcode,
+       (Ast_c.templateParameterType, Ast_c.il) either list) matcher
+    val distrf_template_param :
+      (A.meta_name A.mcode, Ast_c.templateParameterType) matcher
     val distrf_ini :
       (A.meta_name A.mcode, Ast_c.initialiser) matcher
     val distrf_inis :

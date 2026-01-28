@@ -476,8 +476,7 @@ module Ast_c :
       | TemplateDefinition of templateParameterType wrap2 list * toplevel * il
     and templateParameterType =
       Ast_c.templateParameterType =
-	TypeNameParam of (name * fullType option) wrap
-      | ClassNameParam of (name * fullType option) wrap
+	TypenameOrClassParam of (name * fullType option) wrap
       | VarNameParam of (fullType * name * expression option) wrap
       | TemplateParam of (templateParameterType wrap2 list * templateParameterType) wrap
     and program = toplevel list

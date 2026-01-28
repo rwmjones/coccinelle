@@ -853,11 +853,7 @@ and vk_toplevel = fun bigf p ->
 and vk_template_param = fun bigf param ->
   let iif ii =  vk_ii bigf ii in
   let k = function
-      TypeNameParam((nm,tyopt),ii) ->
-	iif ii;
-	vk_name bigf nm;
-	do_option (vk_type bigf) tyopt
-    | ClassNameParam((nm,tyopt),ii) ->
+      TypenameOrClassParam((nm,tyopt),ii) ->
 	iif ii;
 	vk_name bigf nm;
 	do_option (vk_type bigf) tyopt
@@ -1964,12 +1960,9 @@ and vk_toplevel_s = fun bigf p ->
 and vk_template_param_s = fun bigf param ->
   let iif ii =  vk_ii_s bigf ii in
   let k = function
-      TypeNameParam((nm,tyopt),ii) ->
-	TypeNameParam((vk_name_s bigf nm,fmap (vk_type_s bigf) tyopt),
+      TypenameOrClassParam((nm,tyopt),ii) ->
+	TypenameOrClassParam((vk_name_s bigf nm,fmap (vk_type_s bigf) tyopt),
 		      iif ii)
-    | ClassNameParam((nm,tyopt),ii) ->
-	ClassNameParam((vk_name_s bigf nm,fmap (vk_type_s bigf) tyopt),
-		       iif ii)
     | VarNameParam((ty,name,expopt),ii) ->
 	VarNameParam((vk_type_s bigf ty,vk_name_s bigf name,
 		      fmap (vk_expr_s bigf) expopt),

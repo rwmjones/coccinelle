@@ -1521,8 +1521,7 @@ and pp_init (init, iinit) =
   and pp_template_param_list paramst = pp_list pp_template_param paramst
 
   and pp_template_param = function
-      TypeNameParam((nm,tyopt),ii)
-    | ClassNameParam((nm,tyopt),ii) ->
+      TypenameOrClassParam((nm,tyopt),ii) ->
 	pr_elem (List.hd ii); pp_name nm;
 	(match tyopt with
 	  None -> ()
