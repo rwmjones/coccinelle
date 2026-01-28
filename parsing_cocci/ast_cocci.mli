@@ -606,6 +606,9 @@ and base_rule_elem =
   | Undef         of string mcode (* #define *) * ident (* name *)
   | DefineHeader  of string mcode (* #define *) * ident (* name *) *
 	             define_parameters (*params*)
+  | TemplateDefinitionHeader
+                  of string mcode (* template *) * string mcode (* < *) *
+                      template_parameter_list * string mcode (* > *)
   | Pragma        of string mcode (* #pragma *) * ident * pragmainfo
   | Case          of string mcode (* case *) * expression * string mcode (*:*)
   | Default       of string mcode (* default *) * string mcode (*:*)
@@ -702,9 +705,6 @@ and base_statement =
 	             (statement dots,statement) whencode list *
 	             dots_whencode list * dots_whencode list
   | OptStm        of statement
-
-and templateParameterType =
-    TypeNameParam of (string mcode * typeC (*full_type*) option) wrap
 
 and ('a,'b) whencode =
     WhenNot of 'a

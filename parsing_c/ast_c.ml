@@ -872,6 +872,10 @@ and metavars_binding = (Ast_cocci.meta_name, metavar_binding_kind) assoc
   | MetaExprListVal  of argument wrap2 list * argument wrap2 list
   | MetaParamVal     of parameterType * parameterType
   | MetaParamListVal of parameterType wrap2 list * parameterType wrap2 list
+  | MetaTemplateParamVal
+    of templateParameterType * templateParameterType
+  | MetaTemplateParamListVal
+    of templateParameterType wrap2 list * templateParameterType wrap2 list
 
   | MetaTypeVal      of fullType * fullType
   | MetaInitVal      of initialiser * initialiser

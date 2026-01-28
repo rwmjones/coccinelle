@@ -119,6 +119,9 @@ val ii_of_inis :
 val ii_of_param : Ast_c.parameterType -> Ast_c.info list
 val ii_of_params :
   (Ast_c.parameterType, Ast_c.il) Common.either list -> Ast_c.info list
+val ii_of_template_param : Ast_c.templateParameterType -> Ast_c.info list
+val ii_of_template_params :
+  (Ast_c.templateParameterType, Ast_c.il) Common.either list -> Ast_c.info list
 val ii_of_enum_fields :
   (Ast_c.oneEnumType, Ast_c.il) Common.either list -> Ast_c.info list
 val ii_of_struct_fields : Ast_c.field list -> Ast_c.info list

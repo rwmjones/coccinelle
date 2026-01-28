@@ -69,6 +69,10 @@ val vk_param : visitor_c -> parameterType -> unit
 val vk_param_list : visitor_c -> parameterType wrap2 list -> unit
 val vk_params_splitted :
   visitor_c -> (parameterType, il) Common.either list -> unit
+val vk_template_param : visitor_c -> templateParameterType -> unit
+val vk_template_param_list : visitor_c -> templateParameterType wrap2 list -> unit
+val vk_template_params_splitted :
+  visitor_c -> (templateParameterType, il) Common.either list -> unit
 
 val vk_struct_field : visitor_c -> field -> unit
 val vk_struct_fields : visitor_c -> field list -> unit

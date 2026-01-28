@@ -96,7 +96,8 @@ let combiner bind option_default
 
   and expression_dots d = dotsfn expdotsfn expression all_functions d
   and parameter_dots d = dotsfn paramdotsfn parameterTypeDef all_functions d
-  and template_parameter_dots d = dotsfn template_paramdotsfn templateParameterTypeDef all_functions d
+  and template_parameter_dots d =
+    dotsfn template_paramdotsfn templateParameterTypeDef all_functions d
   and statement_dots d = dotsfn stmtdotsfn statement all_functions d
   and annotated_decl_dots d =
     dotsfn anndecldotsfn annotated_decl all_functions d

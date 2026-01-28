@@ -495,6 +495,10 @@ module Ast_c :
       | MetaExprListVal of argument wrap2 list * argument wrap2 list
       | MetaParamVal of parameterType * parameterType
       | MetaParamListVal of parameterType wrap2 list * parameterType wrap2 list
+      | MetaTemplateParamVal
+	of templateParameterType * templateParameterType
+      | MetaTemplateParamListVal
+	of templateParameterType wrap2 list * templateParameterType wrap2 list
       | MetaTypeVal of fullType * fullType
       | MetaInitVal of initialiser * initialiser
       | MetaInitListVal of newlines * initialiser wrap2 list * initialiser wrap2 list
@@ -938,6 +942,8 @@ module Pretty_print_c :
       init_list : (Ast_c.newlines * Ast_c.initialiser Ast_c.wrap2 list) printer;
       param : Ast_c.parameterType printer;
       paramlist : Ast_c.parameterType Ast_c.wrap2 list printer;
+      template_param : Ast_c.templateParameterType printer;
+      template_paramlist : Ast_c.templateParameterType Ast_c.wrap2 list printer;
       dparamlist : string Ast_c.wrap Ast_c.wrap2 list printer;
       ty : Ast_c.fullType printer;
       type_with_ident : type_with_ident;
@@ -3028,6 +3034,9 @@ module Ast_cocci :
       | MetaInclude of string mcode * expression
       | Undef of string mcode * ident
       | DefineHeader of string mcode * ident * define_parameters
+      | TemplateDefinitionHeader
+                     of string mcode (* template *) * string mcode (* < *) *
+			 template_parameter_list * string mcode (* > *)
       | Pragma of string mcode * ident * pragmainfo
       | Case of string mcode * expression * string mcode
       | Default of string mcode * string mcode
@@ -3990,6 +3999,8 @@ type param_type =
   | Int of int
   | Param of Ast_c.parameterType
   | ParamList of Ast_c.parameterType Ast_c.wrap2 list
+  | TemplateParam of Ast_c.templateParameterType
+  | TemplateParamList of Ast_c.templateParameterType Ast_c.wrap2 list
   | DParamList of string Ast_c.wrap Ast_c.wrap2 list
   | Expr of Ast_c.expression
   | ExprList of Ast_c.argument Ast_c.wrap2 list

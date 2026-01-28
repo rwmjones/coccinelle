@@ -2088,8 +2088,8 @@ and (arguments: sequence ->
     | Unordered -> failwith "not handling ooo"
     | Ordered ->
 	arguments_bis eas (Ast_c.split_comma ebs) >>= (fun eas ebs_splitted ->
-          return (eas, (Ast_c.unsplit_comma ebs_splitted))
-	    )
+          return (eas, (Ast_c.unsplit_comma ebs_splitted)))
+
 (* because '...' can match nothing, need to take care when have
    * ', ...'   or '...,'  as in  f(..., X, Y, ...). It must match
    * f(1,2) for instance.
@@ -2161,15 +2161,14 @@ and argument arga argb =
 (* ------------------------------------------------------------------------- *)
 (* todo? facto code with argument ? *)
 and (parameters: sequence ->
-      (A.parameterTypeDef list, Ast_c.parameterType Ast_c.wrap2 list)
-        matcher) =
- fun seqstyle eas ebs ->
-  match seqstyle with
-  | Unordered -> failwith "not handling ooo"
-  | Ordered ->
-      parameters_bis eas (Ast_c.split_comma ebs) >>= (fun eas ebs_splitted ->
-        return (eas, (Ast_c.unsplit_comma ebs_splitted))
-      )
+  (A.parameterTypeDef list, Ast_c.parameterType Ast_c.wrap2 list)
+    matcher) =
+  fun seqstyle eas ebs ->
+    match seqstyle with
+    | Unordered -> failwith "not handling ooo"
+    | Ordered ->
+	parameters_bis eas (Ast_c.split_comma ebs) >>= (fun eas ebs_splitted ->
+          return (eas, (Ast_c.unsplit_comma ebs_splitted)))
 
 and parameters_bis eas ebs =
   let match_dots ea =
@@ -4853,8 +4852,7 @@ and (define_params: sequence ->
   | Unordered -> failwith "not handling ooo"
   | Ordered ->
       define_paramsbis eas (Ast_c.split_comma ebs) >>= (fun eas ebs_splitted ->
-        return (eas, (Ast_c.unsplit_comma ebs_splitted))
-      )
+        return (eas, (Ast_c.unsplit_comma ebs_splitted)))
 
 (* todo? facto code with argument and parameters ? *)
 and define_paramsbis = fun eas ebs ->

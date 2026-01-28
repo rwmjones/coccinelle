@@ -874,6 +874,13 @@ and vk_template_param = fun bigf param ->
 	vk_template_param bigf temp_param in
   k param
 
+and vk_template_param_list = fun bigf ts ->
+  let iif ii = vk_ii bigf ii in
+  ts +> List.iter (fun (param,iicomma) ->
+    vk_template_param bigf param;
+    iif iicomma;
+  )
+
 and vk_program = fun bigf xs ->
   xs +> List.iter (vk_toplevel bigf)
 
@@ -1227,6 +1234,7 @@ let vk_splitted element = fun bigf args_splitted ->
 let vk_args_splitted = vk_splitted vk_argument
 let vk_define_params_splitted = vk_splitted (fun bigf (_,ii) -> vk_ii bigf ii)
 let vk_params_splitted = vk_splitted vk_param
+let vk_template_params_splitted = vk_splitted vk_template_param
 let vk_enum_fields_splitted = vk_splitted vk_oneEnum
 let vk_inis_splitted = vk_splitted vk_ini
 let vk_ident_list_splitted = vk_splitted vk_name
@@ -2302,6 +2310,10 @@ let vk_params_s = fun bigf args ->
   let iif ii = vk_ii_s bigf ii in
   args +> List.map (fun (p,ii) -> vk_param_s bigf p, iif ii)
 
+let vk_template_params_s = fun bigf args ->
+  let iif ii = vk_ii_s bigf ii in
+  args +> List.map (fun (p,ii) -> vk_template_param_s bigf p, iif ii)
+
 let vk_cst_s = fun bigf (cst, ii) ->
   let iif ii = vk_ii_s bigf ii in
   (match cst with
@@ -2320,6 +2332,7 @@ let vk_splitted_s element = fun bigf args_splitted ->
 
 let vk_args_splitted_s = vk_splitted_s vk_argument_s
 let vk_params_splitted_s = vk_splitted_s vk_param_s
+let vk_template_params_splitted_s = vk_splitted_s vk_template_param_s
 let vk_define_params_splitted_s =
   vk_splitted_s (fun bigf (s,ii) -> (s,vk_ii_s bigf ii))
 let vk_enum_fields_splitted_s = vk_splitted_s vk_oneEnum_s
