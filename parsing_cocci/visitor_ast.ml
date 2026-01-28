@@ -737,10 +737,12 @@ let combiner bind option_default
 	  let lparams = parameter_dots params in
           let (lcomma,lellipsis) = match va with
             | None -> ([],[])
-            | Some (comma,ellipsis) -> ([string_mcode comma],[string_mcode ellipsis]) in
+            | Some (comma,ellipsis) ->
+		([string_mcode comma],[string_mcode ellipsis]) in
 	  let lrp = string_mcode rp in
 	  let lattrs = List.map attribute attrs in
-	  multibind (lfi @ [lname; llp; lparams] @ lcomma @ lellipsis @ [lrp] @ lattrs)
+	  multibind (lfi @ [lname; llp; lparams] @ lcomma @ lellipsis @
+		     [lrp] @ lattrs)
       | Ast.Decl decl -> annotated_decl decl
       | Ast.SeqStart(brace) -> string_mcode brace
       | Ast.SeqEnd(brace) -> string_mcode brace
@@ -863,6 +865,12 @@ let combiner bind option_default
 	  let lid = ident id in
 	  let lparams = define_parameters params in
 	  multibind [ldef; lid; lparams]
+      | Ast.TemplateDefinitionHeader(tmpkw,lab,params,rab) ->
+	  let ltmpkw = string_mcode tmpkw in
+	  let llab = string_mcode lab in
+	  let lparams = template_parameter_dots params in
+	  let lrab = string_mcode rab in
+	  multibind [ltmpkw;llab;lparams;lrab]
       |	Ast.Pragma(prg,id,body) ->
 	  let lprg = string_mcode prg in
 	  let lid = ident id in
