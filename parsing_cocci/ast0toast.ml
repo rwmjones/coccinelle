@@ -1134,7 +1134,7 @@ and statement s =
       | Ast0.TemplateDefinition(tmpkw,lab,params,rab,stmt) ->
 	  let tmpkw = mcode tmpkw in
 	  let lab = mcode lab in
-	  let params = template_parameter_list params in (* ? *)
+	  let params = template_parameter_list params in
 	  let rab = mcode rab in
           let stmt = statement seqible stmt in
           Ast.TemplateDefinition(tmpkw,lab,params,rab,stmt)

@@ -711,20 +711,16 @@ let combiner bind option_default
 
   and templateParameterTypeDef p =
     let k p =
-	match Ast.unwrap p with
-          Ast.TypenameOrClassParam(tyorcl,id,Some(eq,ty)) ->
-	    multibind [string_mcode tyorcl;ident id;string_mcode eq;fullType ty] (* FIXME: not [eq;exp] ?*)
-        | Ast.TypenameOrClassParam(tyorcl,id,None) ->
-	    multibind [string_mcode tyorcl;ident id] (* FIXME: with None or not ?*)
-        | Ast.VarNameParam(ty,id,Some (eq,exp)) ->
-	    multibind [fullType ty;ident id;string_mcode eq;expression exp] (* FIXME: not [eq;exp] ?*)
-        | Ast.VarNameParam(ty,id,None) ->
-	    multibind [fullType ty;ident id] (* FIXME: with None or not ?*)
-        | Ast.TPComma(comma) ->
-	    string_mcode comma
-        | Ast.TPDots(dots) ->
-	    string_mcode dots
-        in
+      match Ast.unwrap p with
+        Ast.TypenameOrClassParam(tyorcl,id,Some(eq,ty)) ->
+	  multibind [string_mcode tyorcl;ident id;string_mcode eq;fullType ty]
+      | Ast.TypenameOrClassParam(tyorcl,id,None) ->
+	  multibind [string_mcode tyorcl;ident id]
+      | Ast.VarNameParam(ty,id,Some (eq,exp)) ->
+	  multibind [fullType ty;ident id;string_mcode eq;expression exp]
+      | Ast.VarNameParam(ty,id,None) -> multibind [fullType ty;ident id]
+      | Ast.TPComma(comma) -> string_mcode comma
+      | Ast.TPDots(dots) -> string_mcode dots in
     template_paramfn all_functions k p
 
   and rule_elem re =
@@ -2008,6 +2004,12 @@ let rebuilder
 	    let lid = ident id in
 	    let lparams = define_parameters params in
 	    Ast.DefineHeader(ldef, lid, lparams)
+	| Ast.TemplateDefinitionHeader(tmpkw,lab,params,rab) ->
+	    let ltmpkw = string_mcode tmpkw in
+	    let llab = string_mcode lab in
+	    let lparams = template_parameter_dots params in
+	    let lrab = string_mcode rab in
+	    Ast.TemplateDefinitionHeader(ltmpkw,llab,lparams,lrab)
 	| Ast.Pragma(prg,id,body) ->
 	    let lprg = string_mcode prg in
 	    let lid = ident id in

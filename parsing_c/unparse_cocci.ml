@@ -1314,6 +1314,13 @@ and rule_elem arity re =
       close_box(); mcode print_string rp;
       print_attribute_list attrs;
       force_newline()
+  | Ast.TemplateDefinitionHeader(tmpkw,lab,params,rab) ->
+      mcode print_string tmpkw;
+      pr_space();
+      mcode print_string lab;
+      pr_space();
+      template_parameter_list params;
+      mcode print_string rab
   | Ast.Decl decl -> pr_arity arity; annotated_decl decl
 
   | Ast.SeqStart(brace) ->

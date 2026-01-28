@@ -529,6 +529,19 @@ module XMATCH = struct
 		else Lib_parsing_c.semi_al_params a in
 	      success(Ast_c.MetaParamListVal(stripped,original))
 
+          | Ast_c.MetaTemplateParamVal(a,original) ->
+	      let stripped =
+		if strip
+		then Lib_parsing_c.al_template_param a
+		else Lib_parsing_c.semi_al_template_param a in
+	      success(Ast_c.MetaTemplateParamVal(stripped,original))
+          | Ast_c.MetaTemplateParamListVal(a,original) ->
+	      let stripped =
+		if strip
+		then Lib_parsing_c.al_template_params a
+		else Lib_parsing_c.semi_al_template_params a in
+	      success(Ast_c.MetaTemplateParamListVal(stripped,original))
+
           | Ast_c.MetaDParamListVal a ->
 	      success
 		(Ast_c.MetaDParamListVal
