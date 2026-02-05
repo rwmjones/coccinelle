@@ -2312,6 +2312,13 @@ and parameter = fun parama paramb ->
       failwith "not handling Opt for Param"
   | _ -> fail
 
+and (template_parameters: sequence ->
+  (A.templateParameterTypeDef list, Ast_c.templateParameterType Ast_c.wrap2 list)
+    matcher) =
+  fun seqstyle eas ebs ->
+    match seqstyle with
+    | _ -> failwith "not handling ooo"
+
 (* ------------------------------------------------------------------------- *)
 and (declaration: (A.mcodekind * bool * A.declaration,B.declaration) matcher) =
  fun (mckstart, allminus, decla) declb ->
