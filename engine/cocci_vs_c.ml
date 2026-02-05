@@ -5693,6 +5693,19 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
         ))
       ))
 
+  | A.TemplateDefinitionHeader(tmpkwa,laba,paramsa,raba),
+      F.TemplateHeader(paramsb,ii) ->
+	let (tmpkwb,labb,rabb) = tuple_of_list3 ii in
+	tokenf tmpkwa tmpkwb >>= (fun tmpkwa tmpkwb ->
+	tokenf laba labb >>= (fun laba labb ->
+	( fun x y  -> fail  ) (A.unwrap paramsa) paramsb
+	    >>= (fun paramsaunwrap paramsb ->
+	tokenf raba rabb >>= (fun raba rabb ->
+          let paramsa = A.rewrap paramsa paramsaunwrap in
+	  return(
+	    A.TemplateDefinitionHeader(tmpkwa,laba,paramsa,raba),
+	    F.TemplateHeader(paramsb,[]))))))
+
   | A.Pragma(prga,ida,pragmainfoa),
     F.PragmaHeader ((idb, [(restb,[rest_iidb])]), ii) ->
       let (prgb, ieol) = tuple_of_list2 ii in
