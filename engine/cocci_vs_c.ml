@@ -2297,6 +2297,12 @@ and parameter = fun parama paramb ->
       failwith "not handling Opt for Param"
   | _ -> fail
 
+
+and unused_function =
+  fun a b -> 0
+
+
+
 (* ------------------------------------------------------------------------- *)
 and (declaration: (A.mcodekind * bool * A.declaration,B.declaration) matcher) =
  fun (mckstart, allminus, decla) declb ->
