@@ -2298,8 +2298,7 @@ and parameter = fun parama paramb ->
   | _ -> fail
 
 
-and unused_function =
-  fun a b -> 0
+and unused_function a b = 0
 
 
 
