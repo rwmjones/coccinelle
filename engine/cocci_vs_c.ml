@@ -2313,95 +2313,6 @@ and parameter = fun parama paramb ->
   | _ -> fail
 
 (* ------------------------------------------------------------------------- *)
-and (template_parameters: sequence ->
-  (A.templateParameterTypeDef list, Ast_c.templateParameterType Ast_c.wrap2 list)
-    matcher) =
-  fun seqstyle eas ebs ->
-    match seqstyle with
-    | Unordered -> failwith "not handling ooo"
-    | Ordered ->
-	template_parameters_bis eas (Ast_c.split_comma ebs) >>= (fun eas ebs_splitted ->
-          return (eas, (Ast_c.unsplit_comma ebs_splitted)))
-
-and template_parameters_bis eas ebs =
-  let match_dots ea =
-    match A.unwrap ea with
-      A.TPDots(mcode) -> Some (mcode, None)
-    | _ -> None in
-  let build_dots (mcode, _optexpr) = A.TPDots(mcode) in
-  let match_comma ea =
-    match A.unwrap ea with
-      A.TPComma ia1 -> Some ia1
-    | _ -> None in
-  let build_comma ia1 = A.TPComma ia1 in
-  let match_metalist ea = None in
-  let rec build_metalist ea (ida,leninfo,constraints,keep,inherited) =
-    failwith "template parameters: build metalist: not possible" in
-  let mktermval v = Ast_c.MetaTemplateParamListVal(v,v) in
-  let special_cases ea eas ebs = None in
-  list_matcher match_dots build_dots match_comma build_comma
-    match_metalist build_metalist mktermval
-    special_cases template_parameter X.distrf_template_params
-    B.split_comma B.unsplit_comma
-    Lib_parsing_c.ii_of_template_params (function x -> Some x) eas ebs
-
-(*
-   let split_register_param = fun (hasreg, idb, ii_b_s) ->
-   match hasreg, idb,  ii_b_s with
-   | false, Some s, [i1] -> Left (s, [], i1)
-   | true, Some s, [i1;i2] -> Left (s, [i1], i2)
-   | _, None, ii -> Right ii
-   | _ -> raise Impossible
-*)
-
-
-and template_parameter = fun parama paramb ->
-  match A.unwrap parama, paramb with
-    A.TypenameOrClassParam(tyorcla,ida,Some(eqa,typa)),
-      B.TypenameOrClassParam((idb, Some typb),ii) ->
-	let (tyorclb,eqb) = tuple_of_list2 ii in
-	if A.unwrap_mcode tyorcla = B.str_of_info tyorclb
-	then
-	  tokenf tyorcla tyorclb >>= (fun tyorcla tyorclb ->
-	  ident_cpp DontKnow ida idb >>= (fun ida idb ->
-	  tokenf eqa eqb >>= (fun eqa eqb ->
-          fullType typa typb >>= (fun typa typb ->
-	    return(
-	    A.TypenameOrClassParam(tyorcla,ida,Some(eqa,typa)) +> A.rewrap parama,
-	    B.TypenameOrClassParam((idb, Some typb),[tyorclb;eqb]))))))
-	else fail
-  | A.TypenameOrClassParam(tyorcla,ida,None),
-      B.TypenameOrClassParam((idb, None),ii) ->
-	let tyorclb = tuple_of_list1 ii in
-	if A.unwrap_mcode tyorcla = B.str_of_info tyorclb
-	then
-	  tokenf tyorcla tyorclb >>= (fun tyorcla tyorclb ->
-	  ident_cpp DontKnow ida idb >>= (fun ida idb ->
-	  return (
-	    A.TypenameOrClassParam(tyorcla,ida,None) +> A.rewrap parama,
-	    B.TypenameOrClassParam((idb, None),[tyorclb]))))
-	else fail
-  | A.VarNameParam(typa,ida,Some (eqa,expa)),
-      B.VarNameParam((typb,idb,Some expb),ii) ->
-	let eqb = tuple_of_list1 ii in
-	fullType typa typb >>= (fun typa typb ->
-	ident_cpp DontKnow ida idb >>= (fun ida idb ->
-	tokenf eqa eqb >>= (fun eqa eqb ->
-	expression expa expb >>= (fun expa expb ->
-	  return(
-	  A.VarNameParam(typa,ida,Some (eqa,expa)) +> A.rewrap parama,
-	  B.VarNameParam((typb,idb,Some expb),[eqb]))))))
-  | A.VarNameParam(typa,ida,None),
-      B.VarNameParam((typb,idb,None),[]) ->
-	fullType typa typb >>= (fun typa typb ->
-	ident_cpp DontKnow ida idb >>= (fun ida idb ->
-	  return(
-	  A.VarNameParam(typa,ida,None) +> A.rewrap parama,
-	  B.VarNameParam((typb,idb,None),[]))))
-  | (_,B.TemplateParam _) -> fail (* not supported yet in SmPL *)
-  | _ -> fail
-
-(* ------------------------------------------------------------------------- *)
 and (declaration: (A.mcodekind * bool * A.declaration,B.declaration) matcher) =
  fun (mckstart, allminus, decla) declb ->
   X.all_bound (A.get_inherited decla) >&&>
@@ -5787,7 +5698,7 @@ let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
 	let (tmpkwb,labb,rabb) = tuple_of_list3 ii in
 	tokenf tmpkwa tmpkwb >>= (fun tmpkwa tmpkwb ->
 	tokenf laba labb >>= (fun laba labb ->
-	template_parameters (seqstyle paramsa) (A.unwrap paramsa) paramsb
+	( fun x y  -> fail  ) (A.unwrap paramsa) paramsb
 	    >>= (fun paramsaunwrap paramsb ->
 	tokenf raba rabb >>= (fun raba rabb ->
           let paramsa = A.rewrap paramsa paramsaunwrap in
