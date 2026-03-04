@@ -1162,12 +1162,492 @@ let binaryOp_eq op1 op2 = match (op1, op2) with
   | A.Logical o1, A.Logical o2 -> (A.unwrap_mcode o1) = (A.unwrap_mcode o2)
   | _ -> false
 
+let inc_file (a, before_after) (b, h_rel_pos, o_rel_pos) =
+
+  let rec aux_inc rel_pos (ass, bss) passed =
+    match ass, bss with
+    | [], [] -> true
+    | [A.IncDots], _ ->
+        let passed = List.rev passed in
+
+        (match before_after, !rel_pos with
+        | IncludeNothing, _ -> true
+        | IncludeMcodeBefore, Some x ->
+	    List.mem passed (x.Ast_c.first_of)
+
+        | IncludeMcodeAfter, Some x ->
+            List.mem passed (x.Ast_c.last_of)
+
+        (* no info, maybe cos of a #include <xx.h> that was already in a .h *)
+        | _, None -> false
+        )
+
+    | (A.IncPath x)::xs, y::ys -> x = y && aux_inc rel_pos (xs, ys) (x::passed)
+    | _ -> failwith "IncDots not in last place or other pb"
+
+  in
+
+  match a, b with
+  | A.Local ass, B.Local bss ->
+      aux_inc h_rel_pos (ass, bss) []
+  | A.NonLocal ass, B.NonLocal bss ->
+      aux_inc h_rel_pos (ass, bss) []
+  | A.AnyInc, (B.Local bss | B.NonLocal bss) ->
+      aux_inc o_rel_pos ([A.IncDots], bss) []
+  | _ -> false
+
+let equal_structUnion_type_cocci a b =
+  match Ast_cocci.unwrap_mcode a, b with
+    A.Struct, B.Struct -> true
+  | A.Union,  B.Union -> true
+  | _, (B.Struct | B.Union | B.Class) -> false
+
+let compatible_sign signa signb =
+  let ok  = return ((),()) in
+  match Common.map_option A.unwrap_mcode signa, signb with
+  | None, B.Signed ->
+      X.optional_qualifier_flag (fun optional_qualifier ->
+	if optional_qualifier
+	then ok
+	else fail)
+  | Some A.Signed, B.Signed
+  | Some A.Unsigned, B.UnSigned
+      -> ok
+  | _ -> fail
+
+let allminus_attrs attrbs =
+  let rec loop = function
+      [] -> return ([],[])
+    | ib::ibs ->
+        X.distrf_attr minusizer ib >>= (fun _ ib ->
+        loop ibs >>= (fun l ibs ->
+	return([],ib::ibs))) in
+  loop attrbs
+
+let minusize_list iixs =
+  iixs +> List.fold_left (fun acc ii ->
+    acc >>= (fun xs ys ->
+    tokenf minusizer ii >>= (fun minus ii ->
+      return (minus::xs, ii::ys)
+    ))) (return ([],[]))
+   >>= (fun _xsminys ys ->
+     return ((), List.rev ys)
+   )
+
+let put_fninfo stoa tya inla =
+  (match stoa  with Some st -> [A.FStorage st] | None -> []) @
+    (match inla   with Some i -> [A.FInline i] | None -> []) @
+    (match tya    with Some t -> [A.FType t] | None -> [])
+
+let get_fninfo fninfoa =
+      (* fninfoa records the order in which the SP specified the various
+	 information, but this isn't taken into account in the matching.
+	 Could this be a problem for transformation? *)
+  let stoa =
+    match
+      List.filter (function A.FStorage(s) -> true | _ -> false) fninfoa
+    with [A.FStorage(s)] -> Some s | _ -> None in
+  let tya =
+    match List.filter (function A.FType(s) -> true | _ -> false) fninfoa
+    with [A.FType(t)] -> Some t | _ -> None in
+
+  let inla =
+    match List.filter (function A.FInline(i) -> true | _ -> false) fninfoa
+    with [A.FInline(i)] -> Some i | _ -> None in
+  (stoa,tya,inla)
+
+let compatible_size asz bsz =
+  match (asz,bsz) with
+    (A.IsChar,B.IsChar)
+  | (A.IsWchar,B.IsWchar)
+  | (A.IsUchar,B.IsUchar)
+  | (A.Isuchar,B.Isuchar)
+  | (A.Isu8char,B.Isu8char) -> return ((),())
+  | _ -> fail
+
+let inline_optional_allminus allminus inla (stob, iistob) =
+  (* "iso-by-absence" for storage, and return type. *)
+  X.optional_storage_flag (fun optional_storage ->
+  match inla, stob with
+  | None, (stobis, inline, align) ->
+      let do_minus () =
+        if allminus
+        then
+          minusize_list iistob >>= (fun () iistob ->
+            return (None, (stob, iistob))
+          )
+        else return (None, (stob, iistob))
+      in
+
+      if inline
+      then
+	if optional_storage
+	then
+	  begin
+	    if !FlagM.show_misc
+            then pr2_once "USING optional_storage builtin isomorphism";
+            do_minus()
+	  end
+	else fail (* inline not in SP and present in C code *)
+      else do_minus()
+
+  | Some x, ((stobis, inline, align)) ->
+      if inline
+      then
+	let rec loop acc = function
+	    [] -> fail
+	  | i1::iistob ->
+	      let str = B.str_of_info i1 in
+	      (match str with
+		"inline" ->
+		  (* not very elegant, but tokenf doesn't know what token to
+		     match with *)
+		  tokenf x i1 >>= (fun x i1 ->
+		    let rebuilt = (List.rev acc) @ i1 :: iistob in
+		    return (Some x,  ((stobis, inline, align), rebuilt)))
+	      |	_ -> loop (i1::acc) iistob) in
+	loop [] iistob
+      else fail (* SP has inline, but the C code does not *)
+  )
+
+let compatible_base_type a signa b =
+  let ok  = return ((),()) in
+
+  match a, b with
+    A.VoidType,    B.Void
+  | A.SizeType,    B.SizeType
+  | A.SSizeType,   B.SSizeType
+  | A.PtrDiffType, B.PtrDiffType ->
+      assert (signa = None);
+      ok
+  | A.CharType, B.IntType B.CChar when signa = None ->
+      ok
+  | A.CharType, B.IntType (B.Si (signb, B.CChar2)) ->
+      compatible_sign signa signb
+  | A.ShortType, B.IntType (B.Si (signb, B.CShort)) ->
+      compatible_sign signa signb
+  | A.IntType, B.IntType (B.Si (signb, B.CInt)) ->
+      compatible_sign signa signb
+  | A.LongType, B.IntType (B.Si (signb, B.CLong)) ->
+      compatible_sign signa signb
+  | A.LongLongType, B.IntType (B.Si (signb, B.CLongLong)) ->
+      compatible_sign signa signb
+  | A.FloatType, B.FloatType B.CFloat
+  | A.DoubleType, B.FloatType B.CDouble
+  | A.FloatComplexType, B.FloatType B.CFloatComplex
+  | A.DoubleComplexType, B.FloatType B.CDoubleComplex
+  | A.LongDoubleType, B.FloatType B.CLongDouble ->
+      assert (signa = None);
+      ok
+  | A.BoolType, _ -> failwith "no booltype in C"
+
+  | _, (B.Void|B.FloatType _|B.IntType _
+        |B.SizeType|B.SSizeType|B.PtrDiffType) -> fail
+
+(* todo: iso on sign, if not mentioned then free.  tochange?
+ * but that require to know if signed int because explicit
+ * signed int,  or because implicit signed int.
+ *)
+
+let sign signa signb =
+  match signa, signb with
+  | None, None -> return (None, [])
+  | Some signa,  Some (signb, ib) ->
+      if equal_sign (term signa) signb
+      then tokenf signa ib >>= (fun signa ib ->
+        return (Some signa, [ib])
+      )
+      else fail
+  | _, _ -> fail
+
+let simulate_signed ta basea stringsa signaopt tb baseb ii rebuilda =
+      (* In ii there is a list, sometimes of length 1 or 2 or 3.
+       * And even if in baseb we have a Signed Int, that does not mean
+       * that ii is of length 2, cos Signed is the default, so if in signa
+       * we have Signed explicitly ? we cannot "accrocher" this mcode to
+       * something :( So for the moment when there is signed in cocci,
+       * we force that there is a signed in c too (done in pattern.ml).
+       *)
+      let signbopt, iibaseb = split_signb_baseb_ii (baseb, ii) in
+
+
+      (* handle some iso on type ? (cf complex C rule for possible implicit
+	 casting) *)
+      match basea, baseb with
+      | A.VoidType,   B.Void
+      | A.FloatType,  B.FloatType (B.CFloat)
+      | A.DoubleType, B.FloatType (B.CDouble)
+      | A.SizeType,   B.SizeType
+      | A.SSizeType,  B.SSizeType
+      | A.PtrDiffType,B.PtrDiffType ->
+	  assert (signaopt = None);
+	  let stringa = tuple_of_list1 stringsa in
+	  let (ibaseb) = tuple_of_list1 ii in
+	  tokenf stringa ibaseb >>= (fun stringa ibaseb ->
+	    return (
+	    (rebuilda ([stringa], signaopt)) +> A.rewrap ta,
+	    (B.BaseType baseb, [ibaseb])
+          ))
+
+      | A.LongDoubleType, B.FloatType B.CLongDouble
+      | A.FloatComplexType,  B.FloatType (B.CFloatComplex)
+      | A.DoubleComplexType, B.FloatType (B.CDoubleComplex) ->
+           assert (signaopt = None);
+	   let (stringa1,stringa2) = tuple_of_list2 stringsa in
+           let (ibaseb1,ibaseb2) = tuple_of_list2 ii in
+           tokenf stringa1 ibaseb1 >>= (fun stringa1 ibaseb1 ->
+           tokenf stringa2 ibaseb2 >>= (fun stringa2 ibaseb2 ->
+             return (
+               (rebuilda ([stringa1;stringa2], signaopt)) +> A.rewrap ta,
+               (B.BaseType baseb, [ibaseb1;ibaseb2])
+             )))
+
+
+      | A.LongDoubleComplexType, B.FloatType (B.CLongDoubleComplex) ->
+           assert (signaopt = None);
+	   let (stringa1,stringa2,stringa3) = tuple_of_list3 stringsa in
+           let (ibaseb1,ibaseb2,ibaseb3) = tuple_of_list3 ii in
+           tokenf stringa1 ibaseb1 >>= (fun stringa1 ibaseb1 ->
+           tokenf stringa2 ibaseb2 >>= (fun stringa2 ibaseb2 ->
+           tokenf stringa3 ibaseb3 >>= (fun stringa3 ibaseb3 ->
+             return (
+               (rebuilda ([stringa1;stringa2;stringa3], signaopt)) +> A.rewrap ta,
+               (B.BaseType baseb, [ibaseb1;ibaseb2;ibaseb3])
+             ))))
+
+      | A.CharType,  B.IntType B.CChar when signaopt = None ->
+	  let stringa = tuple_of_list1 stringsa in
+          let ibaseb = tuple_of_list1 ii in
+           tokenf stringa ibaseb >>= (fun stringa ibaseb ->
+             return (
+               (rebuilda ([stringa], signaopt)) +> A.rewrap ta,
+               (B.BaseType (B.IntType B.CChar), [ibaseb])
+             ))
+
+      | A.CharType,B.IntType (B.Si (_sign, B.CChar2)) when signaopt <> None ->
+	  let stringa = tuple_of_list1 stringsa in
+          let ibaseb = tuple_of_list1 iibaseb in
+          sign signaopt signbopt >>= (fun signaopt iisignbopt ->
+          tokenf stringa ibaseb >>= (fun stringa ibaseb ->
+            return (
+               (rebuilda ([stringa], signaopt)) +> A.rewrap ta,
+               (B.BaseType (baseb), iisignbopt @ [ibaseb])
+               )))
+
+      | A.ShortType, B.IntType (B.Si (_, B.CShort))
+      | A.IntType,   B.IntType (B.Si (_, B.CInt))
+      | A.LongType,  B.IntType (B.Si (_, B.CLong)) ->
+	  let stringa = tuple_of_list1 stringsa in
+          (match iibaseb with
+          | [] ->
+              (* iso-by-presence ? *)
+              (* when unsigned int in SP,  allow have just unsigned in C ? *)
+              if mcode_contain_plus (mcodekind stringa)
+              then fail
+              else
+
+                sign signaopt signbopt >>= (fun signaopt iisignbopt ->
+                    return (
+                      (rebuilda ([stringa], signaopt)) +> A.rewrap ta,
+                      (B.BaseType (baseb), iisignbopt)
+                    ))
+
+
+          | [x;y] ->
+              (*pr2_once
+                "warning: long int or short int not handled by ast_cocci";*)
+              fail
+
+          | [ibaseb] ->
+          sign signaopt signbopt >>= (fun signaopt iisignbopt ->
+          tokenf stringa ibaseb >>= (fun stringa ibaseb ->
+            return (
+               (rebuilda ([stringa], signaopt)) +> A.rewrap ta,
+               (B.BaseType (baseb), iisignbopt @ [ibaseb])
+               )))
+          | _ -> raise (Impossible 41)
+
+          )
+
+      | A.LongLongIntType, B.IntType (B.Si (_, B.CLongLong)) ->
+	  let (string1a,string2a,string3a) = tuple_of_list3 stringsa in
+          (match iibaseb with
+            [ibase1b;ibase2b;ibase3b] ->
+              sign signaopt signbopt >>= (fun signaopt iisignbopt ->
+              tokenf string1a ibase1b >>= (fun base1a ibase1b ->
+              tokenf string2a ibase2b >>= (fun base2a ibase2b ->
+              tokenf string3a ibase3b >>= (fun base3a ibase3b ->
+              return (
+		(rebuilda ([base1a;base2a;base3a], signaopt)) +> A.rewrap ta,
+		(B.BaseType (baseb), iisignbopt @ [ibase1b;ibase2b;ibase3b])
+              )))))
+	  | [ibase1b;ibase2b] -> fail (* int omitted *)
+	  | [] -> fail (* should something be done in this case? *)
+	  | _ -> raise (Impossible 42))
+
+
+      | A.LongLongType, B.IntType (B.Si (_, B.CLongLong))
+      | A.LongIntType,  B.IntType (B.Si (_, B.CLong))
+      | A.ShortIntType, B.IntType (B.Si (_, B.CShort)) ->
+	  let (string1a,string2a) = tuple_of_list2 stringsa in
+          (match iibaseb with
+            [ibase1b;ibase2b] ->
+              sign signaopt signbopt >>= (fun signaopt iisignbopt ->
+              tokenf string1a ibase1b >>= (fun base1a ibase1b ->
+              tokenf string2a ibase2b >>= (fun base2a ibase2b ->
+              return (
+		(rebuilda ([base1a;base2a], signaopt)) +> A.rewrap ta,
+		(B.BaseType (baseb), iisignbopt @ [ibase1b;ibase2b])
+              ))))
+	  | [ibase1b] -> fail (* short or long *)
+	  | [ibase1b;ibase2b;ibase3b] -> fail (* long long case *)
+	  | [] -> fail (* should something be done in this case? *)
+	  | _ -> raise (Impossible 43))
+
+      | _, (B.Void|B.FloatType _|B.IntType _
+	    |B.SizeType|B.SSizeType|B.PtrDiffType) -> fail
+
 (*---------------------------------------------------------------------------*)
 let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
  fun re node ->
 
    let check_constraints cstr mida idb =
      X.check_constraints (A.unwrap_mcode mida) idb cstr in
+
+     let assignOp opa opb =
+  match (A.unwrap opa), opb with
+    A.SimpleAssign a, (B.SimpleAssign, opb') ->
+      let opbi = tuple_of_list1 opb' in
+      tokenf a opbi >>= (fun a opbi ->
+	return
+	  (A.rewrap opa (A.SimpleAssign a), (B.SimpleAssign, [opbi])))
+  | A.OpAssign oa, (B.OpAssign ob,opb') ->
+    if equal_arithOp oa ob opb'
+    then
+      let opbi = tuple_of_list1 opb' in
+      tokenf oa opbi >>= (fun oa opbi_ ->
+	return
+          (A.rewrap opa (A.OpAssign oa), (B.OpAssign ob,[opbi])))
+    else fail
+  | A.MetaAssign (mv, c, keep, inherited), _ ->
+      let mv' = B.MetaAssignOpVal opb in
+      check_constraints c mv mv'
+	(fun () ->
+	  let max_min _ = Lib_parsing_c.ii_of_assignOp opb in
+	  X.envf keep inherited (mv,mv',max_min)
+	    (fun () -> X.distrf_assignOp mv opb
+		>>=
+	      (fun mv opb ->
+		return (A.MetaAssign(mv,c,keep,inherited)+> A.rewrap opa,opb))))
+  | _ -> fail in
+
+     let binaryOp opa opb =
+  match (A.unwrap opa), opb with
+    A.Arith oa, (B.Arith ob,opb') ->
+      if equal_arithOp oa ob opb'
+      then
+	let opbi = tuple_of_list1 opb' in
+	tokenf oa opbi >>= (fun oa opbi ->
+	  return
+            (A.rewrap opa (A.Arith oa), (B.Arith ob,[opbi])))
+      else fail
+  | A.Logical oa, (B.Logical ob,opb') ->
+      if equal_logicalOp oa ob opb'
+      then
+	let opbi = tuple_of_list1 opb' in
+	tokenf oa opbi >>= (fun oa opbi ->
+	  return
+            (A.rewrap opa (A.Logical oa), (B.Logical ob,[opbi])))
+      else fail
+  | A.MetaBinary (mv, c, keep, inherited), _ ->
+      let mv' = B.MetaBinaryOpVal opb in
+      check_constraints c mv mv'
+	(fun () ->
+	  let max_min _ = Lib_parsing_c.ii_of_binaryOp opb in
+	  X.envf keep inherited (mv,mv',max_min)
+            (fun () -> X.distrf_binaryOp mv opb
+		>>=
+	      (fun mv opb ->
+		return (A.MetaBinary(mv,c,keep,inherited)+> A.rewrap opa,opb))))
+  | _ -> fail in
+
+     let string_format ea eb =
+  X.all_bound (A.get_inherited ea) >&&>
+  let wa x = A.rewrap ea x in
+  match A.unwrap ea,eb with
+    A.ConstantFormat(str1), (B.ConstantFormat(str2),ii) ->
+      let ib1 = tuple_of_list1 ii in
+      if A.unwrap_mcode str1 = str2
+      then
+	tokenf str1 ib1 >>= (fun str1 ib1 ->
+	  return
+	    (A.ConstantFormat(str1) +> wa,
+	     (B.ConstantFormat(str2),[ib1])))
+      else fail
+  | A.MetaFormat(ida,constraints,keep,inherited),(B.ConstantFormat(str2),ii) ->
+      check_constraints constraints ida (B.MetaIdVal str2)
+      (fun () ->
+	let max_min _ = Lib_parsing_c.ii_of_format eb in
+	X.envf keep inherited (ida,Ast_c.MetaFmtVal eb,max_min) (fun () ->
+          X.distrf_format ida eb
+            ) >>= (fun ida eb ->
+              return (A.MetaFormat(ida,constraints,keep,inherited) +> wa,eb))) in
+
+     let string_fragment ea (eb,ii) =
+  X.all_bound (A.get_inherited ea) >&&>
+  let wa x = A.rewrap ea x in
+  match A.unwrap ea,eb with
+    A.ConstantFragment(str1), B.ConstantFragment(str2)
+      when A.unwrap_mcode str1 = str2 ->
+      let ib1 = tuple_of_list1 ii in
+      tokenf str1 ib1 >>= (fun str1 ib1 ->
+	return
+	  (A.ConstantFragment(str1) +> wa,
+	   (B.ConstantFragment(str2),[ib1])))
+  | A.FormatFragment(pct1,fmt1), B.FormatFragment(fmt2) ->
+      let ib1 = tuple_of_list1 ii in
+      tokenf pct1 ib1 >>= (fun pct1 ib1 ->
+      string_format fmt1 fmt2 >>= (fun fmt1 fmt2 ->
+	return
+	  (A.FormatFragment(pct1,fmt1) +> wa,
+	   (B.FormatFragment(fmt2), [ib1]))))
+  | A.Strdots dots, eb -> failwith "string_fragment: strdots: not possible"
+  | A.MetaFormatList(pct1,name1,lenname1,_,_,_), eb ->
+      failwith "string_fragment: meta format list: not possible"
+  | _,_ -> fail in
+
+     let string_fragments eas ebs =
+  let match_dots ea =
+    match A.unwrap ea with
+      A.Strdots(mcode) -> Some (mcode, None)
+    |  _ -> None in
+  let build_dots (mcode,_) = A.Strdots(mcode) in
+  let match_comma ea = None in
+  let build_comma _ = failwith "no commas" in
+  let match_metalist ea =
+    match A.unwrap ea with
+      A.MetaFormatList(pct,ida,leninfo,constraints,keep,inherited) ->
+        Some(ida,leninfo,constraints,keep,inherited,None)
+    |  _ -> None in
+  let build_metalist ea (ida,leninfo,constraints,keep,inherited) =
+    match A.unwrap ea with
+      A.MetaFormatList(pct,_,_,_,_,_) ->
+	A.MetaFormatList(pct,ida,leninfo,constraints,keep,inherited)
+    | _ -> failwith "build metalist: not possible" in
+  let mktermval v = Ast_c.MetaFragListVal v in
+  let list_filter_function l =
+    Some
+      (List.filter
+	 (function
+	     B.FormatFragment _,_ -> true
+	   | _ -> false)
+	 l) in
+  let special_cases ea eas ebs = None in
+  list_matcher match_dots build_dots match_comma build_comma
+    match_metalist build_metalist mktermval
+    special_cases string_fragment X.distrf_fragments
+    B.split_nocomma B.unsplit_nocomma
+    Lib_parsing_c.ii_of_fragments list_filter_function eas ebs in
 
 let rec (expression: (A.expression, Ast_c.expression) matcher) =
  fun ea eb ->
@@ -1314,7 +1794,6 @@ let rec (expression: (A.expression, Ast_c.expression) matcher) =
         expb
           ))
 
-
   | A.Edots (_, Some expr), _    -> failwith "not handling when on Edots"
 
 
@@ -1325,9 +1804,6 @@ let rec (expression: (A.expression, Ast_c.expression) matcher) =
         ((A.Ident ida)) +> wa,
         ((B.Ident (nameidb), typ),Ast_c.noii)
           ))
-
-
-
 
   | A.MetaErr _,     _ -> failwith "not handling MetaErr"
 
@@ -1858,15 +2334,6 @@ let rec (expression: (A.expression, Ast_c.expression) matcher) =
      _),_)
        -> fail
 
-and compatible_size asz bsz =
-  match (asz,bsz) with
-    (A.IsChar,B.IsChar)
-  | (A.IsWchar,B.IsWchar)
-  | (A.IsUchar,B.IsUchar)
-  | (A.Isuchar,B.Isuchar)
-  | (A.Isu8char,B.Isu8char) -> return ((),())
-  | _ -> fail
-
 (* Allow ... to match nothing.  Useful in for loop headers and in array
 declarations.  Put a metavariable to require it to match something. *)
 and (eoption:
@@ -1879,141 +2346,6 @@ and (eoption:
 	  return (t1,t2)
       | _ -> option f t1 t2)
   | _ -> option f t1 t2
-
-and assignOp opa opb =
-  match (A.unwrap opa), opb with
-    A.SimpleAssign a, (B.SimpleAssign, opb') ->
-      let opbi = tuple_of_list1 opb' in
-      tokenf a opbi >>= (fun a opbi ->
-	return
-	  (A.rewrap opa (A.SimpleAssign a), (B.SimpleAssign, [opbi])))
-  | A.OpAssign oa, (B.OpAssign ob,opb') ->
-    if equal_arithOp oa ob opb'
-    then
-      let opbi = tuple_of_list1 opb' in
-      tokenf oa opbi >>= (fun oa opbi_ ->
-	return
-          (A.rewrap opa (A.OpAssign oa), (B.OpAssign ob,[opbi])))
-    else fail
-  | A.MetaAssign (mv, c, keep, inherited), _ ->
-      let mv' = B.MetaAssignOpVal opb in
-      check_constraints c mv mv'
-	(fun () ->
-	  let max_min _ = Lib_parsing_c.ii_of_assignOp opb in
-	  X.envf keep inherited (mv,mv',max_min)
-	    (fun () -> X.distrf_assignOp mv opb
-		>>=
-	      (fun mv opb ->
-		return (A.MetaAssign(mv,c,keep,inherited)+> A.rewrap opa,opb))))
-  | _ -> fail
-
-and binaryOp opa opb =
-  match (A.unwrap opa), opb with
-    A.Arith oa, (B.Arith ob,opb') ->
-      if equal_arithOp oa ob opb'
-      then
-	let opbi = tuple_of_list1 opb' in
-	tokenf oa opbi >>= (fun oa opbi ->
-	  return
-            (A.rewrap opa (A.Arith oa), (B.Arith ob,[opbi])))
-      else fail
-  | A.Logical oa, (B.Logical ob,opb') ->
-      if equal_logicalOp oa ob opb'
-      then
-	let opbi = tuple_of_list1 opb' in
-	tokenf oa opbi >>= (fun oa opbi ->
-	  return
-            (A.rewrap opa (A.Logical oa), (B.Logical ob,[opbi])))
-      else fail
-  | A.MetaBinary (mv, c, keep, inherited), _ ->
-      let mv' = B.MetaBinaryOpVal opb in
-      check_constraints c mv mv'
-	(fun () ->
-	  let max_min _ = Lib_parsing_c.ii_of_binaryOp opb in
-	  X.envf keep inherited (mv,mv',max_min)
-            (fun () -> X.distrf_binaryOp mv opb
-		>>=
-	      (fun mv opb ->
-		return (A.MetaBinary(mv,c,keep,inherited)+> A.rewrap opa,opb))))
-  | _ -> fail
-
-and string_fragments eas ebs =
-  let match_dots ea =
-    match A.unwrap ea with
-      A.Strdots(mcode) -> Some (mcode, None)
-    |  _ -> None in
-  let build_dots (mcode,_) = A.Strdots(mcode) in
-  let match_comma ea = None in
-  let build_comma _ = failwith "no commas" in
-  let match_metalist ea =
-    match A.unwrap ea with
-      A.MetaFormatList(pct,ida,leninfo,constraints,keep,inherited) ->
-        Some(ida,leninfo,constraints,keep,inherited,None)
-    |  _ -> None in
-  let build_metalist ea (ida,leninfo,constraints,keep,inherited) =
-    match A.unwrap ea with
-      A.MetaFormatList(pct,_,_,_,_,_) ->
-	A.MetaFormatList(pct,ida,leninfo,constraints,keep,inherited)
-    | _ -> failwith "build metalist: not possible" in
-  let mktermval v = Ast_c.MetaFragListVal v in
-  let list_filter_function l =
-    Some
-      (List.filter
-	 (function
-	     B.FormatFragment _,_ -> true
-	   | _ -> false)
-	 l) in
-  let special_cases ea eas ebs = None in
-  list_matcher match_dots build_dots match_comma build_comma
-    match_metalist build_metalist mktermval
-    special_cases string_fragment X.distrf_fragments
-    B.split_nocomma B.unsplit_nocomma
-    Lib_parsing_c.ii_of_fragments list_filter_function eas ebs
-
-and string_fragment ea (eb,ii) =
-  X.all_bound (A.get_inherited ea) >&&>
-  let wa x = A.rewrap ea x in
-  match A.unwrap ea,eb with
-    A.ConstantFragment(str1), B.ConstantFragment(str2)
-      when A.unwrap_mcode str1 = str2 ->
-      let ib1 = tuple_of_list1 ii in
-      tokenf str1 ib1 >>= (fun str1 ib1 ->
-	return
-	  (A.ConstantFragment(str1) +> wa,
-	   (B.ConstantFragment(str2),[ib1])))
-  | A.FormatFragment(pct1,fmt1), B.FormatFragment(fmt2) ->
-      let ib1 = tuple_of_list1 ii in
-      tokenf pct1 ib1 >>= (fun pct1 ib1 ->
-      string_format fmt1 fmt2 >>= (fun fmt1 fmt2 ->
-	return
-	  (A.FormatFragment(pct1,fmt1) +> wa,
-	   (B.FormatFragment(fmt2), [ib1]))))
-  | A.Strdots dots, eb -> failwith "string_fragment: strdots: not possible"
-  | A.MetaFormatList(pct1,name1,lenname1,_,_,_), eb ->
-      failwith "string_fragment: meta format list: not possible"
-  | _,_ -> fail
-
-and string_format ea eb =
-  X.all_bound (A.get_inherited ea) >&&>
-  let wa x = A.rewrap ea x in
-  match A.unwrap ea,eb with
-    A.ConstantFormat(str1), (B.ConstantFormat(str2),ii) ->
-      let ib1 = tuple_of_list1 ii in
-      if A.unwrap_mcode str1 = str2
-      then
-	tokenf str1 ib1 >>= (fun str1 ib1 ->
-	  return
-	    (A.ConstantFormat(str1) +> wa,
-	     (B.ConstantFormat(str2),[ib1])))
-      else fail
-  | A.MetaFormat(ida,constraints,keep,inherited),(B.ConstantFormat(str2),ii) ->
-      check_constraints constraints ida (B.MetaIdVal str2)
-      (fun () ->
-	let max_min _ = Lib_parsing_c.ii_of_format eb in
-	X.envf keep inherited (ida,Ast_c.MetaFmtVal eb,max_min) (fun () ->
-          X.distrf_format ida eb
-            ) >>= (fun ida eb ->
-              return (A.MetaFormat(ida,constraints,keep,inherited) +> wa,eb)))
 
 (* ------------------------------------------------------------------------- *)
 
@@ -2169,26 +2501,8 @@ and (ident: info_ident -> (A.ident, string * Ast_c.info) matcher) =
 and (arguments: sequence ->
   (A.expression list, Ast_c.argument Ast_c.wrap2 list) matcher) =
   fun seqstyle eas ebs ->
-    match seqstyle with
-    | Unordered -> failwith "not handling ooo"
-    | Ordered ->
-	arguments_bis eas (Ast_c.split_comma ebs) >>= (fun eas ebs_splitted ->
-          return (eas, (Ast_c.unsplit_comma ebs_splitted)))
 
-(* because '...' can match nothing, need to take care when have
-   * ', ...'   or '...,'  as in  f(..., X, Y, ...). It must match
-   * f(1,2) for instance.
-   * So I have added special cases such as (if startxs = []) and code
-   * in the Ecomma matching rule.
-   *
-   * old: Must do some try, for instance when f(...,X,Y,...) have to
-   * test the transfo for all the combinations    and if multiple transfo
-   * possible ? pb ? => the type is to return a expression option ? use
-   * some combinators to help ?
-   * update: with the tag-SP approach, no more a problem.
-*)
-
-and arguments_bis = fun eas ebs ->
+  let arguments_bis = fun eas ebs ->
   let match_dots ea =
     match A.unwrap ea with
       A.Edots(mcode, optexpr) -> Some (mcode, optexpr)
@@ -2211,7 +2525,26 @@ and arguments_bis = fun eas ebs ->
   list_matcher match_dots build_dots match_comma build_comma
     match_metalist build_metalist mktermval
     special_cases argument X.distrf_args B.split_comma  B.unsplit_comma
-    Lib_parsing_c.ii_of_args (function x -> Some x) eas ebs
+    Lib_parsing_c.ii_of_args (function x -> Some x) eas ebs in 
+
+    match seqstyle with
+    | Unordered -> failwith "not handling ooo"
+    | Ordered ->
+	arguments_bis eas (Ast_c.split_comma ebs) >>= (fun eas ebs_splitted ->
+          return (eas, (Ast_c.unsplit_comma ebs_splitted)))
+
+(* because '...' can match nothing, need to take care when have
+   * ', ...'   or '...,'  as in  f(..., X, Y, ...). It must match
+   * f(1,2) for instance.
+   * So I have added special cases such as (if startxs = []) and code
+   * in the Ecomma matching rule.
+   *
+   * old: Must do some try, for instance when f(...,X,Y,...) have to
+   * test the transfo for all the combinations    and if multiple transfo
+   * possible ? pb ? => the type is to return a expression option ? use
+   * some combinators to help ?
+   * update: with the tag-SP approach, no more a problem.
+*)
 
 and argument arga argb =
   X.all_bound (A.get_inherited arga) >&&>
@@ -2249,13 +2582,8 @@ and (parameters: sequence ->
   (A.parameterTypeDef list, Ast_c.parameterType Ast_c.wrap2 list)
     matcher) =
   fun seqstyle eas ebs ->
-    match seqstyle with
-    | Unordered -> failwith "not handling ooo"
-    | Ordered ->
-	parameters_bis eas (Ast_c.split_comma ebs) >>= (fun eas ebs_splitted ->
-          return (eas, (Ast_c.unsplit_comma ebs_splitted)))
 
-and parameters_bis eas ebs =
+let parameters_bis eas ebs =
   let match_dots ea =
     match A.unwrap ea with
       A.Pdots(mcode) -> Some (mcode, None)
@@ -2321,7 +2649,13 @@ and parameters_bis eas ebs =
     match_metalist build_metalist mktermval
     special_cases parameter X.distrf_params
     B.split_comma B.unsplit_comma
-    Lib_parsing_c.ii_of_params (function x -> Some x) eas ebs
+    Lib_parsing_c.ii_of_params (function x -> Some x) eas ebs in
+
+    match seqstyle with
+    | Unordered -> failwith "not handling ooo"
+    | Ordered ->
+	parameters_bis eas (Ast_c.split_comma ebs) >>= (fun eas ebs_splitted ->
+          return (eas, (Ast_c.unsplit_comma ebs_splitted)))
 
 (*
    let split_register_param = fun (hasreg, idb, ii_b_s) ->
@@ -2386,45 +2720,10 @@ and (template_parameters: sequence ->
   (A.templateParameterTypeDef list, Ast_c.templateParameterType Ast_c.wrap2 list)
     matcher) =
   fun seqstyle eas ebs ->
-    match seqstyle with
-    | Unordered -> failwith "not handling ooo"
-    | Ordered ->
-	template_parameters_bis eas (Ast_c.split_comma ebs) >>= (fun eas ebs_splitted ->
-          return (eas, (Ast_c.unsplit_comma ebs_splitted)))
 
-and template_parameters_bis eas ebs =
-  let match_dots ea =
-    match A.unwrap ea with
-      A.TPDots(mcode) -> Some (mcode, None)
-    | _ -> None in
-  let build_dots (mcode, _optexpr) = A.TPDots(mcode) in
-  let match_comma ea =
-    match A.unwrap ea with
-      A.TPComma ia1 -> Some ia1
-    | _ -> None in
-  let build_comma ia1 = A.TPComma ia1 in
-  let match_metalist ea = None in
-  let rec build_metalist ea (ida,leninfo,constraints,keep,inherited) =
-    failwith "template parameters: build metalist: not possible" in
-  let mktermval v = Ast_c.MetaTemplateParamListVal(v,v) in
-  let special_cases ea eas ebs = None in
-  list_matcher match_dots build_dots match_comma build_comma
-    match_metalist build_metalist mktermval
-    special_cases template_parameter X.distrf_template_params
-    B.split_comma B.unsplit_comma
-    Lib_parsing_c.ii_of_template_params (function x -> Some x) eas ebs
+  let template_parameters_bis eas ebs =
 
-(*
-   let split_register_param = fun (hasreg, idb, ii_b_s) ->
-   match hasreg, idb,  ii_b_s with
-   | false, Some s, [i1] -> Left (s, [], i1)
-   | true, Some s, [i1;i2] -> Left (s, [i1], i2)
-   | _, None, ii -> Right ii
-   | _ -> raise Impossible
-*)
-
-
-and template_parameter = fun parama paramb ->
+  let template_parameter = fun parama paramb ->
   match A.unwrap parama, paramb with
     A.TypenameOrClassParam(tyorcla,ida,Some(eqa,typa)),
       B.TypenameOrClassParam((idb, Some typb),ii) ->
@@ -2468,7 +2767,43 @@ and template_parameter = fun parama paramb ->
 	  A.VarNameParam(typa,ida,None) +> A.rewrap parama,
 	  B.VarNameParam((typb,idb,None),[]))))
   | (_,B.TemplateParam _) -> fail (* not supported yet in SmPL *)
-  | _ -> fail
+  | _ -> fail in
+
+  let match_dots ea =
+    match A.unwrap ea with
+      A.TPDots(mcode) -> Some (mcode, None)
+    | _ -> None in
+  let build_dots (mcode, _optexpr) = A.TPDots(mcode) in
+  let match_comma ea =
+    match A.unwrap ea with
+      A.TPComma ia1 -> Some ia1
+    | _ -> None in
+  let build_comma ia1 = A.TPComma ia1 in
+  let match_metalist ea = None in
+  let rec build_metalist ea (ida,leninfo,constraints,keep,inherited) =
+    failwith "template parameters: build metalist: not possible" in
+  let mktermval v = Ast_c.MetaTemplateParamListVal(v,v) in
+  let special_cases ea eas ebs = None in
+  list_matcher match_dots build_dots match_comma build_comma
+    match_metalist build_metalist mktermval
+    special_cases template_parameter X.distrf_template_params
+    B.split_comma B.unsplit_comma
+    Lib_parsing_c.ii_of_template_params (function x -> Some x) eas ebs in
+
+    match seqstyle with
+    | Unordered -> failwith "not handling ooo"
+    | Ordered ->
+	template_parameters_bis eas (Ast_c.split_comma ebs) >>= (fun eas ebs_splitted ->
+          return (eas, (Ast_c.unsplit_comma ebs_splitted)))
+
+(*
+   let split_register_param = fun (hasreg, idb, ii_b_s) ->
+   match hasreg, idb,  ii_b_s with
+   | false, Some s, [i1] -> Left (s, [], i1)
+   | true, Some s, [i1;i2] -> Left (s, [i1], i2)
+   | _, None, ii -> Right ii
+   | _ -> raise Impossible
+*)
 
 (* ------------------------------------------------------------------------- *)
 and (declaration: (A.mcodekind * bool * A.declaration,B.declaration) matcher) =
@@ -3181,28 +3516,6 @@ and onefield = fun allminus decla (declb, iiptvirgb) ->
    | _, _ ->
        fail
 
-and get_fninfo fninfoa =
-      (* fninfoa records the order in which the SP specified the various
-	 information, but this isn't taken into account in the matching.
-	 Could this be a problem for transformation? *)
-  let stoa =
-    match
-      List.filter (function A.FStorage(s) -> true | _ -> false) fninfoa
-    with [A.FStorage(s)] -> Some s | _ -> None in
-  let tya =
-    match List.filter (function A.FType(s) -> true | _ -> false) fninfoa
-    with [A.FType(t)] -> Some t | _ -> None in
-
-  let inla =
-    match List.filter (function A.FInline(i) -> true | _ -> false) fninfoa
-    with [A.FInline(i)] -> Some i | _ -> None in
-  (stoa,tya,inla)
-
-and put_fninfo stoa tya inla =
-  (match stoa  with Some st -> [A.FStorage st] | None -> []) @
-    (match inla   with Some i -> [A.FInline i] | None -> []) @
-    (match tya    with Some t -> [A.FType t] | None -> [])
-
 (* ------------------------------------------------------------------------- *)
 
 and (initialiser: (A.initialiser, Ast_c.initialiser) matcher) =  fun ia ib ->
@@ -3912,154 +4225,10 @@ and (fullTypebis: (A.typeC, Ast_c.fullType) matcher) =
         return (ta, (qub, attrb, typb))
       )
 
-and simulate_signed ta basea stringsa signaopt tb baseb ii rebuilda =
-      (* In ii there is a list, sometimes of length 1 or 2 or 3.
-       * And even if in baseb we have a Signed Int, that does not mean
-       * that ii is of length 2, cos Signed is the default, so if in signa
-       * we have Signed explicitly ? we cannot "accrocher" this mcode to
-       * something :( So for the moment when there is signed in cocci,
-       * we force that there is a signed in c too (done in pattern.ml).
-       *)
-      let signbopt, iibaseb = split_signb_baseb_ii (baseb, ii) in
+and (typeC: (A.typeC, Ast_c.typeC) matcher) =
+  fun ta tb ->
 
-
-      (* handle some iso on type ? (cf complex C rule for possible implicit
-	 casting) *)
-      match basea, baseb with
-      | A.VoidType,   B.Void
-      | A.FloatType,  B.FloatType (B.CFloat)
-      | A.DoubleType, B.FloatType (B.CDouble)
-      | A.SizeType,   B.SizeType
-      | A.SSizeType,  B.SSizeType
-      | A.PtrDiffType,B.PtrDiffType ->
-	  assert (signaopt = None);
-	  let stringa = tuple_of_list1 stringsa in
-	  let (ibaseb) = tuple_of_list1 ii in
-	  tokenf stringa ibaseb >>= (fun stringa ibaseb ->
-	    return (
-	    (rebuilda ([stringa], signaopt)) +> A.rewrap ta,
-	    (B.BaseType baseb, [ibaseb])
-          ))
-
-      | A.LongDoubleType, B.FloatType B.CLongDouble
-      | A.FloatComplexType,  B.FloatType (B.CFloatComplex)
-      | A.DoubleComplexType, B.FloatType (B.CDoubleComplex) ->
-           assert (signaopt = None);
-	   let (stringa1,stringa2) = tuple_of_list2 stringsa in
-           let (ibaseb1,ibaseb2) = tuple_of_list2 ii in
-           tokenf stringa1 ibaseb1 >>= (fun stringa1 ibaseb1 ->
-           tokenf stringa2 ibaseb2 >>= (fun stringa2 ibaseb2 ->
-             return (
-               (rebuilda ([stringa1;stringa2], signaopt)) +> A.rewrap ta,
-               (B.BaseType baseb, [ibaseb1;ibaseb2])
-             )))
-
-
-      | A.LongDoubleComplexType, B.FloatType (B.CLongDoubleComplex) ->
-           assert (signaopt = None);
-	   let (stringa1,stringa2,stringa3) = tuple_of_list3 stringsa in
-           let (ibaseb1,ibaseb2,ibaseb3) = tuple_of_list3 ii in
-           tokenf stringa1 ibaseb1 >>= (fun stringa1 ibaseb1 ->
-           tokenf stringa2 ibaseb2 >>= (fun stringa2 ibaseb2 ->
-           tokenf stringa3 ibaseb3 >>= (fun stringa3 ibaseb3 ->
-             return (
-               (rebuilda ([stringa1;stringa2;stringa3], signaopt)) +> A.rewrap ta,
-               (B.BaseType baseb, [ibaseb1;ibaseb2;ibaseb3])
-             ))))
-
-      | A.CharType,  B.IntType B.CChar when signaopt = None ->
-	  let stringa = tuple_of_list1 stringsa in
-          let ibaseb = tuple_of_list1 ii in
-           tokenf stringa ibaseb >>= (fun stringa ibaseb ->
-             return (
-               (rebuilda ([stringa], signaopt)) +> A.rewrap ta,
-               (B.BaseType (B.IntType B.CChar), [ibaseb])
-             ))
-
-      | A.CharType,B.IntType (B.Si (_sign, B.CChar2)) when signaopt <> None ->
-	  let stringa = tuple_of_list1 stringsa in
-          let ibaseb = tuple_of_list1 iibaseb in
-          sign signaopt signbopt >>= (fun signaopt iisignbopt ->
-          tokenf stringa ibaseb >>= (fun stringa ibaseb ->
-            return (
-               (rebuilda ([stringa], signaopt)) +> A.rewrap ta,
-               (B.BaseType (baseb), iisignbopt @ [ibaseb])
-               )))
-
-      | A.ShortType, B.IntType (B.Si (_, B.CShort))
-      | A.IntType,   B.IntType (B.Si (_, B.CInt))
-      | A.LongType,  B.IntType (B.Si (_, B.CLong)) ->
-	  let stringa = tuple_of_list1 stringsa in
-          (match iibaseb with
-          | [] ->
-              (* iso-by-presence ? *)
-              (* when unsigned int in SP,  allow have just unsigned in C ? *)
-              if mcode_contain_plus (mcodekind stringa)
-              then fail
-              else
-
-                sign signaopt signbopt >>= (fun signaopt iisignbopt ->
-                    return (
-                      (rebuilda ([stringa], signaopt)) +> A.rewrap ta,
-                      (B.BaseType (baseb), iisignbopt)
-                    ))
-
-
-          | [x;y] ->
-              (*pr2_once
-                "warning: long int or short int not handled by ast_cocci";*)
-              fail
-
-          | [ibaseb] ->
-          sign signaopt signbopt >>= (fun signaopt iisignbopt ->
-          tokenf stringa ibaseb >>= (fun stringa ibaseb ->
-            return (
-               (rebuilda ([stringa], signaopt)) +> A.rewrap ta,
-               (B.BaseType (baseb), iisignbopt @ [ibaseb])
-               )))
-          | _ -> raise (Impossible 41)
-
-          )
-
-      | A.LongLongIntType, B.IntType (B.Si (_, B.CLongLong)) ->
-	  let (string1a,string2a,string3a) = tuple_of_list3 stringsa in
-          (match iibaseb with
-            [ibase1b;ibase2b;ibase3b] ->
-              sign signaopt signbopt >>= (fun signaopt iisignbopt ->
-              tokenf string1a ibase1b >>= (fun base1a ibase1b ->
-              tokenf string2a ibase2b >>= (fun base2a ibase2b ->
-              tokenf string3a ibase3b >>= (fun base3a ibase3b ->
-              return (
-		(rebuilda ([base1a;base2a;base3a], signaopt)) +> A.rewrap ta,
-		(B.BaseType (baseb), iisignbopt @ [ibase1b;ibase2b;ibase3b])
-              )))))
-	  | [ibase1b;ibase2b] -> fail (* int omitted *)
-	  | [] -> fail (* should something be done in this case? *)
-	  | _ -> raise (Impossible 42))
-
-
-      | A.LongLongType, B.IntType (B.Si (_, B.CLongLong))
-      | A.LongIntType,  B.IntType (B.Si (_, B.CLong))
-      | A.ShortIntType, B.IntType (B.Si (_, B.CShort)) ->
-	  let (string1a,string2a) = tuple_of_list2 stringsa in
-          (match iibaseb with
-            [ibase1b;ibase2b] ->
-              sign signaopt signbopt >>= (fun signaopt iisignbopt ->
-              tokenf string1a ibase1b >>= (fun base1a ibase1b ->
-              tokenf string2a ibase2b >>= (fun base2a ibase2b ->
-              return (
-		(rebuilda ([base1a;base2a], signaopt)) +> A.rewrap ta,
-		(B.BaseType (baseb), iisignbopt @ [ibase1b;ibase2b])
-              ))))
-	  | [ibase1b] -> fail (* short or long *)
-	  | [ibase1b;ibase2b;ibase3b] -> fail (* long long case *)
-	  | [] -> fail (* should something be done in this case? *)
-	  | _ -> raise (Impossible 43))
-
-      | _, (B.Void|B.FloatType _|B.IntType _
-	    |B.SizeType|B.SSizeType|B.PtrDiffType) -> fail
-
-and simulate_signed_meta ta basea signaopt tb baseb ii rebuilda =
+  let simulate_signed_meta ta basea signaopt tb baseb ii rebuilda =
       (* In ii there is a list, sometimes of length 1 or 2 or 3.
        * And even if in baseb we have a Signed Int, that does not mean
        * that ii is of length 2, cos Signed is the default, so if in signa
@@ -4097,10 +4266,8 @@ and simulate_signed_meta ta basea signaopt tb baseb ii rebuilda =
           )
 
       | (B.Void|B.FloatType _|B.IntType _
-         |B.SizeType|B.SSizeType|B.PtrDiffType) -> fail
+         |B.SizeType|B.SSizeType|B.PtrDiffType) -> fail in 
 
-and (typeC: (A.typeC, Ast_c.typeC) matcher) =
-  fun ta tb ->
   match A.unwrap ta, tb with
     | A.BaseType (basea,stringsa), (B.BaseType baseb, ii) ->
 	simulate_signed ta basea stringsa None tb baseb ii
@@ -4485,34 +4652,6 @@ and (typeC: (A.typeC, Ast_c.typeC) matcher) =
      _)
      -> fail
 
-
-(* todo: iso on sign, if not mentioned then free.  tochange?
- * but that require to know if signed int because explicit
- * signed int,  or because implicit signed int.
- *)
-
-and sign signa signb =
-  match signa, signb with
-  | None, None -> return (None, [])
-  | Some signa,  Some (signb, ib) ->
-      if equal_sign (term signa) signb
-      then tokenf signa ib >>= (fun signa ib ->
-        return (Some signa, [ib])
-      )
-      else fail
-  | _, _ -> fail
-
-
-and minusize_list iixs =
-  iixs +> List.fold_left (fun acc ii ->
-    acc >>= (fun xs ys ->
-    tokenf minusizer ii >>= (fun minus ii ->
-      return (minus::xs, ii::ys)
-    ))) (return ([],[]))
-   >>= (fun _xsminys ys ->
-     return ((), List.rev ys)
-   )
-
 and storage_optional_allminus allminus aligna stoa (stob, iistob) =
   (* "iso-by-absence" for storage, and return type. *)
   X.optional_storage_flag (fun optional_storage ->
@@ -4590,51 +4729,6 @@ and storage_optional_allminus allminus aligna stoa (stob, iistob) =
 	loop [] iistob)
   | _ -> fail) (* not supporting the case with both alignas and storage in the semantic patch *)
 
-and inline_optional_allminus allminus inla (stob, iistob) =
-  (* "iso-by-absence" for storage, and return type. *)
-  X.optional_storage_flag (fun optional_storage ->
-  match inla, stob with
-  | None, (stobis, inline, align) ->
-      let do_minus () =
-        if allminus
-        then
-          minusize_list iistob >>= (fun () iistob ->
-            return (None, (stob, iistob))
-          )
-        else return (None, (stob, iistob))
-      in
-
-      if inline
-      then
-	if optional_storage
-	then
-	  begin
-	    if !FlagM.show_misc
-            then pr2_once "USING optional_storage builtin isomorphism";
-            do_minus()
-	  end
-	else fail (* inline not in SP and present in C code *)
-      else do_minus()
-
-  | Some x, ((stobis, inline, align)) ->
-      if inline
-      then
-	let rec loop acc = function
-	    [] -> fail
-	  | i1::iistob ->
-	      let str = B.str_of_info i1 in
-	      (match str with
-		"inline" ->
-		  (* not very elegant, but tokenf doesn't know what token to
-		     match with *)
-		  tokenf x i1 >>= (fun x i1 ->
-		    let rebuilt = (List.rev acc) @ i1 :: iistob in
-		    return (Some x,  ((stobis, inline, align), rebuilt)))
-	      |	_ -> loop (i1::acc) iistob) in
-	loop [] iistob
-      else fail (* SP has inline, but the C code does not *)
-  )
-
 and fullType_optional_allminus allminus tya retb =
   match tya with
   | None ->
@@ -4698,15 +4792,6 @@ and attribute_list allminus attras attrbs =
     )
   | [attra], attrb -> fail
   | _ -> failwith "only one attribute allowed in SmPL")
-
-and allminus_attrs attrbs =
-  let rec loop = function
-      [] -> return ([],[])
-    | ib::ibs ->
-        X.distrf_attr minusizer ib >>= (fun _ ib ->
-        loop ibs >>= (fun l ibs ->
-	return([],ib::ibs))) in
-  loop attrbs
 
 and attribute = fun allminus ea eb ->
     match A.unwrap ea, eb with
@@ -4815,40 +4900,6 @@ and attr_arg = fun allminus ea eb ->
   | _ -> fail
 
 (*---------------------------------------------------------------------------*)
-
-and compatible_base_type a signa b =
-  let ok  = return ((),()) in
-
-  match a, b with
-    A.VoidType,    B.Void
-  | A.SizeType,    B.SizeType
-  | A.SSizeType,   B.SSizeType
-  | A.PtrDiffType, B.PtrDiffType ->
-      assert (signa = None);
-      ok
-  | A.CharType, B.IntType B.CChar when signa = None ->
-      ok
-  | A.CharType, B.IntType (B.Si (signb, B.CChar2)) ->
-      compatible_sign signa signb
-  | A.ShortType, B.IntType (B.Si (signb, B.CShort)) ->
-      compatible_sign signa signb
-  | A.IntType, B.IntType (B.Si (signb, B.CInt)) ->
-      compatible_sign signa signb
-  | A.LongType, B.IntType (B.Si (signb, B.CLong)) ->
-      compatible_sign signa signb
-  | A.LongLongType, B.IntType (B.Si (signb, B.CLongLong)) ->
-      compatible_sign signa signb
-  | A.FloatType, B.FloatType B.CFloat
-  | A.DoubleType, B.FloatType B.CDouble
-  | A.FloatComplexType, B.FloatType B.CFloatComplex
-  | A.DoubleComplexType, B.FloatType B.CDoubleComplex
-  | A.LongDoubleType, B.FloatType B.CLongDouble ->
-      assert (signa = None);
-      ok
-  | A.BoolType, _ -> failwith "no booltype in C"
-
-  | _, (B.Void|B.FloatType _|B.IntType _
-        |B.SizeType|B.SSizeType|B.PtrDiffType) -> fail
 
 and compatible_base_type_meta a signa qua attr b ii local =
   let fullType_of_baseType b = Ast_c.mk_ty (Ast_c.BaseType b) [] in
@@ -5059,77 +5110,14 @@ and structure_type_name nm sb ii =
   in
   loop a b
 
-and compatible_sign signa signb =
-  let ok  = return ((),()) in
-  match Common.map_option A.unwrap_mcode signa, signb with
-  | None, B.Signed ->
-      X.optional_qualifier_flag (fun optional_qualifier ->
-	if optional_qualifier
-	then ok
-	else fail)
-  | Some A.Signed, B.Signed
-  | Some A.Unsigned, B.UnSigned
-      -> ok
-  | _ -> fail
-
-and equal_structUnion_type_cocci a b =
-  match Ast_cocci.unwrap_mcode a, b with
-    A.Struct, B.Struct -> true
-  | A.Union,  B.Union -> true
-  | _, (B.Struct | B.Union | B.Class) -> false
-
-
-
-(*---------------------------------------------------------------------------*)
-and inc_file (a, before_after) (b, h_rel_pos, o_rel_pos) =
-
-  let rec aux_inc rel_pos (ass, bss) passed =
-    match ass, bss with
-    | [], [] -> true
-    | [A.IncDots], _ ->
-        let passed = List.rev passed in
-
-        (match before_after, !rel_pos with
-        | IncludeNothing, _ -> true
-        | IncludeMcodeBefore, Some x ->
-	    List.mem passed (x.Ast_c.first_of)
-
-        | IncludeMcodeAfter, Some x ->
-            List.mem passed (x.Ast_c.last_of)
-
-        (* no info, maybe cos of a #include <xx.h> that was already in a .h *)
-        | _, None -> false
-        )
-
-    | (A.IncPath x)::xs, y::ys -> x = y && aux_inc rel_pos (xs, ys) (x::passed)
-    | _ -> failwith "IncDots not in last place or other pb"
-
-  in
-
-  match a, b with
-  | A.Local ass, B.Local bss ->
-      aux_inc h_rel_pos (ass, bss) []
-  | A.NonLocal ass, B.NonLocal bss ->
-      aux_inc h_rel_pos (ass, bss) []
-  | A.AnyInc, (B.Local bss | B.NonLocal bss) ->
-      aux_inc o_rel_pos ([A.IncDots], bss) []
-  | _ -> false
-
-
-
 (*---------------------------------------------------------------------------*)
 
 and (define_params: sequence ->
   (A.define_param list, (string B.wrap) B.wrap2 list) matcher) =
  fun seqstyle eas ebs ->
-  match seqstyle with
-  | Unordered -> failwith "not handling ooo"
-  | Ordered ->
-      define_paramsbis eas (Ast_c.split_comma ebs) >>= (fun eas ebs_splitted ->
-        return (eas, (Ast_c.unsplit_comma ebs_splitted)))
 
-(* todo? facto code with argument and parameters ? *)
-and define_paramsbis = fun eas ebs ->
+  let define_paramsbis = fun eas ebs ->
+    (* todo? facto code with argument and parameters ? *)
   let match_dots ea =
     match A.unwrap ea with
       A.DPdots(mcode) -> Some (mcode, None)
@@ -5157,7 +5145,13 @@ and define_paramsbis = fun eas ebs ->
     match_metalist build_metalist mktermval
     special_cases define_parameter X.distrf_define_params
     B.split_comma B.unsplit_comma no_ii
-    (function x -> Some x) eas ebs
+    (function x -> Some x) eas ebs in
+
+  match seqstyle with
+  | Unordered -> failwith "not handling ooo"
+  | Ordered ->
+      define_paramsbis eas (Ast_c.split_comma ebs) >>= (fun eas ebs_splitted ->
+        return (eas, (Ast_c.unsplit_comma ebs_splitted)))
 
 and define_parameter = fun parama paramb ->
   match A.unwrap parama, paramb with
