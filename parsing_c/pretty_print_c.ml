@@ -1413,7 +1413,9 @@ and pp_init (init, iinit) =
   and pp_param_list paramst = pp_list pp_param paramst
 
   and pp_construct_destruct (cd,ii) =
-    let constructor_start vrtl iis lp paramst rp constr_init final =
+    let constructor_start vrtl til iis lp paramst rp constr_init final =
+      snd vrtl +> List.iter pr_elem;
+      til +> List.iter pr_elem;
       pr_elem iis;
       pr_elem lp; pp_params paramst; pr_elem rp;
       (match constr_init with
@@ -1424,7 +1426,6 @@ and pp_init (init, iinit) =
 	  pr_space(); pr_elem i1; pr_space();
 	  pp_list pp_init inits
       | _ -> ());
-      snd vrtl +> List.iter pr_elem;
       snd final +> List.iter pr_elem in
     match cd with
     | ConstructorDecl (vrtl, s, paramst, final)  ->
@@ -1433,7 +1434,7 @@ and pp_init (init, iinit) =
 	            iisto +> List.iter pr_elem; (* static and const *)
                  *)
 	pr_elem ifakestart;
-	constructor_start vrtl iis lp paramst rp ([],[]) final;
+	constructor_start vrtl [] iis lp paramst rp ([],[]) final;
 	pr_elem iiend
     | DestructorDecl (vrtl, s, paramst, final)  ->
 	let (itil, iis, lp, rp, iiend, ifakestart) = Common.tuple_of_list6 ii in
@@ -1441,20 +1442,18 @@ and pp_init (init, iinit) =
 	            iisto +> List.iter pr_elem; (* static and const *)
                  *)
 	pr_elem ifakestart;
-	pr_elem itil;
-	constructor_start vrtl iis lp paramst rp ([],[]) final;
+	constructor_start vrtl [itil] iis lp paramst rp ([],[]) final;
 	pr_elem iiend
     | ConstructorDef (vrtl, s, paramst, constr_init, final, body)  ->
 	let (iis, lp, rp, iilb, iirb, ifakestart) = Common.tuple_of_list6 ii in
 	pr_elem ifakestart;
-	constructor_start vrtl iis lp paramst rp constr_init final;
+	constructor_start vrtl [] iis lp paramst rp constr_init final;
 	pr_elem iilb; start_block(); pp_statement_seq_list body;
         end_block(); pr_elem iirb
     | DestructorDef (vrtl, s, paramst, final, body)  ->
 	let (itil, iis, lp, rp, iilb, iirb, ifakestart) = Common.tuple_of_list7 ii in
 	pr_elem ifakestart;
-	pr_elem itil;
-	constructor_start vrtl iis lp paramst rp ([],[]) final;
+	constructor_start vrtl [itil] iis lp paramst rp ([],[]) final;
 	pr_elem iilb; start_block(); pp_statement_seq_list body;
         end_block(); pr_elem iirb
 
