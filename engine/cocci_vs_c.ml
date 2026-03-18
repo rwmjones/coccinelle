@@ -5131,14 +5131,9 @@ and inc_file (a, before_after) (b, h_rel_pos, o_rel_pos) =
 and (define_params: sequence ->
   (A.define_param list, (string B.wrap) B.wrap2 list) matcher) =
  fun seqstyle eas ebs ->
-  match seqstyle with
-  | Unordered -> failwith "not handling ooo"
-  | Ordered ->
-      define_paramsbis eas (Ast_c.split_comma ebs) >>= (fun eas ebs_splitted ->
-        return (eas, (Ast_c.unsplit_comma ebs_splitted)))
 
 (* todo? facto code with argument and parameters ? *)
-and define_paramsbis = fun eas ebs ->
+  let define_paramsbis = fun eas ebs ->
   let match_dots ea =
     match A.unwrap ea with
       A.DPdots(mcode) -> Some (mcode, None)
@@ -5166,7 +5161,14 @@ and define_paramsbis = fun eas ebs ->
     match_metalist build_metalist mktermval
     special_cases define_parameter X.distrf_define_params
     B.split_comma B.unsplit_comma no_ii
-    (function x -> Some x) eas ebs
+    (function x -> Some x) eas ebs in
+
+  match seqstyle with
+  | Unordered -> failwith "not handling ooo"
+  | Ordered ->
+      define_paramsbis eas (Ast_c.split_comma ebs) >>= (fun eas ebs_splitted ->
+        return (eas, (Ast_c.unsplit_comma ebs_splitted)))
+
 
 and define_parameter = fun parama paramb ->
   match A.unwrap parama, paramb with
