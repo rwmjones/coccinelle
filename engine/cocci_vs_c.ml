@@ -1240,6 +1240,24 @@ let put_fninfo stoa tya inla =
     (match inla   with Some i -> [A.FInline i] | None -> []) @
     (match tya    with Some t -> [A.FType t] | None -> [])
 
+let get_fninfo fninfoa =
+      (* fninfoa records the order in which the SP specified the various
+	 information, but this isn't taken into account in the matching.
+	 Could this be a problem for transformation? *)
+  let stoa =
+    match
+      List.filter (function A.FStorage(s) -> true | _ -> false) fninfoa
+    with [A.FStorage(s)] -> Some s | _ -> None in
+  let tya =
+    match List.filter (function A.FType(s) -> true | _ -> false) fninfoa
+    with [A.FType(t)] -> Some t | _ -> None in
+
+  let inla =
+    match List.filter (function A.FInline(i) -> true | _ -> false) fninfoa
+    with [A.FInline(i)] -> Some i | _ -> None in
+  (stoa,tya,inla)
+
+
 (*---------------------------------------------------------------------------*)
 let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
  fun re node ->
@@ -3258,23 +3276,6 @@ and onefield = fun allminus decla (declb, iiptvirgb) ->
 
    | _, _ ->
        fail
-
-and get_fninfo fninfoa =
-      (* fninfoa records the order in which the SP specified the various
-	 information, but this isn't taken into account in the matching.
-	 Could this be a problem for transformation? *)
-  let stoa =
-    match
-      List.filter (function A.FStorage(s) -> true | _ -> false) fninfoa
-    with [A.FStorage(s)] -> Some s | _ -> None in
-  let tya =
-    match List.filter (function A.FType(s) -> true | _ -> false) fninfoa
-    with [A.FType(t)] -> Some t | _ -> None in
-
-  let inla =
-    match List.filter (function A.FInline(i) -> true | _ -> false) fninfoa
-    with [A.FInline(i)] -> Some i | _ -> None in
-  (stoa,tya,inla)
 
 (* ------------------------------------------------------------------------- *)
 
