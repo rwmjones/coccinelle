@@ -1225,6 +1225,16 @@ let allminus_attrs attrbs =
 	return([],ib::ibs))) in
   loop attrbs
 
+let minusize_list iixs =
+  iixs +> List.fold_left (fun acc ii ->
+    acc >>= (fun xs ys ->
+    tokenf minusizer ii >>= (fun minus ii ->
+      return (minus::xs, ii::ys)
+    ))) (return ([],[]))
+   >>= (fun _xsminys ys ->
+     return ((), List.rev ys)
+   )
+
 (*---------------------------------------------------------------------------*)
 let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
  fun re node ->
@@ -4564,17 +4574,6 @@ and sign signa signb =
       )
       else fail
   | _, _ -> fail
-
-
-and minusize_list iixs =
-  iixs +> List.fold_left (fun acc ii ->
-    acc >>= (fun xs ys ->
-    tokenf minusizer ii >>= (fun minus ii ->
-      return (minus::xs, ii::ys)
-    ))) (return ([],[]))
-   >>= (fun _xsminys ys ->
-     return ((), List.rev ys)
-   )
 
 and storage_optional_allminus allminus aligna stoa (stob, iistob) =
   (* "iso-by-absence" for storage, and return type. *)
