@@ -1235,6 +1235,11 @@ let minusize_list iixs =
      return ((), List.rev ys)
    )
 
+let put_fninfo stoa tya inla =
+  (match stoa  with Some st -> [A.FStorage st] | None -> []) @
+    (match inla   with Some i -> [A.FInline i] | None -> []) @
+    (match tya    with Some t -> [A.FType t] | None -> [])
+
 (*---------------------------------------------------------------------------*)
 let rec (rule_elem_node: (A.rule_elem, F.node) matcher) =
  fun re node ->
@@ -3270,11 +3275,6 @@ and get_fninfo fninfoa =
     match List.filter (function A.FInline(i) -> true | _ -> false) fninfoa
     with [A.FInline(i)] -> Some i | _ -> None in
   (stoa,tya,inla)
-
-and put_fninfo stoa tya inla =
-  (match stoa  with Some st -> [A.FStorage st] | None -> []) @
-    (match inla   with Some i -> [A.FInline i] | None -> []) @
-    (match tya    with Some t -> [A.FType t] | None -> [])
 
 (* ------------------------------------------------------------------------- *)
 
