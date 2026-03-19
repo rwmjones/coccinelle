@@ -18,6 +18,7 @@ let show_before_fixed_flow = ref false
 
 let show_ctl_tex =  ref false
 let show_ctl_text = ref false
+let show_ctl_text_internals = ref false
 
 let inline_let_ctl = ref false
 let show_mcodekind_in_ctl = ref false

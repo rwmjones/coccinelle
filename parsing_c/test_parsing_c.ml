@@ -340,6 +340,30 @@ let test_type_c infile =
   Common.command2 ("cat " ^ tmpfile);
   ();;
 
+let test_type_c_internals infile =
+  if not (infile =~ ".*\\.c")
+  then pr2 "warning: seems not a .c file";
+
+  Flag_parsing_c.pretty_print_type_info := true;
+
+  (* no point to parse format strings *)
+  let (program2, _stat) =  Parse_c.parse_c_and_cpp false false infile in
+  let _program2 =
+    program2
+    +> Common.unzip
+    +> (fun (program, infos) ->
+      Type_annoter_c.annotate_program !Type_annoter_c.initial_env
+        program +> List.map fst,
+      infos
+    )
+    +> Common.uncurry Common.zip
+  in
+  let program2_with_ppmethod =
+    program2 +> List.map (fun x -> x, Unparse_c.PPnormal)
+  in
+  Unparse_c.pp_program program2_with_ppmethod tmpfile;
+  Common.command2 ("cat " ^ tmpfile);
+  ();;
 
 (* ---------------------------------------------------------------------- *)
 (* ex: demos/platform_ifdef.c *)
@@ -603,6 +627,8 @@ let actions () = [
     Common.mk_action_1_arg parse_and_print_sexp;*)
   "--type-c", "   <file>",
   Common.mk_action_1_arg test_type_c;
+  "--type-c-internals", "   <file>",
+  Common.mk_action_1_arg test_type_c_internals;
   "--compare-c", "   <file1> <file2>",
   Common.mk_action_2_arg test_compare_c (* result is in unix code *);
   "--comment-annotater-c", "   <file>",

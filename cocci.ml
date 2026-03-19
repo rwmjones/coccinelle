@@ -402,6 +402,23 @@ let show_or_not_ctl_text2 ctl mvs ast rulenb =
         !Flag_cocci.show_mcodekind_in_ctl !Flag_cocci.inline_let_ctl ctl;
       );
     pr "";
+  end else if !Flag_cocci.show_ctl_text_internals then begin
+
+    adjust_pp_with_indent (fun () ->
+      Format.force_newline();
+      Pretty_print_cocci.print_plus_flag := true;
+      Pretty_print_cocci.print_minus_flag := true;
+      Pretty_print_cocci.unparse mvs ast;
+      );
+
+    pr "CTL internals = ";
+    let ((Asttoctl2.CODE ctl | Asttoctl2.NONDECL ctl),_) = ctl in
+    adjust_pp_with_indent (fun () ->
+      Format.force_newline();
+      Pretty_print_engine.pp_ctlcocci
+        !Flag_cocci.show_mcodekind_in_ctl !Flag_cocci.inline_let_ctl ctl;
+      );
+    pr "";
   end
 let show_or_not_ctl_text a b c d =
       Common.profile_code "show_xxx" (fun () -> show_or_not_ctl_text2 a b c d)

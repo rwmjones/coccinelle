@@ -544,6 +544,7 @@ let other_options = [
     "--show-before-fixed-flow" , Arg.Set FC.show_before_fixed_flow,  " ";
     "--show-ctl-tex"           , Arg.Set FC.show_ctl_tex,     " ";
     "--show-ctl-text"          , Arg.Set FC.show_ctl_text,     " ";
+    "--show-ctl-text-internals"          , Arg.Set FC.show_ctl_text_internals,     " ";
     "--show-SP"             ,    Arg.Set Flag_parsing_cocci.show_SP,  " ";
   ];
 

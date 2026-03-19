@@ -6,6 +6,7 @@ val show_flow : bool ref
 val show_before_fixed_flow : bool ref
 val show_ctl_tex : bool ref
 val show_ctl_text : bool ref
+val show_ctl_text_internals : bool ref
 val inline_let_ctl : bool ref
 val show_mcodekind_in_ctl : bool ref
 val show_binding_in_out : bool ref

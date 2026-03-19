@@ -247,6 +247,7 @@ let get_fakeInfo_and_tokens celem toks =
 
   (* todo? verify good order of position ? *)
   let pr_elem info =
+    let _ = Printf.printf "TRUTH NUKE %!" in
     match Ast_c.pinfo_of_info info with
     | Ast_c.FakeTok(_,_,befaft) ->
       push2 (Fake1(info,befaft)) toks_out
